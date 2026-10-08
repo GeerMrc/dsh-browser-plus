@@ -46,3 +46,15 @@
 - **错误**：`git add <多文件> && pnpm typecheck && ... && git commit` —— typecheck 失败（exit 2）中断 `&&` 链，整组 add 静默丢失；修复后重跑只 add 改动文件，源文件永久漏提交而工作树全绿掩盖（Session 02-a 阶段 4 阻断 B1）。
 - **正确**：add → `git status --short` 核对无未跟踪源文件 → 验证 → commit，四步分离；阶段 4 审核固定含 clean 树复现检查。
 - **来源**：Session 02-a 阶段 4 审核 B1 / error-log E-2。
+
+### ❌ 不要在 node/vitest 里直解 npm 版 DSH 客户端包
+
+- **错误**：spec 直接 import `@deepseek-ai/dsh-client-ui-primitives` 等 npm 包源——连环缺传递依赖（追装 11 个）+ `Unknown file extension ".css"`（包内 css module 面向 bundler）。
+- **正确**：组件/装配 spec 用 `vi.mock('<包>', () => ({...用到的导出}))`（body/title/apply 三 spec 范式）；包的运行时依赖由宿主 bundle 闭包提供，测试侧不追装（追装残留登记 L-7）。
+- **来源**：Session 02-b T14b / progress-P1 L-7。
+
+### ❌ 全段重写移植前先为既有行为补断言
+
+- **错误**：把组件按官方"全段重写"而无逐行为断言——T14b 丢了官方 L50 bindCommands({refresh})（git 考古才找回，刷新快捷键静默失效）。
+- **正确**：重写前先为要保留的每个可观察行为补 spec 断言（红→绿于旧实现），再动重写；有断言的行永不无痕丢失。
+- **来源**：Session 02-b 阶段 4 审核（637cba8 修复闭环）。

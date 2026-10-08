@@ -4,6 +4,27 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-08 — P1-b UI 与联动（Session 02-b，M-P1 收官 2/2 [+ bindCommands 回归当场清除]）
+
+**新增**
+- styles 模块（ADR-011 方案 C'）：官方 28 规则块逐字符保真 + bp- 20 类名 + claimStyles 对齐注入（712cfe0）
+- 官方 parity 工具栏 body（6 控件/unknown 双标记/恢复覆盖层/双禁用条件/aria 语义）+ title（图标+目标标题同步，L-6 清偿）+ webview 挂 bp-webview 类（no-drag+指针抑制激活，44416ba）
+- T15 联动取证（revealIfOpened 语义 service.ts:158-166）+ T16 三 spec 与 13 面对标表（navigation ⛔ L-5 wontfix）
+- 测试 13 spec 文件 76 例；安装 0.1.0-alpha.6 接管态运行
+
+**清偿（2 笔）**
+- L-5🟢 CSS Modules/iframe 延后 → ADR-011 决策落定 + wontfix 收口；L-6🟢 三契约微差 → T14c/T16 清偿
+
+**治理**
+- 阶段 0：PASS（🟡×2 处置）；阶段 2：两轮（6 必改 → APPROVED）；阶段 2.5：用户批准 + **跨窗口接力纪律纠正落盘**；阶段 4：NEEDS FIX（bindCommands 重写回归拦截）→ 复审 PASS（clean-archive 76/76）；阶段 5：COMPLETE（安全零发现/claimStyles 对齐核验/webview 类名缺口一行修）；**E-2 预防首次实战拦截漏 add（bd76ce0）**
+
+**诚实标注（遗留项）**
+- 用户冒烟 4 项待确认（样式视觉/弹窗转 tab/恢复卡/Cmd+R 刷新）；🟢 L-1/L-3/L-4/L-7 在册（L-7=依赖追装残留，P5 清理）
+
+**跟踪（观察期）**
+- 测试基线链：51/51 → 76/76 净+25（clean-archive 口径）；dont-do +2（npm 包测试 mock／重写前补断言）
+
+---
 ## 2026-10-08 — P1-a 逻辑与载体层（Session 02-a，M-P1 进度 1/2 [+ B1 阻断当场清除]）
 
 **新增**

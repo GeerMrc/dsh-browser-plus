@@ -9,7 +9,7 @@
 | 里程碑 | 可验证定义 | 状态 |
 |---|---|---|
 | M-P0 立项骨架 | 插件可在真实 desktop profile 加载并接管官方内置浏览器（R1-R6 全 PASS，证据 docs/evidence/） | ✅ 2026-10-08（UI 终证 6 项移交用户冒烟，偏差归 Session 02 阶段 0） |
-| M-P1 核心浏览 parity | 对标官方 13 spec 行为面的浏览器 tab 完整可用 | ⏳ |
+| M-P1 核心浏览 parity | 对标官方 13 spec 行为面的浏览器 tab 完整可用 | ✅ 2026-10-08（用户冒烟 4 项待确认） |
 | M-P2 UX 基础 | 地址栏聚焦/右键菜单/快捷键/设置 section/i18n/样式 parity 基线 | ⏳ |
 | M-P3 翻译可用 | 全文+双语翻译三触发路径 + 目标语言随系统 | ⏳ |
 | M-P4 尺寸模式 | free/mobile/pad 三模式 + 可配尺寸 + UA 证据 | ⏳ |
@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|
 | 01 | 2026-10-08 | P0 立项与骨架：治理套件 + 工程基建 + client 工厂契约 + 接管补丁双向验证 + 依赖兼容矩阵 | ✅ | docs/sessions/2026-10-08-session-01.md（6 commits；R1-R6 全 PASS；UI 冒烟 6/6 用户确认） | 🟢+3（L-1/L-3/L-4）🟢−1（L-2 清偿） |
 | 02-a | 2026-10-08 | P1 逻辑与载体层：地址校验/TabState+store/控制器+lease/Electron 载体/占位 body 接线 | ✅ | docs/sessions/2026-10-08-session-02a.md（12 commits；R1-R5 过，R4 交互面待用户冒烟+偏差确认） | 🟢+2（L-5/L-6） |
-| 02-b | 2026-10-08 | P1 UI 与联动：styles ADR-011/官方 parity 工具栏+Title/T15 联动取证/T16 13 面对标 | 🚧 | —（进行中） | 🟢+1（L-7） 🟢−1（L-6 清偿） |
+| 02-b | 2026-10-08 | P1 UI 与联动：styles ADR-011/官方 parity 工具栏+Title/T15 联动取证/T16 13 面对标 | ✅ | docs/sessions/2026-10-08-session-02b.md（7 commits；R1-R5 全 PASS；冒烟 4 项待用户） | 🟢+1（L-7）🟢−2（L-5 收口/L-6 清偿） |
 
 ## 当前位置块
 
