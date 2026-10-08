@@ -33,6 +33,14 @@ describe('package identity (four-string discipline, ADR-004)', () => {
     expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4')
   })
 
+  it('host runtime dependency and settings types are declared (T23)', () => {
+    // Host half ships unbundled tsc output; the installed copy resolves
+    // schemastery from the profile's node_modules (dsh-websearch precedent).
+    expect(pkg.dependencies['@deepseek-ai/schemastery']).toBe('^3.18.4')
+    // ui-settings is build-time only (type imports erase; not in the baseline).
+    expect(pkg.devDependencies['@deepseek-ai/dsh-client-ui-settings']).toBe('0.2.0-rc.2')
+  })
+
   it('has a description for the Plugins page', () => {
     expect(pkg.description.length).toBeGreaterThan(10)
   })

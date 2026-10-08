@@ -1,0 +1,167 @@
+// Settings section spec (T23): section registration behind configForms
+// whileServed gating, row rendering, the enabled toggle write path, and
+// reset-to-defaults (unset) — ADR-009 skeleton per plan-004 R5.
+import { describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
+import type { ComponentProps } from 'react'
+import { afterEach } from 'vitest'
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
+  Button: (props: { children?: ReactNode; onClick?: () => void; disabled?: boolean }) =>
+    <button type="button" disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
+  Switch: (props: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) =>
+    <button type="button" role="switch" aria-label={props.label} aria-checked={props.checked ? 'true' as const : 'false' as const} disabled={props.disabled}
+      onClick={() => { props.onChange(!props.checked) }} />,
+}))
+import { BrowserPlusSettingsSection } from '../../src/client/view/BrowserPlusSettings.tsx'
+import { registerBrowserPlusSettings } from '../../src/client/settings.ts'
+
+interface FormLike {
+  getSnapshot: () => unknown
+  subscribe: (listener: () => void) => () => void
+  set: ReturnType<typeof vi.fn>
+  unset: ReturnType<typeof vi.fn>
+  mutate: ReturnType<typeof vi.fn>
+}
+
+const defaults = { translate: { enabled: true, autoTranslateOnLoad: false, mode: 'fulltext', targetLanguage: 'auto' } }
+
+/** ConfigFormSnapshot shape (ui-settings config-form-types): the component reads value/writable.
+ * Snapshots must be cached references — useSyncExternalStore loops on fresh objects. */
+const snapshotOf = (value: unknown) => ({ status: 'ready' as const, value, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const })
+
+function makeForm(value: unknown = defaults): FormLike {
+  let cached = snapshotOf(value)
+  const listeners = new Set<() => void>()
+  return {
+    getSnapshot: () => cached,
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    set: vi.fn(),
+    unset: vi.fn(),
+    mutate: vi.fn(),
+  }
+}
+
+afterEach(cleanup)
+
+describe('settings section component (T23)', () => {
+  function makeProps(form: FormLike) {
+    return {
+      close: vi.fn(),
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    }
+  }
+
+  it('renders the About row (version + description), the translate toggle, and the reset row', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    expect(screen.getByText('settings.about.title')).not.toBeNull()
+    expect(screen.getByText(/settings\.version/)).not.toBeNull()
+    expect(screen.getByText('settings.translate.title')).not.toBeNull()
+    expect(screen.getByText('settings.reset.title')).not.toBeNull()
+  })
+
+  it('the toggle reflects the served snapshot and writes through form.set', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const control = screen.getByRole('switch', { name: 'settings.translate.title' })
+    expect(control.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(control)
+    expect(form.set).toHaveBeenCalledWith('translate.enabled', false)
+  })
+
+  it('reset unsets every known field, restoring the frozen defaults', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByText('settings.reset.action'))
+    const fields = form.unset.mock.calls.map((call: unknown[]) => call[0])
+    expect(fields).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage'])
+  })
+
+  it('re-renders when the served form publishes a new snapshot', () => {
+    let value: unknown = defaults
+    let cached = snapshotOf(value)
+    const listeners: Array<() => void> = []
+    const form: FormLike = {
+      getSnapshot: () => cached,
+      subscribe: (listener: () => void) => { listeners.push(listener); return () => {} },
+      set: vi.fn((_field: string, next: unknown) => {
+        value = { translate: { ...defaults.translate, enabled: next as boolean } }
+        cached = snapshotOf(value)
+      }),
+      unset: vi.fn(),
+      mutate: vi.fn(),
+    }
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const control = screen.getByRole('switch', { name: 'settings.translate.title' })
+    fireEvent.click(control)
+    act(() => { for (const listener of listeners) listener() })
+    expect(screen.getByRole('switch', { name: 'settings.translate.title' }).getAttribute('aria-checked')).toBe('false')
+  })
+})
+
+describe('settings section registration (T23, ADR-009)', () => {
+  function makeLab() {
+    const effects: Array<() => void> = []
+    const lazyInjections: Array<[string[], (scope: unknown) => void]> = []
+    const whileServedCalls: Array<{ readonly namespaces: readonly string[]; readonly register: () => () => void }> = []
+    const slotInjects: Array<{ readonly name: string; readonly register: () => () => void }> = []
+    const slotRegistrations: Array<Record<string, unknown>> = []
+    const form = makeForm()
+    const ctx = {
+      effect: vi.fn((fn: () => void) => { effects.push(fn); return () => {} }),
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { lazyInjections.push([names, fn]) }),
+      configForms: {
+        get: vi.fn(() => form),
+        whileServed: vi.fn((namespaces: readonly string[], register: () => () => void) => {
+          whileServedCalls.push({ namespaces, register })
+          return () => {}
+        }),
+      },
+      slots: {
+        inject: vi.fn((name: string, register: () => () => void) => { slotInjects.push({ name, register }); return () => {} }),
+        register: vi.fn((options: Record<string, unknown>) => { slotRegistrations.push(options); return () => {} }),
+      },
+    }
+    return { ctx, effects, lazyInjections, whileServedCalls, slotInjects, slotRegistrations, form }
+  }
+
+  const runConfigForms = (lab: ReturnType<typeof makeLab>): void => {
+    lab.lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(lab.ctx) })
+  }
+
+  it('gates the settings.section registration behind whileServed(["dsh-browser-plus"]) (official session-log paradigm)', () => {
+    const lab = makeLab()
+    registerBrowserPlusSettings(lab.ctx as never, (key: string) => key)
+    runConfigForms(lab)
+    lab.effects.forEach(run => run())
+    expect(lab.whileServedCalls).toHaveLength(1)
+    expect(lab.whileServedCalls[0].namespaces).toEqual(['dsh-browser-plus'])
+    expect(lab.slotInjects).toHaveLength(0) // gated until served
+    lab.whileServedCalls[0].register()
+    expect(lab.slotInjects[0].name).toBe('settings.section')
+    lab.slotInjects[0].register()
+    // the inject face fetches the form for the patch-row-id namespace
+    const face = (lab.slotRegistrations[0].inject as () => unknown)()
+    expect(face).toBeDefined()
+    expect(lab.ctx.configForms.get).toHaveBeenCalledWith('dsh-browser-plus')
+  })
+
+  it('registers with the ADR-009 identity (id browser-plus, order 17, localized label)', () => {
+    const lab = makeLab()
+    registerBrowserPlusSettings(lab.ctx as never, (key: string) => key)
+    runConfigForms(lab)
+    lab.effects.forEach(run => run())
+    lab.whileServedCalls[0].register()
+    lab.slotInjects[0].register()
+    const options = lab.slotRegistrations[0]
+    expect(options.name).toBe('settings.section')
+    expect(options.id).toBe('browser-plus')
+    expect(options.order).toBe(17)
+    expect(options.locale).toBe('browserPlus')
+    expect((options.label as () => string)()).toBe('settings.nav')
+    const face = (options.inject as () => { form: FormLike })()
+    expect(face.form).toBe(lab.form)
+  })
+})

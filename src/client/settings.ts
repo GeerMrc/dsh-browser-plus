@@ -1,0 +1,35 @@
+/** Settings section wiring (ADR-009): configForms-gated settings.section registration. */
+import type { Context } from '@deepseek-ai/cordis'
+import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { BrowserPlusHostConfig } from '../index.ts'
+import type { BrowserPlusKey } from './locales.ts'
+import { BrowserPlusSettingsSection } from './view/BrowserPlusSettings.tsx'
+
+/** Settings namespace = patch row id (four-string discipline), not the section id. */
+const SETTINGS_ENTRY_ID = 'dsh-browser-plus'
+/** Section id inside the settings nav (falls back to the gear icon). */
+const SECTION_ID = 'browser-plus'
+
+/** Props the section component needs beyond runtime/locale faces. */
+export type BrowserPlusSettingsInjected = {
+  /** Host settings form for the dsh-browser-plus namespace. */
+  readonly form: ConfigForm<BrowserPlusHostConfig>
+}
+
+/**
+ * Register the settings section behind configForms.whileServed so it exists
+ * exactly while the Host serves our namespace (official session-log paradigm);
+ * the four-string discipline keeps the entry id and section id distinct.
+ * @param ctx - client context with lazily-injected configForms.
+ * @param t - browserPlus translate face.
+ */
+export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string): void {
+  ctx.inject(['configForms'], (scope) => {
+    scope.effect(() => scope.configForms.whileServed([SETTINGS_ENTRY_ID], () =>
+      scope.slots.inject('settings.section', () => scope.slots.register({
+        name: 'settings.section', id: SECTION_ID, order: 17, locale: 'browserPlus',
+        label: () => t('settings.nav'),
+        inject: (): BrowserPlusSettingsInjected => ({ form: scope.configForms.get<BrowserPlusHostConfig>(SETTINGS_ENTRY_ID) }),
+      }, BrowserPlusSettingsSection))), 'dsh-browser-plus.settings')
+  })
+}

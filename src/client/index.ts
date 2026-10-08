@@ -14,6 +14,7 @@ import { BROWSER_PLUS_ID, browserPlusDefinition } from './definition.ts'
 import { BrowserPlusBody, BrowserPlusDegradedBody } from './view/BrowserPlusBody.tsx'
 import { BrowserPlusTitle } from './view/BrowserPlusTitle.tsx'
 import { en, zh } from './locales.ts'
+import { registerBrowserPlusSettings } from './settings.ts'
 import { registerBrowserPlusShortcuts } from './shortcuts.ts'
 import { createBrowserPlusControllers, type BrowserPlusInjected } from './browser/controller.ts'
 import type { BrowserPlusPageFactory } from './browser/page.ts'
@@ -36,6 +37,7 @@ export function apply(ctx: Context): void {
   const namespace = 'browserPlus'
   const t = ctx.locale.bind(namespace)
   registerBrowserPlusShortcuts(ctx, t)
+  registerBrowserPlusSettings(ctx, t)
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
   }).dshDesktop

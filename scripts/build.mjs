@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 
 const PKG_ID = 'dsh-browser-plus'
+const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 
 // Baseline specifiers the browser module table serves; everything else must be
 // bundled inline (exact whole-string matches, packages/client/web/src/platform.ts:8-14).
@@ -37,6 +38,8 @@ async function buildClient() {
     format: 'cjs',
     platform: 'browser',
     external: BASELINE,
+    // The About row embeds the shipped version; unbundled test runs fall back to ''.
+    define: { __BROWSER_PLUS_VERSION__: JSON.stringify(pkg.version) },
     minify: false,
     legalComments: 'none',
     // The official artifact ships a dangling sourceMappingURL comment (its map
