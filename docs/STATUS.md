@@ -26,7 +26,7 @@
 
 ## 当前位置块
 
-- **当前 session**: 03（✅ 已收官；**hotfix 两轮**：R1 alpha.7 冒烟 4 问题→F1-F5〔c328b3b 等，验证 PASS 114/114〕；R2 alpha.8 复测→F6 菜单位置〔942cddc，S 级审核，坐标语义实机双证〕→ **alpha.9 待用户复测**——复测通过即闭合，Session 04 启动）
+- **当前 session**: 03（✅ 已收官；**hotfix 两轮**：R1 alpha.7 冒烟 4 问题→F1-F5〔c328b3b 等，验证 PASS 114/114〕；R2 alpha.8 复测→F6 菜单位置〔942cddc，S 级审核，坐标语义 alpha.8 症状算术立证（alpha.9 复测待确认）〕→ **alpha.9 待用户复测**——复测通过即闭合，Session 04 启动）
 - **所处里程碑**: M-P3 翻译子系统（下一棒；M-P2 已于 2026-10-08 收官）
 - **上一棒**: Session 03（P2 UX 基础，plan-004 R1-R7 全 PASS）— 记录：docs/sessions/2026-10-08-session-03.md
 - **下一棒**: roadmap 第一个 ⏳ 行 = Session 04（P3 翻译子系统；开工输入 = 用户冒烟 10 项结果 + D-1/L-8 复验债 + D-2 P4 前置注记〔session 03 记录「未完成/遗留」节〕）

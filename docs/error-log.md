@@ -40,6 +40,6 @@
 ## E-6 右键菜单位置固定右侧不随鼠标（Session 03 / T21，用户复测 R2）
 
 - **现象**：alpha.8 复测菜单可正常关闭（F1 生效），但菜单固定出现在页面右侧，不随鼠标位置。
-- **根因**：T21 把 Electron webview 'context-menu' 的 params.x/y 误设为 guest 页面坐标并加 `getBoundingClientRect()` 偏移——params 实为**屏幕坐标（DIP）**（官方 API 文档未标注坐标系；语义由 alpha.8 实机症状算术〔guest 解释必溢出视口→Menu 右缘钳位〕与 alpha.9 复测双证确立，辅以 BrowserWindow system-context-menu 同族显式语义与 electron-context-menu 生态实践）。屏幕 x+rect.left 远超视口宽 → Menu 的 viewport 钳位固定右缘。
+- **根因**：T21 把 Electron webview 'context-menu' 的 params.x/y 误设为 guest 页面坐标并加 `getBoundingClientRect()` 偏移——params 实为**屏幕坐标（DIP）**（官方 API 文档未标注坐标系；语义由 alpha.8 实机症状算术立证〔guest 解释必溢出视口→Menu 右缘钳位，唯一自洽〕，alpha.9 复测为**待确认第二证**〔复测通过后回填〕，辅以 BrowserWindow system-context-menu 同族显式语义与 electron-context-menu 生态实践）。屏幕 x+rect.left 远超视口宽 → Menu 的 viewport 钳位固定右缘。
 - **修复**：F6（942cddc）——screenToClient 纯仿射换算（减窗口 screenX/screenY 与 chrome〔outer−inner〕），钳位仍归 Menu 原语；guestToHost 删除；zoom=1 假设随坐标系更正一并删除（屏幕坐标与 zoom 无关）；frame.ts 旧"guest-page coordinates"错误契约注释同改。
 - **预防**：跨坐标系假设不得仅凭社区共识落码——必须官方文档明示或实机双证；且坐标/事件契约类 JSDoc 一经证伪必须同 PR 更正（防错误契约残留误导后人）。

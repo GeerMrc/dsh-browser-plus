@@ -16,10 +16,11 @@ export interface BrowserPlusHostPoint {
 /**
  * Translate an Electron context-menu screen position into host-page client
  * coordinates. The official docs do not label the params' coordinate system;
- * screen semantics are established empirically — the alpha.8 symptom math
- * (page/guest interpretation overflows the viewport and clamps the menu to
- * the right edge) plus the alpha.9 retest — matching the explicitly
- * screen-coordinate `system-context-menu` family and ecosystem practice.
+ * screen semantics rest on the alpha.8 symptom math (a page/guest
+ * interpretation overflows the viewport and clamps the menu to the right
+ * edge — the only self-consistent reading) with the alpha.9 user retest as
+ * the pending second evidence, alongside the explicitly screen-coordinate
+ * `system-context-menu` family and ecosystem practice.
  * @param point - screen position from the Electron `context-menu` params.
  * @param view - window providing the screen origin and chrome sizes.
  * @returns host-page client coordinates for menu anchoring.
