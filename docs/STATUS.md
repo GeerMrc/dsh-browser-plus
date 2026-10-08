@@ -27,5 +27,5 @@
 - **所处里程碑**: M-P0 立项骨架（第 1 棒）
 - **上一棒**: 无（本项目首个 session；前置 = 计划期，已经 R2/X1/X2 三重独立审核 + 用户批准计划 v1.0 与 Session 01 计划包）
 - **下一棒**: roadmap 第一个 ⏳ 行之后的 Session 02（P1 核心浏览 parity）
-- **活跃债务**: 🔴×0 🟡×0 🟢×3 —— 正本：docs/progress/progress-P0.md
+- **活跃债务**: 🔴×0 🟡×0 🟢×2 —— 正本：docs/progress/progress-P0.md（L-2 已于 Session 01 T02 清偿）
 - **更新时间**: 2026-10-08（Session 01 启动刷新）

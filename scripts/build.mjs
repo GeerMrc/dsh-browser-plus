@@ -23,7 +23,11 @@ const BASELINE = [
 ]
 
 async function buildHost() {
+  // Host half: real JS + d.ts (the Loader row's package main must exist on
+  // disk and inside the tarball — a missing main leaves the plugin inert).
   execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json'], { stdio: 'inherit' })
+  // Client half declarations only (consumed via exports['./client'].types).
+  execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.types.json'], { stdio: 'inherit' })
 }
 
 async function buildClient() {
@@ -53,7 +57,9 @@ async function buildClient() {
     `\t\tvar module = { exports: {} };\n` +
     `\t\tvar exports = module.exports;\n` +
     `\t\tObject.defineProperty(exports, Symbol.toStringTag, { value: "Module" });\n`
-  const footer = `\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map\n`
+  // Ground truth ends at the dangling map comment with NO trailing newline
+  // (verified byte-level against the tarball artifact); mirror that exactly.
+  const footer = `\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map`
   await mkdir('lib', { recursive: true })
   const sourceMap = result.outputFiles.find(file => file.path.endsWith('.js.map'))
   if (sourceMap !== undefined) await writeFile('lib/client.js.map', sourceMap.text, 'utf8')

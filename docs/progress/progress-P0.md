@@ -43,7 +43,7 @@
 | 债务 | 等级 | 归属 | 依据 |
 |---|---|---|---|
 | L-1 shadow DOM 注入保真未覆盖（不计 P3 硬门） | 🟢 | P5 复盘（T54） | 定稿§7 FR-R6 / T31-T32 豁免条款 |
-| L-2 plugin-manager remove 语义未取证 | 🟢 | T51 | 定稿§7 FR-R7 |
+| ~~L-2 plugin-manager remove 语义未取证~~ | ~~🟢~~ | ✅ **Session 01 T02 清偿**（remove 实测：deps/bundles/node_modules 三面移除 + 官方行恢复；证据 docs/evidence/T02.md） | — |
 | L-3 UA 元素级覆写对共享 partition 影响未实测 | 🟢 | T40 | 定稿§7 FR-R3 |
 
 ## 已验锚点（台账）

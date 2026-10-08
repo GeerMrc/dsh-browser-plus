@@ -1,7 +1,14 @@
 // Bundle product assertions (plan R1/R5): factory contract shape, id, purity
-// (every require() target is a baseline specifier), and named exports presence.
-// Red on violation; run via `pnpm gate:bundle` and wired into CI later.
+// (every require() target is a baseline specifier), named exports presence,
+// and — critically — that the declared host entry actually exists on disk
+// (a missing package main leaves the plugin inert while all other checks stay
+// green; caught by Session 01 stage-4 review).
 import { readFile } from 'node:fs/promises'
+import { access } from 'node:fs/promises'
+
+async function exists(path) {
+  try { await access(path); return true } catch { return false }
+}
 
 const BASELINE = new Set([
   'react',
@@ -27,11 +34,18 @@ function assert(cond, message) {
 
 const client = await readFile('lib/client.js', 'utf8')
 
+// Product-presence assertions: manifest declarations must match built output.
+assert(await exists('lib/index.js'), 'lib/index.js (host entry / package main) exists — missing main = inert plugin')
+const host = await readFile('lib/index.js', 'utf8')
+assert(host.includes('function apply'), 'host entry exports apply')
+assert(await exists('lib/index.d.ts'), 'lib/index.d.ts exists (exports["."].types)')
+assert(await exists('lib/types/client/index.d.ts'), 'lib/types/client/index.d.ts exists (exports["./client"].types)')
+
 assert(client.startsWith('window.__ModuleLoader__.load({\n'), 'factory opening line')
 assert(client.includes('\tid: "dsh-browser-plus",\n'), 'id line (tab-indented, package name)')
 assert(client.includes('factory: (require) => {'), 'factory signature')
 assert(client.includes('Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });'), 'ESM interop marker')
-assert(client.endsWith('\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map\n'), 'factory closing (mirrors ground-truth dangling map comment)')
+assert(client.endsWith('\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map'), 'factory closing (dangling map comment, no trailing newline — mirrors ground truth)')
 
 for (const match of client.matchAll(REQUIRE)) {
   assert(BASELINE.has(match[1]), `non-baseline require("${match[1]}") must be bundled inline`)
