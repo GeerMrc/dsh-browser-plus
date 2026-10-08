@@ -1,0 +1,37 @@
+# Session 03 用户冒烟 hotfix 证据（alpha.7 → alpha.8）
+
+> 触发：用户实机冒烟 4 问题（录屏 /Users/aibot/Documents/iShot_2026-10-08_22.32.35.mp4，抽帧取证）。
+> 计划：hotfix F1-F5 独立审核两轮（NEEDS REVISION 2 必改 → 修订 → APPROVED）。修复 commit c328b3b。
+
+## 四问题根因与处置
+
+| # | 现象 | 根因（官方源码级） | 处置 |
+|---|---|---|---|
+| P1 | 空白 tab 打开地址栏未聚焦 | `openWithPaneFocus`（ui-sidebar-right shell/close-focus.ts:13-17）：`flushSync(open())` 内执行我方 mount focus → 返回后 `visibleSidebarPane().focus()` 抢焦到 pane 容器（TabLayout.tsx:82 tabIndex=-1） | F2 有界重试：sync attempt 不闭锁；setTimeout(0)（必晚于该同步栈）/rAF×2/150ms 仅 focus；async 才闭锁 landed；用户 pointerdown 取消。error-log E-3 |
+| P2 | URL 框末尾"锁"图标疑问 | **官方同款 Go 按钮**：IconLinkOutlineRegular（链条图标，官方 BrowserBody.tsx:97），`.addressBox:focus-within` 才显示（与我方 styles 一致），点击=提交地址（等价回车）。官方 parity 元件，非新增 | F4 答疑（本文件），无代码 |
+| P3 | 前进/后退悬停提示"丢失" | 官方 back/forward 仅原生 `title`（BrowserBody.tsx:82-83；需悬停 1-2s）；仅 reload 有样式化 Tooltip。我方移植一致——感知落差非丢失 | F3 升级 back/forward/external 为样式化 Tooltip（有意偏离 parity，用户可见性优先；error-log E-5） |
+| P4 | 右键菜单点击页面不消失 | guest WebContents pointerdown 宿主 DOM 零事件：Menu 外点关闭（Menu.tsx:326-332）与 blur 关闭（:409-411，守卫要求 HTMLIFrameElement，webview 不命中）双路径不可达 | F1 scrim 捕获层：menuPoint 非空时 fixed inset:0 z-auto 层（.bp-root 最后子节点），pointerDown/wheel 关闭。error-log E-4 |
+
+## z 序事实（审核轮勘正后）
+
+portal 菜单 `z-index:1100`（ui-primitives Menu.module.css `.portal`，position:fixed）；dockkit float 层=60 / dock 层=10（SidebarRight.module.css:33）；MenuSurface.module.css 仅内部 material `z-index:-1`。scrim 用 z-auto 纯内联样式（零 token，不触 styles.ts/spec），树序晚于 position:relative 的 .bp-content → 后绘在上；1100/60 全在 scrim 之上。
+
+## 已知限制（v1 接受，登记）
+
+1. scrim 吞掉外点首击（不透传页面；对齐多数网页菜单行为；原无 scrim 时宿主 DOM 外点是"关闭+穿透"）。
+2. 菜单开着时再右键：首击先关，菜单不移动到新位置（guest context-menu 事件被 scrim 拦截）。
+3. keepMounted 隐藏 tab 时 portal 菜单本体可能残留悬浮（T21 既有缺口，非 F1 引入——键盘切 tab 场景；点击切 tab 经宿主外点正常关闭）。留 T21 后续（tab.signal abort 时清 menuPoint）。
+4. 后台窗口 rAF/timer 节流：重试链在窗口隐藏时延迟（前台用户触发场景无碍）。
+5. pane 祖先存在 transform（dockkit 拖拽）时 fixed scrim 包含块改为该祖先、覆盖域收窄——该场景 webview 仍在 pane 内被覆盖，pane 外宿主点击走 Menu 自身外点关闭，行为不劣化。
+
+## F2 焦点重试设计要点
+
+sync attempt（flushSync 内，瞬时成功必被抢）不闭锁 landed；仅异步 attempt 在 `activeElement===input` 时闭锁。异步只 focus 不重复 select（select 恰一次，spec 锁定）。卸载清理 timers/frames/listener（capture 标志一致）。
+
+## 用户复测清单（alpha.8）
+
+①Cmd+T 空白 tab → 地址栏聚焦+全选（若首次未聚焦，~150ms 内自动恢复）②悬停前进/后退/外部打开 → 0.5s 样式化提示 ③页面右键菜单 → 点击页面任意处/滚动 → 菜单关闭 ④Go 按钮（"锁"形链条图标）：聚焦地址框出现、点击=打开输入的网址（答疑确认即可）。
+
+## 流程改进登记（用户关切）
+
+生产 profile 直装直测的替代方案：独立 dev profile 装版冒烟（dsh CLI 支持 `--profile <name>`；需验证第二 profile 的桌面应用启动路径）——登记为 Session 04 计划期评估项。

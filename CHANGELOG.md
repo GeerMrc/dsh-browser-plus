@@ -4,6 +4,23 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-08 — Session 03 用户冒烟 hotfix（alpha.7 → alpha.8 [+ 三缺陷根因官方源码级坐实]）
+
+**新增**
+- F1 菜单 scrim 捕获层：guest webview pointerdown 宿主 DOM 零事件（Menu 外点/blur 双关闭路径不可达）→ menuPoint 非空时 fixed z-auto 捕获层（pointerDown/wheel 关闭）（c328b3b）
+- F2 空白聚焦有界重试：openWithPaneFocus 在 flushSync 后抢焦到 pane——setTimeout(0)/rAF×2/150ms 异步重试（async-only landed 闭锁；用户 pointerdown 取消）（c328b3b）
+- F3 前进/后退/外部打开升级样式化 Tooltip（**有意偏离官方 parity**：官方仅原生 title；用户可见性优先，error-log E-5 + T25 追认口径登记）（c328b3b）
+
+**清偿（0 笔）**
+
+**治理**
+- hotfix 计划独立审核两轮（2 必改全吸收 → APPROVED）；spec 红→绿 4 例；error-log E-3/E-4/E-5 四段式；evidence/smoke-03-hotfix.md（根因链/z 序勘正事实/已知限制 5 条/复测清单）
+
+**诚实标注（遗留项）**
+- 已知限制：scrim 首击吞没；菜单开着再右键先关不移动；keepMounted 隐藏 tab portal 菜单残留（T21 既有缺口留后续）；后台窗口 rAF 节流；dockkit transform 场景覆盖域收窄（行为不劣化）
+- 用户复测 4 项待确认（alpha.8）；流程改进项登记：dev-profile 隔离装版冒烟（Session 04 计划期评估）
+
+---
 ## 2026-10-08 — P2 UX 基础（Session 03，M-P2 收官 [+ 阶段 4 三处计数勘误当场清偿]）
 
 **新增**
