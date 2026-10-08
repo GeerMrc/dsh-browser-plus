@@ -1,34 +1,43 @@
 /** Context-menu construction shared by the chrome face and future dynamic entries (T35 seam). */
 import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 
-/** A right-click position in guest-page coordinates (Electron `context-menu` params). */
-export interface BrowserPlusGuestPoint {
+/** A right-click position in screen (device-independent) coordinates as delivered by the Electron `context-menu` params. */
+export interface BrowserPlusScreenPoint {
   readonly x: number
   readonly y: number
 }
 
-/** A right-click position translated into host-page coordinates for menu anchoring. */
+/** A right-click position translated into host-page client coordinates for menu anchoring. */
 export interface BrowserPlusHostPoint {
   readonly x: number
   readonly y: number
 }
 
-/** The part of the host element box the guest origin offset needs. */
-export interface BrowserPlusBoxOrigin {
-  readonly left: number
-  readonly top: number
+/**
+ * Translate an Electron context-menu screen position into host-page client
+ * coordinates. The official docs do not label the params' coordinate system;
+ * screen semantics are established empirically — the alpha.8 symptom math
+ * (page/guest interpretation overflows the viewport and clamps the menu to
+ * the right edge) plus the alpha.9 retest — matching the explicitly
+ * screen-coordinate `system-context-menu` family and ecosystem practice.
+ * @param point - screen position from the Electron `context-menu` params.
+ * @param view - window providing the screen origin and chrome sizes.
+ * @returns host-page client coordinates for menu anchoring.
+ */
+export function screenToClient(point: BrowserPlusScreenPoint, view: ScreenOrigin): BrowserPlusHostPoint {
+  const chromeX = Math.max(0, view.outerWidth - view.innerWidth) / 2
+  const chromeY = Math.max(0, view.outerHeight - view.innerHeight)
+  return { x: point.x - view.screenX - chromeX, y: point.y - view.screenY - chromeY }
 }
 
-/**
- * Translate a webview context-menu point into host coordinates by the host
- * element's viewport origin. Assumes guest zoom factor 1 (manual-protocol
- * check item; a deviation only shifts the menu, never breaks it).
- * @param point - guest coordinates from the Electron `context-menu` params.
- * @param origin - host element rect origin.
- * @returns host-page coordinates for menu anchoring.
- */
-export function guestToHost(point: BrowserPlusGuestPoint, origin: BrowserPlusBoxOrigin): BrowserPlusHostPoint {
-  return { x: origin.left + point.x, y: origin.top + point.y }
+/** The window facts the screen-to-client translation needs. */
+export interface ScreenOrigin {
+  readonly screenX: number
+  readonly screenY: number
+  readonly outerWidth: number
+  readonly outerHeight: number
+  readonly innerWidth: number
+  readonly innerHeight: number
 }
 
 /** Locale keys the first-version menu entries consume; T35 two-state entries extend this union. */
