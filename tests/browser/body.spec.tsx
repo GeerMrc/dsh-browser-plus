@@ -168,6 +168,31 @@ describe('context menu (T21: infrastructure + dynamic label framework)', () => {
       expect((screen.getByRole('menuitem', { name }) as HTMLButtonElement).disabled).toBe(true)
     }
   })
+
+  it('F1: a viewport scrim renders while the menu is open and pointerdown on it closes the menu', () => {
+    const { props } = makeProps()
+    const listeners = collectListeners(props)
+    const { container } = render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    expect(container.querySelector('[data-bp-menu-scrim]')).toBeNull()
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    // guest webview pointerdown never reaches the host DOM, so the scrim is
+    // the only outside-click surface covering the page (plan hotfix F1)
+    const scrim = container.querySelector('[data-bp-menu-scrim]')
+    expect(scrim).not.toBeNull()
+    expect((scrim as HTMLElement).style.position).toBe('fixed')
+    fireEvent.pointerDown(scrim as HTMLElement)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(container.querySelector('[data-bp-menu-scrim]')).toBeNull()
+  })
+
+  it('F1: wheel over the scrim also closes the menu (native-menu scroll intuition)', () => {
+    const { props } = makeProps()
+    const listeners = collectListeners(props)
+    const { container } = render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.wheel(container.querySelector('[data-bp-menu-scrim]') as HTMLElement)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
 })
 
 describe('address bar focus on tab creation (T20: Cmd+T / browserPlus.new / guide entry)', () => {
@@ -195,6 +220,47 @@ describe('address bar focus on tab creation (T20: Cmd+T / browserPlus.new / guid
       expect(selectSpy).not.toHaveBeenCalled()
     } finally {
       selectSpy.mockRestore()
+    }
+  })
+
+  it('F2: recovers focus when the framework steals it after mount (openWithPaneFocus pane.focus)', async () => {
+    const pane = document.createElement('div')
+    document.body.append(pane)
+    try {
+      const { props } = makeProps()
+      render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+      // simulate the sidebar service's post-flushSync pane focus steal
+      act(() => { pane.focus() })
+      expect(document.activeElement).toBe(pane)
+      await vi.waitFor(() => { expect(document.activeElement).toBe(input) })
+    } finally {
+      pane.remove()
+    }
+  })
+
+  it('F2: a real user pointerdown cancels focus recovery (user intent wins)', async () => {
+    const pane = document.createElement('div')
+    document.body.append(pane)
+    try {
+      const { props } = makeProps()
+      render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+      act(() => { pane.focus() })
+      fireEvent.pointerDown(document.body)
+      await new Promise((resolve) => { setTimeout(resolve, 60) })
+      expect(document.activeElement).toBe(pane)
+      expect(document.activeElement).not.toBe(input)
+    } finally {
+      pane.remove()
+    }
+  })
+
+  it('F3: back/forward/external carry no native title (styled Tooltip owns the hover hint)', () => {
+    const { props } = makeProps()
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    for (const name of ['back', 'forward', 'external']) {
+      expect((screen.getByLabelText(name) as HTMLElement).title).toBe('')
     }
   })
 })

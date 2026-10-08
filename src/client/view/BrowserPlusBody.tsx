@@ -67,13 +67,36 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
 
   useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
 
-  // T20: a freshly created blank tab (no initial url) puts the caret in the
-  // address bar with the draft selected — Cmd+T / guide entry / kind-dispatch
-  // paths all create blank tabs; url-carrying tabs leave focus on the page.
+  // T20/F2: a freshly created blank tab (no initial url) puts the caret in the
+  // address bar with the draft selected. The sidebar's openWithPaneFocus runs
+  // flushSync(open()) — this mount focus happens inside it — and then steals
+  // focus to the pane container, so bounded async retries (setTimeout(0) is
+  // guaranteed to run after that whole synchronous stack) win it back. Only an
+  // async attempt may latch `landed`; a user pointerdown cancels recovery.
   useLayoutEffect(() => {
-    if (initialUrl.current === undefined) {
-      addressRef.current?.focus()
-      addressRef.current?.select()
+    if (initialUrl.current !== undefined) return
+    const input = addressRef.current
+    if (input === null) return
+    let landed = false
+    input.focus()
+    input.select()
+    const attempt = (): void => {
+      if (landed || !input.isConnected) return
+      input.focus()
+      if (document.activeElement === input) landed = true
+    }
+    const timers: number[] = []
+    const frames: number[] = []
+    timers.push(window.setTimeout(attempt, 0))
+    frames.push(requestAnimationFrame(attempt))
+    frames.push(requestAnimationFrame(() => { frames.push(requestAnimationFrame(attempt)) }))
+    timers.push(window.setTimeout(attempt, 150))
+    const userTakesOver = (): void => { landed = true }
+    document.addEventListener('pointerdown', userTakesOver, { capture: true, once: true })
+    return () => {
+      for (const id of timers) window.clearTimeout(id)
+      for (const id of frames) cancelAnimationFrame(id)
+      document.removeEventListener('pointerdown', userTakesOver, { capture: true })
     }
   }, [])
 
@@ -110,8 +133,12 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
   return (
     <div className={css.root}>
       <form className={css.toolbar} onSubmit={submit}>
-        <button type="button" className={css.tool} aria-label={t('back')} title={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
-        <button type="button" className={css.tool} aria-label={t('forward')} title={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
+        <Tooltip label={t('back')} side="bottom" delayMs={500}>
+          <button type="button" className={css.tool} aria-label={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
+        </Tooltip>
+        <Tooltip label={t('forward')} side="bottom" delayMs={500}>
+          <button type="button" className={css.tool} aria-label={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
+        </Tooltip>
         <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
           <button type="button" className={css.tool} aria-label={t('reload')} aria-keyshortcuts={tab.refreshShortcut?.aria} disabled={target === undefined || mountEpoch === 0} onClick={() => { reload(tab.id) }}><IconRefreshOutlineRegular /></button>
         </Tooltip>
@@ -128,9 +155,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
-        <button type="button" className={css.tool} aria-label={t('external')} title={t('external')} disabled={externalUrl === undefined}
-          onClick={externalUrl === undefined ? undefined : () => { openExternalWindow(externalUrl) }}
-        ><IconRightUpOutlineRegular size={14} /></button>
+        <Tooltip label={t('external')} side="bottom" delayMs={500}>
+          <button type="button" className={css.tool} aria-label={t('external')} disabled={externalUrl === undefined}
+            onClick={externalUrl === undefined ? undefined : () => { openExternalWindow(externalUrl) }}
+          ><IconRightUpOutlineRegular size={14} /></button>
+        </Tooltip>
       </form>
       <Menu
         open={menuPoint !== undefined}
@@ -160,6 +189,18 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
           <div className={css.start}>{t(target === undefined ? 'start.idle' : 'start.loading')}</div>
         </div>}
       </div>
+      {menuPoint !== undefined && (
+        // Guest webview pointer events never reach the host DOM, so the Menu's
+        // own outside-pointerdown close can never fire for page clicks; this
+        // fixed z-auto scrim (rendered after .bp-content, under the z-1100
+        // portaled menu) is the page-area close surface (hotfix F1).
+        <div
+          data-bp-menu-scrim=""
+          style={{ position: 'fixed', inset: 0 }}
+          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined) }}
+          onWheel={() => { setMenuPoint(undefined) }}
+        />
+      )}
     </div>
   )
 }
