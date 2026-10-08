@@ -60,8 +60,19 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBro
   const target = frame.target ?? restoreTarget
   const [edit, setEdit] = useState<{ readonly revision: number; readonly value: string }>()
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
+  const addressRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
+
+  // T20: a freshly created blank tab (no initial url) puts the caret in the
+  // address bar with the draft selected — Cmd+T / guide entry / kind-dispatch
+  // paths all create blank tabs; url-carrying tabs leave focus on the page.
+  useLayoutEffect(() => {
+    if (initialUrl.current === undefined) {
+      addressRef.current?.focus()
+      addressRef.current?.select()
+    }
+  }, [])
 
   useLayoutEffect(() => {
     const hide = mount({
@@ -89,6 +100,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBro
         </Tooltip>
         <div className={css.addressBox}>
           <input
+            ref={addressRef}
             className={[css.address, unknown ? css.addressUnknown : ''].join(' ')}
             value={draft}
             aria-label={t('address.placeholder')}

@@ -24,19 +24,19 @@ import { browserPlusAddressCheckpoint } from '../../src/client/browser/persisten
 
 type State = Partial<BrowserPlusControllerState>
 
-function makeTab() {
+function makeTab(params?: { url: string }) {
   return {
     id: 'tab-1' as TabId,
     signal: new AbortController().signal,
-    navigation: { params: undefined },
+    navigation: { params },
     title: 'Browser',
     refreshShortcut: undefined,
     actions: { openTab: vi.fn(), bindCommands: vi.fn(() => () => {}) },
   }
 }
 
-function makeProps(state: State = {}, saved?: BrowserPlusTabState) {
-  const tab = makeTab()
+function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { url: string }) {
+  const tab = makeTab(params)
   const snapshot: BrowserPlusControllerState = {
     frame: state.frame ?? emptyBrowserPlusFrame(),
     restoreTarget: state.restoreTarget,
@@ -127,5 +127,34 @@ describe('BrowserPlusBody chrome face (R2)', () => {
     const request = (injected.mount as ReturnType<typeof vi.fn>).mock.calls[0][0] as BrowserPlusMountRequest
     expect(request.viewportId).toBeTypeOf('string')
     expect(request.applicationOrigin).toBe(window.location.origin)
+  })
+})
+
+describe('address bar focus on tab creation (T20: Cmd+T / browserPlus.new / guide entry)', () => {
+  it('blank tab creation focuses and selects the address input (official gap)', () => {
+    const selectSpy = vi.spyOn(HTMLInputElement.prototype, 'select')
+    try {
+      const { props } = makeProps()
+      render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+      expect(document.activeElement).toBe(input)
+      expect(selectSpy).toHaveBeenCalledTimes(1)
+      expect(selectSpy.mock.instances[0]).toBe(input)
+    } finally {
+      selectSpy.mockRestore()
+    }
+  })
+
+  it('url-carrying tab creation does not steal focus from the page', () => {
+    const selectSpy = vi.spyOn(HTMLInputElement.prototype, 'select')
+    try {
+      const { props } = makeProps({}, undefined, { url: 'https://example.com/' })
+      render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+      expect(document.activeElement).not.toBe(input)
+      expect(selectSpy).not.toHaveBeenCalled()
+    } finally {
+      selectSpy.mockRestore()
+    }
   })
 })
