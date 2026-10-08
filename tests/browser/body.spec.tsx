@@ -114,6 +114,12 @@ describe('BrowserPlusBody chrome face (R2)', () => {
     expect(injected.loadUrl).toHaveBeenCalledWith('tab-1', 'example.com')
   })
 
+  it('binds the refresh shortcut command to reload (official L50 parity, restored after stage-4)', () => {
+    const { props, tab } = makeProps()
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    expect(tab.actions.bindCommands).toHaveBeenCalledWith({ refresh: expect.any(Function) })
+  })
+
   it('mount effect depends on actions (carry-forward cleared) and issues a mount request', () => {
     const { props, injected } = makeProps()
     render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)

@@ -7,15 +7,15 @@
 
 | 里程碑 | 内容 | 状态 |
 |---|---|---|
-| M-P1 | 核心浏览 parity（对标官方 13 spec 行为面） | ⏳ 0/2 批次（02-a/02-b） |
+| M-P1 | 核心浏览 parity（对标官方 13 spec 行为面） | ⏳ 1/2 批次（02-a ✅；02-b 阶段 4 修复中） |
 
 ## 进行中
 
-（无——02-a 收官待用户冒烟 6 项 + R4 偏差确认）
+- Session 02-b：T14a-d/T15/T16（阶段 4 审核修复中）
 
 ## 待启动
 
-- Session 02-b（T14/T15/T16），前置 = 02-a 收官 + L-5 CSS Modules/iframe 决策
+- Session 03（P2 UX 基础），前置 = M-P1 收官（02-b 收官即达成）
 
 ## 已完成
 
@@ -53,7 +53,7 @@
 | L-1 shadow DOM 注入保真未覆盖 | 🟢 | P5/T54 | 定稿§7 FR-R6 |
 | L-3 UA 共享 partition 实测 | 🟢 | T40 | 定稿§7 FR-R3 |
 | L-4 快捷键 catch 宽度 | 🟢 | T22 | Session 01 阶段 5 |
-| L-5 BrowserNavigation/iframe 载体延后（无桥=降级卡差异已披露） | 🟢 | 02-b（T14 决策点） | plan-002 A2 + 2.5 确认 |
+| ~~L-5 BrowserNavigation/iframe 载体延后~~ | ~~🟢~~ | ✅ **Session 02-b 收口为 wontfix**（ADR-011 CSS 决策落定；iframe 载体随 desktop-only 产品线永久豁免；navigation spec 豁免入 testing.md 对标表） | plan-003 债务映射 |
 | ~~L-6 3 契约微差~~ | ~~🟢~~ | ✅ **Session 02-b T14c/T16 清偿**（title seat locale 已去〔712cfe0〕；shortcuts web defaults 维持不补=与 web 降级自洽的有意差异，已登记；导出面按需） | — |
 | L-7 ui-primitives 传递依赖追装 11 个（clsx/simple-icons/shiki/anser/diff/mdast×4/micromark×2/workspace-path/code-language） | 🟢 | P5/T54 清理（删除属高危命令待批；测试 mock 化后多数非必需） | Session 02-b T14b |
 

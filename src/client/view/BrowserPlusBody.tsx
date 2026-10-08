@@ -2,7 +2,7 @@
 // external — official seven controls minus the iframe-only sandbox toggle),
 // unknown-address state, failure/error strips, restore overlay, and the
 // viewport container the guest mounts into. Styles via ADR-011 styles module.
-import { useLayoutEffect, useId, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   Button,
@@ -60,6 +60,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBro
   const target = frame.target ?? restoreTarget
   const [edit, setEdit] = useState<{ readonly revision: number; readonly value: string }>()
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
+
+  useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
 
   useLayoutEffect(() => {
     const hide = mount({
