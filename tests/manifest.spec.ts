@@ -1,0 +1,53 @@
+// Package manifest assertions (plan R5): the four identity strings, the dsh
+// declarations, the files whitelist, and peer ranges stay under test so silent
+// drift fails loudly instead of breaking the install path at runtime.
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+
+describe('package identity (four-string discipline, ADR-004)', () => {
+  it('npm package name is the loader id and patch row name', () => {
+    expect(pkg.name).toBe('dsh-browser-plus')
+    expect(pkg.exports['./client'].default).toBe('./lib/client.js')
+  })
+
+  it('dsh.client.inject lists package names, not patch row ids', () => {
+    expect(pkg.dsh.client.inject).toEqual([
+      '@deepseek-ai/dsh-api-workspace-controller',
+      '@deepseek-ai/dsh-client-ui-sidebar-right',
+      '@deepseek-ai/dsh-client-ui-session',
+    ])
+    expect(pkg.dsh.client.platform).toBe('web')
+  })
+
+  it('bundle patch ships in files and is declared', () => {
+    expect(pkg.dsh.bundle.patch).toEqual(['./cordis.patch.yml'])
+    expect(pkg.files).toContain('cordis.patch.yml')
+    expect(pkg.files).toContain('lib/index.js')
+    expect(pkg.files).toContain('lib/client.js')
+  })
+
+  it('peers use real semver ranges (install-time compatibility check)', () => {
+    expect(pkg.peerDependencies['@deepseek-ai/dsh-app-boot']).toBe('^0.2.0-rc.2')
+    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4')
+  })
+
+  it('has a description for the Plugins page', () => {
+    expect(pkg.description.length).toBeGreaterThan(10)
+  })
+})
+
+describe('cordis.patch.yml (T00 insert-only scope, ADR-001)', () => {
+  const patch = readFileSync('cordis.patch.yml', 'utf8')
+
+  it('inserts our row with the desktop-only disabled expression', () => {
+    expect(patch).toContain('id: dsh-browser-plus')
+    expect(patch).toContain('name: dsh-browser-plus')
+    expect(patch).toContain('ctx.get(\'profileContext\')?.name !== \'desktop\'')
+  })
+
+  it('does not disable the official row yet (T02 scope)', () => {
+    expect(patch).not.toMatch(/- id:\s*ui-sidebar-browser\b/)
+  })
+})

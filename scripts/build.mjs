@@ -1,0 +1,60 @@
+// Build pipeline (ADR-003): host half via tsc, client half via esbuild wrapped
+// in the window.__ModuleLoader__.load factory contract. The wrapper text is the
+// tab-indented multiline form of the official 0.2.0-rc.2 tarball artifact
+// (docs/evidence/T01.md); ground truth is the tarball, not the tsdown source.
+import { build } from 'esbuild'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+
+const PKG_ID = 'dsh-browser-plus'
+
+// Baseline specifiers the browser module table serves; everything else must be
+// bundled inline (exact whole-string matches, packages/client/web/src/platform.ts:8-14).
+const BASELINE = [
+  'react',
+  'react/jsx-runtime',
+  'react-dom',
+  'react-dom/client',
+  '@deepseek-ai/cordis',
+  '@deepseek-ai/dsh-client-store',
+  '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-dockkit',
+]
+
+async function buildHost() {
+  execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json'], { stdio: 'inherit' })
+}
+
+async function buildClient() {
+  const result = await build({
+    entryPoints: ['src/client/index.ts'],
+    bundle: true,
+    format: 'cjs',
+    platform: 'browser',
+    external: BASELINE,
+    minify: false,
+    legalComments: 'none',
+    write: false,
+    logLevel: 'info',
+  })
+  const body = result.outputFiles[0].text
+  const header =
+    `window.__ModuleLoader__.load({\n` +
+    `\tid: "${PKG_ID}",\n` +
+    `\tfactory: (require) => {\n` +
+    `\t\tvar module = { exports: {} };\n` +
+    `\t\tvar exports = module.exports;\n` +
+    `\t\tObject.defineProperty(exports, Symbol.toStringTag, { value: "Module" });\n`
+  const footer = `\t\treturn module.exports;\n\t}\n});\n`
+  await mkdir('lib', { recursive: true })
+  await writeFile('lib/client.js', header + body + footer, 'utf8')
+  const built = await readFile('lib/client.js', 'utf8')
+  if (!built.startsWith('window.__ModuleLoader__.load({\n')) {
+    throw new Error('client.js header contract violated')
+  }
+}
+
+await buildHost()
+await buildClient()
+console.log('build ok: lib/index.js + lib/client.js')

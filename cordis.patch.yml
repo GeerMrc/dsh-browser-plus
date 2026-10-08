@@ -1,0 +1,9 @@
+# dsh-browser-plus bundle patch. Applied as a bundle layer appended after the
+# product bundles on install (plugin-manager pushes our bundle last), so this
+# layer may override rows inserted by earlier layers.
+# T00 scope: insert-only (our own row). T02 appends the ui-sidebar-browser
+# disable override; see docs/decisions/adr-001-takeover-patch.md.
+- insert:
+  - id: dsh-browser-plus
+    name: dsh-browser-plus
+    disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
