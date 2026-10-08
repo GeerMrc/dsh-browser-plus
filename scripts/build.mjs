@@ -35,10 +35,17 @@ async function buildClient() {
     external: BASELINE,
     minify: false,
     legalComments: 'none',
+    // The official artifact ships a dangling sourceMappingURL comment (its map
+    // is not in the published files whitelist); emit external maps to mirror it.
+    sourcemap: 'external',
+    outdir: 'lib',
     write: false,
     logLevel: 'info',
   })
-  const body = result.outputFiles[0].text
+  let body = result.outputFiles.find(file => file.path.endsWith('.js')).text
+  // The official factory body carries no "use strict" directive; strip the one
+  // esbuild emits so the wrapped module matches the ground truth contract.
+  body = body.replace(/^"use strict";\n/, '')
   const header =
     `window.__ModuleLoader__.load({\n` +
     `\tid: "${PKG_ID}",\n` +
@@ -46,8 +53,10 @@ async function buildClient() {
     `\t\tvar module = { exports: {} };\n` +
     `\t\tvar exports = module.exports;\n` +
     `\t\tObject.defineProperty(exports, Symbol.toStringTag, { value: "Module" });\n`
-  const footer = `\t\treturn module.exports;\n\t}\n});\n`
+  const footer = `\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map\n`
   await mkdir('lib', { recursive: true })
+  const sourceMap = result.outputFiles.find(file => file.path.endsWith('.js.map'))
+  if (sourceMap !== undefined) await writeFile('lib/client.js.map', sourceMap.text, 'utf8')
   await writeFile('lib/client.js', header + body + footer, 'utf8')
   const built = await readFile('lib/client.js', 'utf8')
   if (!built.startsWith('window.__ModuleLoader__.load({\n')) {

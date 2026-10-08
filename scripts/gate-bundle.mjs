@@ -31,7 +31,7 @@ assert(client.startsWith('window.__ModuleLoader__.load({\n'), 'factory opening l
 assert(client.includes('\tid: "dsh-browser-plus",\n'), 'id line (tab-indented, package name)')
 assert(client.includes('factory: (require) => {'), 'factory signature')
 assert(client.includes('Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });'), 'ESM interop marker')
-assert(client.trimEnd().endsWith('return module.exports;\n\t}\n});'), 'factory closing')
+assert(client.endsWith('\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map\n'), 'factory closing (mirrors ground-truth dangling map comment)')
 
 for (const match of client.matchAll(REQUIRE)) {
   assert(BASELINE.has(match[1]), `non-baseline require("${match[1]}") must be bundled inline`)

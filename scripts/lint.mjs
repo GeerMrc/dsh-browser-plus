@@ -26,9 +26,11 @@ for (const root of SOURCE_ROOTS) {
       failures += 1
       console.error(`FAIL: ${path} must end with exactly one trailing newline`)
     }
-    if (/console\./.test(text)) {
+    // warn/error are legitimate runtime visibility (e.g. the ADR-0007 shortcut
+    // fallback); log/info/debug are stray debugging.
+    if (/console\.(log|info|debug)\(/.test(text)) {
       failures += 1
-      console.error(`FAIL: ${path} contains console.*`)
+      console.error(`FAIL: ${path} contains console.log/info/debug`)
     }
   }
 }

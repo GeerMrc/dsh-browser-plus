@@ -2,10 +2,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "allowImportingTsExtensions": false,
     "declaration": true,
     "emitDeclarationOnly": true,
     "outDir": "lib/types",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src/index.ts"]
 }
