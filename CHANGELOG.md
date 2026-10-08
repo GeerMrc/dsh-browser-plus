@@ -14,7 +14,7 @@
 **清偿（0 笔）**
 
 **治理**
-- hotfix 计划独立审核两轮（2 必改全吸收 → APPROVED）；spec 红→绿 4 例；error-log E-3/E-4/E-5 四段式；evidence/smoke-03-hotfix.md（根因链/z 序勘正事实/已知限制 5 条/复测清单）
+- hotfix 计划独立审核两轮（2 必改全吸收 → APPROVED）；spec 红→绿 5 例（c328b3b 提交信息写 4 为过claim，独立验证勘正）；error-log E-3/E-4/E-5 四段式；evidence/smoke-03-hotfix.md（根因链/z 序勘正事实/已知限制 5 条/复测清单/计划归档）；独立验证 PASS（114/114，安装副本三方逐字节一致）
 
 **诚实标注（遗留项）**
 - 已知限制：scrim 首击吞没；菜单开着再右键先关不移动；keepMounted 隐藏 tab portal 菜单残留（T21 既有缺口留后续）；后台窗口 rAF 节流；dockkit transform 场景覆盖域收窄（行为不劣化）
