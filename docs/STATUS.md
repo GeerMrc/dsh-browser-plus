@@ -29,6 +29,6 @@
 - **当前 session**: 03（✅ 已收官；**hotfix 三轮**：R1→F1-F5；R2→F6；R3 alpha.9 复测→F7 菜单坐标定版〔E-7 四否证判别〕+F8a Tooltip disabled 修复+F8b nav 快捷键全链〔5a47b3c/523c3c3/9df4e03，计划独立审核两轮 APPROVED〕→ **alpha.10 待用户复测**——复测通过即闭合，Session 04 启动）
 - **所处里程碑**: M-P3 翻译子系统（下一棒；M-P2 已于 2026-10-08 收官）
 - **上一棒**: Session 03（P2 UX 基础，plan-004 R1-R7 全 PASS）— 记录：docs/sessions/2026-10-08-session-03.md
-- **下一棒**: roadmap 第一个 ⏳ 行 = Session 04（P3 翻译子系统；开工输入 = 用户冒烟 10 项结果 + D-1/L-8 复验债 + D-2 P4 前置注记〔session 03 记录「未完成/遗留」节〕）
+- **下一棒**: roadmap 第一个 ⏳ 行 = Session 04（P3 翻译子系统；开工输入 = 用户冒烟结果〔R3 后清单见 evidence/smoke-03-hotfix.md〕+ D-1/L-8 复验债〔D-2 已于 R3-F8b 提升，不再是前置〕〔session 03 记录「未完成/遗留」节〕）
 - **活跃债务**: 🔴×0 🟡×0 🟢×4（L-1/L-3/L-7/L-8）—— 正本：docs/progress/progress-P2.md
 - **更新时间**: 2026-10-08（阶段 6 收尾，三件套原子完成）
