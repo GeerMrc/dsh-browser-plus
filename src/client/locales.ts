@@ -17,6 +17,17 @@ const zh = {
   'restore.action': '恢复页面',
   'loading': '加载中…',
   'bridge.unavailable': '当前环境不支持网页浏览（需要桌面客户端）',
+  'back': '后退',
+  'forward': '前进',
+  'reload': '重载',
+  'go': '打开',
+  'external': '在系统浏览器中打开',
+  'address.placeholder': '输入网址',
+  'address.changed': '网址已变化',
+  'address.unknown': '页面自行跳转到了应用无法读取的地址',
+  'start.idle': '输入网址开始浏览',
+  'start.loading': '加载中…',
+  'load.failed.detail': '页面加载失败（{code} {description}）',
 } as const
 
 export type BrowserPlusKey = keyof typeof zh
@@ -38,6 +49,17 @@ const en: Record<BrowserPlusKey, string> = {
   'restore.action': 'Restore page',
   'loading': 'Loading…',
   'bridge.unavailable': 'Web browsing is unavailable in this environment (desktop client required)',
+  'back': 'Back',
+  'forward': 'Forward',
+  'reload': 'Reload',
+  'go': 'Go',
+  'external': 'Open in system browser',
+  'address.placeholder': 'Enter address',
+  'address.changed': 'Address changed',
+  'address.unknown': 'The page moved to an address the app cannot read',
+  'start.idle': 'Enter an address to start browsing',
+  'start.loading': 'Loading…',
+  'load.failed.detail': 'The page failed to load ({code} {description})',
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {

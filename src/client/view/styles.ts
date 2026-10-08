@@ -1,0 +1,43 @@
+/** Browser chrome styles (ADR-011): deterministic bp- class map and the
+ * full-rule cssText ported from the official compiled stylesheet (31 -> 28 rule
+ * blocks; iframe-only sandbox faces dropped). Injected once via a style element
+ * whose data attributes match the host claimStyles() contract. */
+
+/** Deterministic class names for the browser chrome. */
+export const browserPlusClasses = {
+  address: 'bp-address',
+  addressBox: 'bp-addressBox',
+  addressChanged: 'bp-addressChanged',
+  addressGo: 'bp-addressGo',
+  addressUnknown: 'bp-addressUnknown',
+  content: 'bp-content',
+  failure: 'bp-failure',
+  frame: 'bp-frame',
+  placeholder: 'bp-placeholder',
+  restore: 'bp-restore',
+  restoreLabel: 'bp-restoreLabel',
+  restoreTitle: 'bp-restoreTitle',
+  restoreUrl: 'bp-restoreUrl',
+  root: 'bp-root',
+  start: 'bp-start',
+  titleIcon: 'bp-titleIcon',
+  tool: 'bp-tool',
+  toolbar: 'bp-toolbar',
+  viewport: 'bp-viewport',
+  webview: 'bp-webview',
+} as const
+
+/** Full stylesheet text; the :global pointer rule appears in compiled-expanded form. */
+export const browserPlusCssText = ".bp-root{height:100%;min-height:0;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);flex-direction:column;flex:auto;display:flex}.bp-toolbar{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);flex:none;align-items:center;gap:4px;height:38px;padding:5px 6px;display:flex}.bp-tool{width:28px;height:28px;color:var(--dsw-alias-label-secondary);border-radius:var(--dsw-radius-sm);cursor:pointer;background:0 0;border:0;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}.bp-tool:hover:not(:disabled){color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}.bp-tool:disabled{color:var(--dsw-alias-label-quaternary);cursor:default}.bp-addressBox{flex:auto;min-width:0;position:relative}.bp-address{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-layer-1);border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);padding:0 34px 0 9px}.bp-addressGo{visibility:hidden;opacity:0;position:absolute;top:0;right:0}.bp-addressBox:focus-within .bp-addressGo{visibility:visible;opacity:1}.bp-addressUnknown{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-2)}.bp-addressUnknown:focus{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}.bp-addressChanged{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-11);pointer-events:none;background:var(--dsw-alias-bg-layer-2);padding-left:8px;line-height:16px;position:absolute;top:6px;right:8px}.bp-addressBox:focus-within .bp-addressChanged{visibility:hidden;opacity:0}.bp-address:focus{outline:1px solid var(--dsw-alias-state-business-primary);outline-offset:-1px}.bp-frame{background:var(--dsw-alias-bg-base);border:0;flex:auto;width:100%;min-height:0;display:flex}.bp-content{flex:auto;min-width:0;min-height:0;display:flex;position:relative}.bp-viewport{flex:auto;min-width:0;min-height:0;display:flex}.bp-placeholder{pointer-events:none;display:flex;position:absolute;inset:0}.bp-restore{text-align:center;flex-direction:column;align-items:center;gap:10px;padding:24px;display:flex;position:absolute;inset:0;overflow:auto}.bp-restoreLabel{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);margin:auto 0 0}.bp-restoreTitle{overflow-wrap:anywhere;max-width:100%;font:var(--dsw-font-xs-13);margin:0;font-weight:500}.bp-restoreUrl{overflow-wrap:anywhere;max-width:100%;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);margin:0}.bp-restore>:last-child{flex-shrink:0;margin-bottom:auto}.bp-webview{-webkit-app-region:no-drag;border:0;flex:auto;width:100%;min-width:0;height:100%;min-height:0;display:flex}html:has([data-dockkit-pointer]) .bp-webview{pointer-events:none}.bp-start{min-height:0;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xs-13);text-align:center;flex:auto;justify-content:center;align-items:center;padding:24px;display:flex}.bp-failure{color:var(--dsw-alias-state-error-primary);font:var(--dsw-font-xxxs-11);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent);flex:none;padding:6px 12px}.bp-titleIcon{flex:none;margin-right:4px}"
+
+/** Inject the stylesheet once; claimStyles-aligned (data-plugin/data-plugin-css). */
+export function injectBrowserPlusStyles(): void {
+  if (typeof document === 'undefined') return
+  const existing = document.querySelector('style[data-plugin-css="dsh-browser-plus/Browser.module.css"]')
+  if (existing !== null) return
+  const style = document.createElement('style')
+  style.dataset.plugin = 'dsh-browser-plus'
+  style.dataset.pluginCss = 'dsh-browser-plus/Browser.module.css'
+  style.textContent = browserPlusCssText
+  document.head.append(style)
+}

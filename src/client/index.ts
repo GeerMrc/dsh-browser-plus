@@ -102,6 +102,6 @@ export function apply(ctx: Context): void {
     })
   }
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
-    name: 'sidebar.right.pane.tab.title', key: BROWSER_PLUS_ID, locale: namespace, store,
+    name: 'sidebar.right.pane.tab.title', key: BROWSER_PLUS_ID, store,
   }, BrowserPlusTitle)), 'dsh-browser-plus.title')
 }
