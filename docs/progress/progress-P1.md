@@ -11,7 +11,7 @@
 
 ## 进行中
 
-- Session 02-a：T9.5 → T10 → T11 → T12 → T13 → T13.5（2026-10-08 启动，阶段 2.5 已批准）
+（无——02-a 收官待用户冒烟 6 项 + R4 偏差确认）
 
 ## 待启动
 
@@ -19,17 +19,28 @@
 
 ## 已完成
 
-（暂无）
+### Session 02-a（2026-10-08）
+
+一句话结论：T9.5-T13.5 六任务全部完成（100%），R1-R5 过（R4 交互面移交用户冒烟+偏差待确认）。六阶段留痕：阶段 0 代位 PASS → 阶段 2 两轮 APPROVED → 阶段 2.5 批准 → 阶段 4 NEEDS FIX（B1 漏提交阻断）→修复→复审 PASS → 阶段 5 COMPLETE。**基线**：vitest 51/51（clean-archive HEAD 复现，阶段 4 复审核验）。
+
+| 任务 | 结果 |
+|---|---|
+| T9.5 工程前置 | ✅ 9afe76f |
+| T10 地址校验（5 值联合） | ✅ 3d1d28e |
+| T11 TabState+store | ✅ 9f63cc5+6d30384 |
+| T12 控制器+lease+workspace | ✅ 88c2038+84e188a（漏提交修复） |
+| T13 Electron 载体 | ✅ 953f617+a915bb1（去重断言） |
+| T13.5 脚手架接线 | ✅ 408e499/7024708（alpha.4 已装） |
 
 ## 阶段验收（R1-R5，02-a 收官时填）
 
 | 条目 | 内容 | 结论 | 证据 |
 |---|---|---|---|
-| R1 | 五值拒绝矩阵 + addressFailure snapshot 语义 | 待验 | — |
-| R2 | checkpoint 往返/去重/replace-forget/rehydrate 容错 | 待验 | — |
-| R3 | mock 桥：元素属性/release 时序/dispose join/pending abort/workspace 三态 | 待验 | — |
-| R4 | 真实桌面协议全路径（含失败态与拦截防御正向路径） | 待验 | — |
-| R5 | 四命令+gate 绿 + ≥6 spec + testing.md 更新 | 待验 | — |
+| R1 | 五值拒绝矩阵 + addressFailure snapshot 语义 | PASS | tests/browser/url.spec.ts 14 例 + controller.spec（阶段 4 核验） |
+| R2 | checkpoint 往返/去重/replace-forget/rehydrate 容错 | PASS | store.spec 6 例 + electron-frame 去重断言（a915bb1） |
+| R3 | mock 桥：元素属性/release 时序/dispose join/pending abort/workspace 三态 | PASS | 阶段 4 逐项核验（controller/workspace/electron×2 spec） |
+| R4 | 真实桌面协议全路径 | PASS（交互面移交用户，偏差待确认） | evidence/T13.5.md + testing.md 02-a 协议 6 条（阶段 5 整理为用户清单） |
+| R5 | 四命令+gate 绿 + ≥6 spec + testing.md 更新 | PASS | clean-archive 51/51；7 spec 文件；testing.md 02-a 节（a915bb1） |
 
 ## 风险
 
@@ -43,9 +54,13 @@
 | L-3 UA 共享 partition 实测 | 🟢 | T40 | 定稿§7 FR-R3 |
 | L-4 快捷键 catch 宽度 | 🟢 | T22 | Session 01 阶段 5 |
 | L-5 BrowserNavigation/iframe 载体延后（无桥=降级卡差异已披露） | 🟢 | 02-b（T14 决策点） | plan-002 A2 + 2.5 确认 |
+| L-6 3 契约微差（shortcuts 无 web defaults / title seat locale / 导出面空） | 🟢 | T16 | Session 02-a 阶段 5 差异 2/4/5 |
 
 ## 已验锚点（台账）
 
 | 锚点 | 所在 commit | 验证来源 |
 |---|---|---|
-| （02-a 执行中登记） | — | — |
+| clean-archive 基线：typecheck/lint/build/gate exit 0 + vitest 51/51 | a915bb1 | 阶段 4 复审（独立 clean-room 复现） |
+| frame.ts 三高风险点逐行对官方（revision 守卫/clearHistory 守卫/abort 即时释放） | 953f617 | 阶段 4 源码抽验 |
+| installFrames 装配与官方逐行同构 | 408e499 | 阶段 5 契约追问 |
+| 危险 API（executeJavaScript 等）src/ 零命中 | a915bb1 | 阶段 5 安全追问（grep 实证） |

@@ -20,7 +20,7 @@
 | Session | 日期 | 一句话目标 | 状态 | 关键交付（指针） | 债务增减 |
 |---|---|---|---|---|---|
 | 01 | 2026-10-08 | P0 立项与骨架：治理套件 + 工程基建 + client 工厂契约 + 接管补丁双向验证 + 依赖兼容矩阵 | ✅ | docs/sessions/2026-10-08-session-01.md（6 commits；R1-R6 全 PASS；UI 冒烟 6/6 用户确认） | 🟢+3（L-1/L-3/L-4）🟢−1（L-2 清偿） |
-| 02-a | 2026-10-08 | P1 逻辑与载体层：地址校验/TabState+store/控制器+lease/Electron 载体/占位 body 接线 | 🚧 | —（进行中） | 🟢+1（L-5 拟登记） |
+| 02-a | 2026-10-08 | P1 逻辑与载体层：地址校验/TabState+store/控制器+lease/Electron 载体/占位 body 接线 | ✅ | docs/sessions/2026-10-08-session-02a.md（12 commits；R1-R5 过，R4 交互面待用户冒烟+偏差确认） | 🟢+2（L-5/L-6） |
 
 ## 当前位置块
 

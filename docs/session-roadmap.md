@@ -17,7 +17,7 @@
 
 | Session | 目标 | WBS 项 | 验收标准 | 预估工期 | 状态 |
 |---|---|---|---|---|---|
-| **02-a** | P1 逻辑与载体层：地址校验/TabState+checkpoint+store/控制器+lease/Electron 载体/占位 body 接线（脚手架） | T9.5/T10/T11/T12/T13/T13.5 | docs/plans/2026-10-08-002-p1a-logic-carrier-plan.md R1-R5（两处官方事实纠偏已 2.5 确认） | 1-2 天 | ⏳ |
+| **02-a** | P1 逻辑与载体层：地址校验/TabState+checkpoint+store/控制器+lease/Electron 载体/占位 body 接线（脚手架） | T9.5/T10/T11/T12/T13/T13.5 | docs/plans/2026-10-08-002-p1a-logic-carrier-plan.md R1-R5（两处官方事实纠偏已 2.5 确认） | 1-2 天 | ✅ 2026-10-08（Session 02-a；R4 交互面待用户冒烟+偏差确认） |
 | **02-b** | P1 UI 与联动：工具栏+CSS Modules 决策（L-5 决策点）/弹窗转 tab+聊天链接联动/回归基线（13 spec 对标表） | T14/T15/T16 | 定稿计划 §4 P1 对应任务验收 | 1-2 天 | ⏳ |
 
 ## M-P2 UX 基础
