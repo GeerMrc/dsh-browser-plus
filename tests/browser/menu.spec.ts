@@ -1,33 +1,29 @@
-// Context-menu construction face (plan R3): screen-to-client coordinate math
-// and the dynamic-label entry builder shared by the toolbar face (T35 extends
-// the same seam with two-state translate entries carrying a language param).
+// Context-menu construction face (plan R3/F7): the webview context-menu
+// params already arrive in host-window client coordinates (H1), clamped into
+// the visible viewport rect as a containment fallback; plus the dynamic-label
+// entry builder shared with T35.
 import { describe, expect, it } from 'vitest'
 import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
-import { buildBrowserPlusMenuEntries, screenToClient, type ScreenOrigin } from '../../src/client/browser/menu.ts'
+import { buildBrowserPlusMenuEntries, clampPointIntoRect } from '../../src/client/browser/menu.ts'
 
 const t = (key: string, params?: Record<string, string>): string => key + (params === undefined ? '' : JSON.stringify(params))
 const items = (entries: ReturnType<typeof buildBrowserPlusMenuEntries>): MenuItem[] =>
   entries.filter((entry): entry is MenuItem => !('type' in entry))
 
-const mac = (): ScreenOrigin => ({ screenX: 1200, screenY: 300, outerWidth: 1024, innerWidth: 1024, outerHeight: 900, innerHeight: 820 })
+describe('clampPointIntoRect containment fallback (F7)', () => {
+  const rect = { left: 100, top: 50, right: 500, bottom: 400 }
 
-describe('screenToClient coordinate translation (F6: Electron context-menu screen DIPs)', () => {
-  it('subtracts the window screen origin and the title-bar chrome (macOS-like, no side borders)', () => {
-    expect(screenToClient({ x: 1420, y: 900 }, mac())).toEqual({ x: 220, y: 520 })
+  it('leaves an inside point untouched', () => {
+    expect(clampPointIntoRect({ x: 200, y: 120 }, rect)).toEqual({ x: 200, y: 120 })
   })
 
-  it('accounts for symmetric side borders (windows-like outer > inner width)', () => {
-    const view = { ...mac(), outerWidth: 1040, innerWidth: 1024 }
-    expect(screenToClient({ x: 1420, y: 900 }, view)).toEqual({ x: 212, y: 520 })
+  it('pulls an outside point back inside by the margin on both axes', () => {
+    expect(clampPointIntoRect({ x: 5000, y: 5000 }, rect)).toEqual({ x: 492, y: 392 })
+    expect(clampPointIntoRect({ x: 0, y: 0 }, rect)).toEqual({ x: 108, y: 58 })
   })
 
-  it('pure affine subtraction — negative results stay unclamped (the Menu primitive owns viewport clamping)', () => {
-    expect(screenToClient({ x: 0, y: 0 }, mac())).toEqual({ x: -1200, y: -380 })
-  })
-
-  it('fullscreen (outer === inner) yields the plain screen-origin subtraction', () => {
-    const view: ScreenOrigin = { screenX: 0, screenY: 0, outerWidth: 1024, innerWidth: 1024, outerHeight: 820, innerHeight: 820 }
-    expect(screenToClient({ x: 100, y: 50 }, view)).toEqual({ x: 100, y: 50 })
+  it('the margin is configurable', () => {
+    expect(clampPointIntoRect({ x: 5000, y: 5000 }, rect, 0)).toEqual({ x: 500, y: 400 })
   })
 })
 

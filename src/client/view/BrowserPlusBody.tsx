@@ -16,7 +16,7 @@ import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-cli
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusInjected, BrowserPlusControllerState } from '../browser/controller.ts'
 import { emptyBrowserPlusFrame } from '../browser/frame.ts'
-import { buildBrowserPlusMenuEntries, type BrowserPlusHostPoint } from '../browser/menu.ts'
+import { buildBrowserPlusMenuEntries, clampPointIntoRect, type BrowserPlusHostPoint } from '../browser/menu.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from '../browser/persistence.ts'
 import type { BrowserPlusStore } from '../browser/store.ts'
 import { openExternalWindow } from './external.ts'
@@ -110,8 +110,15 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
     return hide
   }, [mount, tab.id, tab.signal, tab.actions, viewportId, actions])
 
-  // T21: re-subscribe after every (re)mount — a new occurrence installs a new controller.
-  useEffect(() => onContextMenu(tab.id, (point) => { setMenuPoint(point) }), [onContextMenu, tab.id, mountEpoch])
+  // T21/F7: re-subscribe after every (re)mount — a new occurrence installs a new controller.
+  // The anchor arrives in host client coordinates (E-7 H1) and clamps into the
+  // visible viewport rect as containment; bp-debug-menu=1 logs both for diagnosis.
+  useEffect(() => onContextMenu(tab.id, (point) => {
+    const container = document.getElementById(viewportId)
+    const anchored = container === null ? point : clampPointIntoRect(point, container.getBoundingClientRect())
+    if (window.localStorage.getItem('bp-debug-menu') === '1') console.warn('browser-plus menu anchor raw/clamped', point, anchored)
+    setMenuPoint(anchored)
+  }), [onContextMenu, tab.id, mountEpoch, viewportId])
 
   const unknown = frame.address === 'unknown'
   const externalUrl = unknown ? undefined : target?.url

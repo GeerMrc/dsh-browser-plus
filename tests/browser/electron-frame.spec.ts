@@ -54,19 +54,12 @@ describe('presentation.createElement carries reservation values verbatim (R3)', 
 })
 
 describe('navigation flow and event projection', () => {
-  it('context-menu forwards screen coordinates translated to host client coordinates (F6)', async () => {
+  it('context-menu forwards the params verbatim as host client coordinates (F7 H1)', async () => {
     const contextMenu = vi.fn()
     const lab = makeLab({ contextMenu })
     await lab.boot()
-    const props: [keyof Window, number][] = [['screenX', 1200], ['screenY', 300], ['outerWidth', 1024], ['innerWidth', 1024], ['outerHeight', 900], ['innerHeight', 820]]
-    const originals = props.map(([key]) => [key, (window as unknown as Record<string, number>)[key]] as const)
-    for (const [key, value] of props) Object.defineProperty(window, key, { value, configurable: true })
-    try {
-      lab.webview.emit('context-menu', { params: { x: 1420, y: 900 } })
-      expect(contextMenu).toHaveBeenCalledWith({ x: 220, y: 520 })
-    } finally {
-      for (const [key, value] of originals) Object.defineProperty(window, key, { value, configurable: true })
-    }
+    lab.webview.emit('context-menu', { params: { x: 980, y: 400 } })
+    expect(contextMenu).toHaveBeenCalledWith({ x: 980, y: 400 })
     await lab.frame.dispose()
   })
 

@@ -10,9 +10,9 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: unknown }) => props.children,
   Tooltip: (props: { children?: unknown }) => props.children,
-  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean }[]; onSelect?: (id: string) => void }) =>
+  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean }[]; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
     props.open
-      ? <div role="menu">{(props.items ?? []).map((item) =>
+      ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) =>
           <button key={item.id} role="menuitem" aria-label={item.id} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}</button>)}</div>
       : null,
   IconChevronLeftOutlineRegular: () => null,
@@ -192,6 +192,22 @@ describe('context menu (T21: infrastructure + dynamic label framework)', () => {
     act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
     fireEvent.wheel(container.querySelector('[data-bp-menu-scrim]') as HTMLElement)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('F7: the menu anchor clamps into the visible viewport rect (containment)', () => {
+    const rect = { left: 100, top: 50, right: 500, bottom: 400, width: 400, height: 350, x: 100, y: 50, toJSON: () => ({}) } as DOMRect
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect)
+    try {
+      const { props } = makeProps()
+      const listeners = collectListeners(props)
+      render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      act(() => { for (const listener of listeners) listener({ x: 5000, y: 5000 }) })
+      expect(screen.getByRole('menu').getAttribute('data-anchor')).toBe('492,392')
+      act(() => { for (const listener of listeners) listener({ x: 200, y: 120 }) })
+      expect(screen.getByRole('menu').getAttribute('data-anchor')).toBe('200,120')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 

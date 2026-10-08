@@ -5,7 +5,7 @@ import type { ElectronPlusPresentation, WebviewElement } from './presentation.ts
 import { emptyBrowserPlusFrame, type BrowserPlusFrame, type BrowserPlusFrameState, type BrowserPlusLoadError } from '../browser/frame.ts'
 import type { BrowserPlusPageOptions } from '../browser/page.ts'
 import { browserPlusAddressCheckpoint, currentBrowserPlusTarget } from '../browser/persistence.ts'
-import { screenToClient } from '../browser/menu.ts'
+import type { BrowserPlusHostPoint } from '../browser/menu.ts'
 import { parseBrowserAddress, type BrowserPlusTarget } from '../browser/url.ts'
 
 interface NavigationEvent extends Event { readonly isMainFrame: boolean }
@@ -13,9 +13,9 @@ interface LoadFailureEvent extends NavigationEvent {
   readonly errorCode: number
   readonly errorDescription: string
 }
-/** Electron webview context-menu delivers screen (DIP) coordinates in params — see screenToClient for the semantics evidence. */
+/** Electron webview context-menu params already arrive in host-window client coordinates (E-7 H1). */
 interface ContextMenuEvent extends Event {
-  readonly params: { readonly x: number; readonly y: number }
+  readonly params: BrowserPlusHostPoint
 }
 
 /** Owns native history and translates Electron observations into common frame state. */
@@ -187,7 +187,7 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
     }, { signal })
     element.addEventListener('context-menu', (event) => {
       if (this.element !== element || signal.aborted) return
-      this.options.contextMenu(screenToClient((event as ContextMenuEvent).params, window))
+      this.options.contextMenu({ x: (event as ContextMenuEvent).params.x, y: (event as ContextMenuEvent).params.y })
     }, { signal })
     for (const name of ['render-process-gone', 'destroyed']) {
       element.addEventListener(name, () => { void this.dropGuest(); this.failed() }, { signal })
