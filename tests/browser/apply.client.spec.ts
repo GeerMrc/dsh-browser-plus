@@ -85,3 +85,74 @@ describe('apply assembly (apply.client face)', () => {
     expect(seatNames).toContain('sidebar.right.pane.tab.title')
   })
 })
+
+describe('shortcut framework (T22: three commands, per-command downgrade, narrowed catch)', () => {
+  const runShortcuts = (lab: ReturnType<typeof makeCtx>): void => {
+    lab.lazyInjections.forEach(([names, fn]) => {
+      if (names.includes('shortcuts')) fn({ effect: (g: () => void) => g(), shortcuts: { register: lab.registerShortcut } })
+    })
+  }
+  const registeredIds = (lab: ReturnType<typeof makeCtx>): string[] =>
+    lab.registerShortcut.mock.calls.map((call: unknown[]) => (call[0] as { id: string }).id)
+
+  it('registers all three ADR-0007 commands with platform-declared defaults (zero throws)', () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    expect(() => runShortcuts(lab)).not.toThrow()
+    expect(registeredIds(lab)).toEqual(['browserPlus.new', 'browserPlus.translate.toggle', 'browserPlus.viewport.mode'])
+    const commands = lab.registerShortcut.mock.calls.map((call: unknown[]) => call[0] as Record<string, unknown>)
+    const [newCommand, translateCommand, modeCommand] = commands
+    expect(newCommand.defaults).toEqual({
+      'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
+      'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
+      'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
+    })
+    expect(translateCommand.defaults).toEqual({
+      'desktop:macos': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+      'desktop:windows': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+      'desktop:linux': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    })
+    expect(modeCommand.defaults).toEqual({
+      'desktop:macos': { code: 'KeyM', modifiers: ['primary', 'alt'] },
+      'desktop:windows': { code: 'KeyM', modifiers: ['primary', 'alt'] },
+      'desktop:linux': { code: 'KeyM', modifiers: ['primary', 'alt'] },
+    })
+    expect(newCommand.regions).toEqual(['page', 'editable', 'terminal'])
+    expect(translateCommand.regions).toEqual(['page', 'editable', 'terminal'])
+    // translate/viewport are wired in P3/P4 (T35/T43); until then they decline to handle
+    expect((translateCommand.resolve as (context: unknown) => unknown)({})).toEqual({ status: 'pass' })
+    expect((modeCommand.resolve as (context: unknown) => unknown)({})).toEqual({ status: 'pass' })
+    for (const command of commands) expect(typeof (command.label as () => string)()).toBe('string')
+  })
+
+  it('a conflict on one command downgrades only that command', () => {
+    const lab = makeCtx()
+    const succeeded: string[] = []
+    lab.registerShortcut.mockImplementation((command: { id: string }) => {
+      if (command.id === 'browserPlus.translate.toggle') {
+        throw new Error('Conflicting shortcut defaults: browserPlus.translate.toggle and browser.new (desktop:macos)')
+      }
+      succeeded.push(command.id)
+    })
+    apply(lab.ctx as never)
+    expect(() => runShortcuts(lab)).not.toThrow()
+    expect(lab.registerShortcut.mock.calls).toHaveLength(3) // every command attempted
+    expect(succeeded).toEqual(['browserPlus.new', 'browserPlus.viewport.mode'])
+  })
+
+  it('all four known registration-conflict prefixes degrade without throwing', () => {
+    for (const message of ['Conflicting shortcut defaults: x and y (desktop:macos)', 'Reserved shortcut default: browserPlus.new', 'Duplicate shortcut command: browserPlus.new', 'Unsupported Web shortcut: primary+alt+KeyT']) {
+      const lab = makeCtx()
+      lab.registerShortcut.mockImplementation(() => { throw new Error(message) })
+      apply(lab.ctx as never)
+      expect(() => runShortcuts(lab), message).not.toThrow()
+    }
+  })
+
+  it('unknown registration errors rethrow (L-4 cleared: the catch no longer swallows bugs)', () => {
+    const lab = makeCtx()
+    lab.registerShortcut.mockImplementation(() => { throw new Error('boom: registry closed') })
+    apply(lab.ctx as never)
+    expect(() => runShortcuts(lab)).toThrow('boom: registry closed')
+  })
+})

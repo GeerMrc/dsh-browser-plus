@@ -5,7 +5,6 @@
 // detection, per-session controllers, store-backed seats, keepMounted.
 import type { Context } from '@deepseek-ai/cordis'
 import type { BoundActions } from '@deepseek-ai/dsh-client-store'
-import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -15,6 +14,7 @@ import { BROWSER_PLUS_ID, browserPlusDefinition } from './definition.ts'
 import { BrowserPlusBody, BrowserPlusDegradedBody } from './view/BrowserPlusBody.tsx'
 import { BrowserPlusTitle } from './view/BrowserPlusTitle.tsx'
 import { en, zh } from './locales.ts'
+import { registerBrowserPlusShortcuts } from './shortcuts.ts'
 import { createBrowserPlusControllers, type BrowserPlusInjected } from './browser/controller.ts'
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
@@ -31,33 +31,11 @@ declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
 /** Required services; shortcuts is optional and injected lazily below. */
 export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']
 
-/** Register the enhanced Browser type, guide entry, body, title, and shortcut. */
+/** Register the enhanced Browser type, guide entry, body, title, and shortcuts. */
 export function apply(ctx: Context): void {
   const namespace = 'browserPlus'
   const t = ctx.locale.bind(namespace)
-  ctx.inject(['shortcuts'], (scope) => {
-    try {
-      scope.effect(() => scope.shortcuts.register({
-        id: 'browserPlus.new' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['browser plus', 'new browser tab'],
-        defaults: {
-          'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
-          'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
-          'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
-        },
-        regions: ['page', 'editable', 'terminal'], modals: [],
-        resolve: ({ target: element }) => {
-          const target = ctx.sidebarRight.commandTarget(element)
-          if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
-          return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('browser', target) } }
-        },
-      }), 'dsh-browser-plus: shortcut')
-    } catch (error) {
-      // ADR-0007 fallback: when the official row is (re-)enabled its browser.new
-      // owns primary+T and registration throws; degrade to unregistered and let
-      // the official command's kind dispatch open our tab (we are in force).
-      console.warn(`dsh-browser-plus: browserPlus.new not registered (${String(error)}); relying on browser.new kind dispatch`)
-    }
-  })
+  registerBrowserPlusShortcuts(ctx, t)
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
   }).dshDesktop
