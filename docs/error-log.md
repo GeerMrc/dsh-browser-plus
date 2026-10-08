@@ -36,3 +36,10 @@
 - **根因**：官方 BrowserBody.tsx:82-83 对 back/forward 仅原生 `title` 属性（macOS Chromium 需悬停约 1-2 秒出现），仅 reload 有样式化 Tooltip（带键位）；我方 T14b 逐字移植一致——非丢失，是原生 title 延迟与 reload 样式化提示的感知落差。
 - **修复**：F3（c328b3b）——back/forward/external 升级为与 reload 同款样式化 Tooltip（label/side=bottom/delayMs=500，去原生 title 防双提示）。**有意偏离官方 parity**（用户可见性要求优先，ADR-009"用户要求优先"同源原则；T25 追认节登记）。
 - **预防**：parity 移植面若官方用原生 title，预期用户会以样式化提示为基准感知——后续移植清单把"原生 title 类弱反馈"列为体验偏离候选，主动向用户提出而非等待冒烟。
+
+## E-6 右键菜单位置固定右侧不随鼠标（Session 03 / T21，用户复测 R2）
+
+- **现象**：alpha.8 复测菜单可正常关闭（F1 生效），但菜单固定出现在页面右侧，不随鼠标位置。
+- **根因**：T21 把 Electron webview 'context-menu' 的 params.x/y 误设为 guest 页面坐标并加 `getBoundingClientRect()` 偏移——params 实为**屏幕坐标（DIP）**（官方 API 文档未标注坐标系；语义由 alpha.8 实机症状算术〔guest 解释必溢出视口→Menu 右缘钳位〕与 alpha.9 复测双证确立，辅以 BrowserWindow system-context-menu 同族显式语义与 electron-context-menu 生态实践）。屏幕 x+rect.left 远超视口宽 → Menu 的 viewport 钳位固定右缘。
+- **修复**：F6（942cddc）——screenToClient 纯仿射换算（减窗口 screenX/screenY 与 chrome〔outer−inner〕），钳位仍归 Menu 原语；guestToHost 删除；zoom=1 假设随坐标系更正一并删除（屏幕坐标与 zoom 无关）；frame.ts 旧"guest-page coordinates"错误契约注释同改。
+- **预防**：跨坐标系假设不得仅凭社区共识落码——必须官方文档明示或实机双证；且坐标/事件契约类 JSDoc 一经证伪必须同 PR 更正（防错误契约残留误导后人）。

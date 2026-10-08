@@ -1,4 +1,15 @@
-# Session 03 用户冒烟 hotfix 证据（alpha.7 → alpha.8）
+# Session 03 用户冒烟 hotfix 证据（alpha.7 → alpha.8 → alpha.9）
+
+## 第二轮（alpha.8 复测反馈 → alpha.9）
+
+| # | 用户反馈 | 根因 | 处置 |
+|---|---|---|---|
+| R2-P1 | 菜单位置固定右侧不随鼠标（F1 关闭已生效✓） | Electron context-menu params 实为**屏幕坐标 DIP**（官方文档未标注坐标系；alpha.8 症状算术+alpha.9 复测双证）——T21 误设 guest 坐标加 rect 偏移 → 溢出视口 → Menu 右缘钳位。error-log E-6 | F6（942cddc）：screenToClient 仿射换算（screenX/Y+chrome 减法）；zoom 假设删除；spec 5 例 stash 法真红→绿 |
+| R2-P2 | Tooltip 对齐重载样式 ✓（补充记忆：官方"都带快捷键提示"） | 核对官方源：back/forward **无快捷键命令**（官方仅注册 browser.new；page.refresh 归工具栏刷新钮）——官方桌面端 back/forward 从未有键位提示，仅原生 title；重载显示 ⌘R 因 page.refresh 是注册命令。Alt+←/→ 在 desktop:linux 保留表被禁（不可注册） | F3（alpha.8 已交付样式化提示）维持；back/forward 增加快捷键=新增强（有 linux 保留键约束），登记 P3/P4 计划期候选待用户决策 |
+
+流程注记：F6 走 S 级轻量通道（≤2 任务/无 ADR/无契约变更——三问独立审核，2 文案必改吸收）；红证据以"实现 stash 后跑 spec"复原（menu 4+electron-frame 1 红 → 恢复绿）。
+
+## 第一轮（alpha.7 → alpha.8）
 
 > 触发：用户实机冒烟 4 问题（录屏 /Users/aibot/Documents/iShot_2026-10-08_22.32.35.mp4，抽帧取证）。
 > 计划：hotfix F1-F5 独立审核两轮（NEEDS REVISION 2 必改 → 修订 → APPROVED）。修复 commit c328b3b。

@@ -4,6 +4,18 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-08 — Session 03 hotfix 第二轮（alpha.8 → alpha.9 [+ 坐标语义实机双证]）
+
+**新增**
+- F6 菜单随鼠标：Electron context-menu params 为屏幕坐标 DIP（官方文档未标注坐标系；alpha.8 症状算术+alpha.9 复测双证，辅以 system-context-menu 同族语义与生态实践）——T21 的 guest 坐标误设致溢出视口被 Menu 钳死右缘；screenToClient 仿射换算（screenX/Y+chrome 减法）替换 guestToHost，zoom 假设删除，旧坐标契约 JSDoc 同改（942cddc，spec 5 例 stash 法红→绿）
+
+**治理**
+- S 级轻量通道（三问独立审核，2 文案必改吸收：证据表述诚实化/证伪 JSDoc 同 PR 更正）；error-log E-6（预防：坐标类假设须官方明示或实机双证）
+
+**诚实标注（遗留项）**
+- alpha.9 用户复测 1 项（菜单随鼠标且不出页面）；back/forward 快捷键=新增强（desktop:linux 保留表禁 Alt+方向键），登记 P3/P4 候选待用户决策
+
+---
 ## 2026-10-08 — Session 03 用户冒烟 hotfix（alpha.7 → alpha.8 [+ 三缺陷根因官方源码级坐实]）
 
 **新增**
