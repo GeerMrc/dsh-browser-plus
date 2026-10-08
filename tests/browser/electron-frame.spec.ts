@@ -1,0 +1,149 @@
+// Electron carrier unit face (plan R3): element attributes, navigation flow,
+// event projection, and command short-circuits. Fake-webview harness paradigm.
+import { describe, expect, it, vi } from 'vitest'
+import { ElectronPlusPresentation } from '../../src/client/electron/presentation.ts'
+import { ElectronPlusWebViewImpl } from '../../src/client/electron/frame.ts'
+import type { DesktopBrowserLeaseId } from '../../src/types.ts'
+import { createFakeBridge, createFakeWebview, resolvedWorkspace, stubPresentation } from './electron-harness.ts'
+import type { BrowserPlusTabState } from '../../src/client/browser/persistence.ts'
+
+const TARGET = { kind: 'https' as const, url: 'https://example.com/', title: 'example.com' }
+
+interface Lab {
+  readonly frame: ElectronPlusWebViewImpl
+  readonly webview: ReturnType<typeof createFakeWebview>
+  readonly fake: ReturnType<typeof createFakeBridge>
+  readonly presentation: ReturnType<typeof stubPresentation>
+  readonly persist: ReturnType<typeof vi.fn>
+  readonly openRequested: ReturnType<typeof vi.fn>
+  /** attach + load + wait guest present + fire dom-ready + wait loadURL. */
+  boot(): Promise<void>
+}
+
+function makeLab(): Lab {
+  const webview = createFakeWebview()
+  const fake = createFakeBridge()
+  const presentation = stubPresentation(webview)
+  const persist = vi.fn()
+  const openRequested = vi.fn()
+  const frame = new ElectronPlusWebViewImpl(
+    { initial: undefined, persist, openRequested }, fake.bridge, resolvedWorkspace(), presentation)
+  return {
+    frame, webview, fake, presentation, persist, openRequested,
+    boot: async () => {
+      frame.attach()
+      frame.loadUrl(TARGET)
+      await vi.waitFor(() => { expect(presentation.present).toHaveBeenCalled() })
+      webview.emit('dom-ready')
+      await vi.waitFor(() => { expect(webview.loadURL).toHaveBeenCalledWith('https://example.com/') })
+    },
+  }
+}
+
+describe('presentation.createElement carries reservation values verbatim (R3)', () => {
+  it('sets name=lease, partition, allowpopups, about:blank#lease src, and the routing data attribute', () => {
+    const presentation = new ElectronPlusPresentation({ mounted: () => {}, unmounted: () => {} })
+    const element = presentation.createElement({ lease: 'L1' as unknown as DesktopBrowserLeaseId, partition: 'dsh-x' })
+    expect(element.getAttribute('name')).toBe('L1')
+    expect(element.getAttribute('partition')).toBe('dsh-x')
+    expect(element.hasAttribute('allowpopups')).toBe(true)
+    expect(element.getAttribute('src')).toBe('about:blank#L1')
+    expect(element.dataset.sidebarBrowserFrame).toBe('webview')
+  })
+})
+
+describe('navigation flow and event projection', () => {
+  it('loadUrl -> guest -> dom-ready -> loadURL -> did-navigate observes target and persists checkpoint', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.setNative({ url: 'https://example.com/', title: 'Example', loading: false })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => {
+      const state = lab.frame.getSnapshot()
+      expect(state.address).toBe('observed')
+      expect(state.target?.title).toBe('Example')
+      expect(state.loading).toBe(false)
+    })
+    const checkpoint: BrowserPlusTabState = lab.persist.mock.calls.at(-1)![0]
+    expect(checkpoint.entries[0]).toEqual({ ...TARGET, title: 'Example' })
+    await lab.frame.dispose()
+  })
+
+  it('first observed document clears native history once', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.setNative({ url: 'https://example.com/' })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.webview.clearHistory).toHaveBeenCalledTimes(1) })
+    lab.webview.emit('did-navigate')
+    await Promise.resolve()
+    expect(lab.webview.clearHistory).toHaveBeenCalledTimes(1)
+    await lab.frame.dispose()
+  })
+
+  it('same-URL observed load short-circuits to reload', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.setNative({ url: 'https://example.com/', loading: false })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.frame.getSnapshot().address).toBe('observed') })
+    lab.frame.loadUrl({ ...TARGET })
+    expect(lab.webview.reload).toHaveBeenCalled()
+    expect(lab.webview.loadURL).toHaveBeenCalledTimes(1)
+    await lab.frame.dispose()
+  })
+
+  it('empty getTitle falls back to the hostname', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.setNative({ url: 'https://example.com/', title: '', loading: false })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.frame.getSnapshot().target?.title).toBe('example.com') })
+    await lab.frame.dispose()
+  })
+
+  it('main-frame failure (code != -3) sets error and keeps history flags; -3 and sub-frame ignored', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.emit('did-navigate') // first observation clears the bootstrap history entry
+    await vi.waitFor(() => { expect(lab.frame.getSnapshot().address).toBe('observed') })
+    expect(lab.frame.getSnapshot().canGoBack).toBe(false)
+    lab.webview.setNative({ url: 'https://example.com/second', loading: false, canGoBack: true })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.frame.getSnapshot().canGoBack).toBe(true) })
+    lab.webview.emit('did-fail-load', { isMainFrame: false, errorCode: -105, errorDescription: 'sub' })
+    expect(lab.frame.getSnapshot().error).toBeUndefined()
+    lab.webview.emit('did-fail-load', { isMainFrame: true, errorCode: -3, errorDescription: 'aborted' })
+    expect(lab.frame.getSnapshot().error).toBeUndefined()
+    lab.webview.emit('did-fail-load', { isMainFrame: true, errorCode: -105, errorDescription: 'NAME_NOT_RESOLVED' })
+    const failed = lab.frame.getSnapshot()
+    expect(failed.error).toEqual({ code: -105, description: 'NAME_NOT_RESOLVED' })
+    expect(failed.loading).toBe(false)
+    expect(failed.canGoBack).toBe(true)
+    await lab.frame.dispose()
+  })
+
+  it('goBack delegates only when the provider reports availability', async () => {
+    const lab = makeLab()
+    lab.frame.goBack()
+    expect(lab.webview.goBack).not.toHaveBeenCalled()
+    await lab.boot()
+    lab.webview.emit('did-navigate') // first observation clears the bootstrap history entry
+    lab.webview.setNative({ url: 'https://example.com/second', canGoBack: true, loading: false })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.frame.getSnapshot().canGoBack).toBe(true) })
+    lab.frame.goBack()
+    expect(lab.webview.goBack).toHaveBeenCalled()
+    await lab.frame.dispose()
+  })
+
+  it('openRequested forwards approved URLs and stops after dispose', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.fake.emitOpen('lease-session:test', 'https://opened.example/')
+    expect(lab.openRequested).toHaveBeenCalledWith('https://opened.example/')
+    await lab.frame.dispose()
+    lab.fake.emitOpen('lease-session:test', 'https://after.example/')
+    expect(lab.openRequested).toHaveBeenCalledTimes(1)
+  })
+})

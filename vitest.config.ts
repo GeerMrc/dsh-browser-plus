@@ -10,6 +10,8 @@ export default defineConfig({
       ['tests/browser/url.spec.ts', 'node'],
       ['tests/browser/store.spec.ts', 'node'],
       ['tests/browser/controller.spec.ts', 'node'],
+      ['tests/browser/electron-frame.spec.ts', 'happy-dom'],
+      ['tests/browser/electron-lifecycle.spec.ts', 'happy-dom'],
       ['tests/browser/workspace.spec.ts', 'node'],
     ],
   },
