@@ -7,6 +7,7 @@ import {
   type BrowserPlusTabState,
 } from '../../src/client/browser/persistence.ts'
 import { createBrowserPlusStore } from '../../src/client/browser/store.ts'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { BrowserPlusTarget } from '../../src/client/browser/url.ts'
 
 const target: BrowserPlusTarget = { kind: 'https', url: 'https://example.com/', title: 'example.com' }
@@ -35,22 +36,18 @@ describe('currentBrowserPlusTarget (restore-target read, tolerant)', () => {
   })
 })
 
-describe('store actions (replace / forget)', () => {
+describe('store (engine handle: create -> baked actions + snapshot)', () => {
   it('replace writes the tab slot and forget removes only that tab', () => {
-    const store = createBrowserPlusStore()
-    const draft = { byTab: {} as Record<string, BrowserPlusTabState> }
+    const instance = createBrowserPlusStore().create('spec')
     const other = browserPlusAddressCheckpoint({ kind: 'https', url: 'https://other.example/', title: 'other.example' }, 1)
-    const actions = (store as unknown as { actions: Record<string, (draft: unknown, ...args: unknown[]) => void> }).actions
-    actions.replace(draft, 'tab-a', other)
-    actions.replace(draft, 'tab-b', browserPlusAddressCheckpoint(target, 2))
-    expect(Object.keys(draft.byTab).sort()).toEqual(['tab-a', 'tab-b'])
-    actions.forget(draft, 'tab-a')
-    expect(Object.keys(draft.byTab)).toEqual(['tab-b'])
+    instance.actions.replace('tab-a' as TabId, other)
+    instance.actions.replace('tab-b' as TabId, browserPlusAddressCheckpoint(target, 2))
+    expect(Object.keys(instance.getSnapshot().byTab).sort()).toEqual(['tab-a', 'tab-b'])
+    instance.actions.forget('tab-a' as TabId)
+    expect(Object.keys(instance.getSnapshot().byTab)).toEqual(['tab-b'])
   })
 
   it('declares our own persistence key (not the official one)', () => {
-    const described = JSON.stringify(createBrowserPlusStore())
-    expect(described).toContain('dsh.browser.plus.v1')
-    expect(described).not.toContain('dsh.sidebar-browser.v1')
+    expect(createBrowserPlusStore().spec.persist).toBe('dsh.browser.plus.v1')
   })
 })
