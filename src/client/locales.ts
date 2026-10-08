@@ -7,6 +7,16 @@ const zh = {
   'shortcut.noSession': '没有可用的会话窗口',
   'body.placeholder': 'dsh-browser-plus 已接管此标签页。核心浏览功能将在 P1 交付。',
   'title.placeholder': '浏览器',
+  'error.empty': '地址为空',
+  'error.invalid': '地址无效',
+  'error.protocol': '仅支持 HTTP 与 HTTPS 地址',
+  'error.credentials': '地址不能包含用户名或密码',
+  'error.application-origin': '不能导航到应用自身',
+  'load.failed': '页面加载失败',
+  'restore.previous': '上次页面：{title}',
+  'restore.action': '恢复页面',
+  'loading': '加载中…',
+  'bridge.unavailable': '当前环境不支持网页浏览（需要桌面客户端）',
 } as const
 
 export type BrowserPlusKey = keyof typeof zh
@@ -18,6 +28,16 @@ const en: Record<BrowserPlusKey, string> = {
   'shortcut.noSession': 'No session window is available',
   'body.placeholder': 'dsh-browser-plus has taken over this tab. Core browsing lands in P1.',
   'title.placeholder': 'Browser',
+  'error.empty': 'The address is empty',
+  'error.invalid': 'The address is invalid',
+  'error.protocol': 'Only HTTP and HTTPS addresses are supported',
+  'error.credentials': 'The address must not contain a username or password',
+  'error.application-origin': 'Cannot navigate to the application itself',
+  'load.failed': 'The page failed to load',
+  'restore.previous': 'Previous page: {title}',
+  'restore.action': 'Restore page',
+  'loading': 'Loading…',
+  'bridge.unavailable': 'Web browsing is unavailable in this environment (desktop client required)',
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
