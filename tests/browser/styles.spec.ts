@@ -40,6 +40,33 @@ describe('class map and cssText consistency', () => {
   })
 })
 
+describe('T25 style-parity token whitelist', () => {
+  // The parity inventory (docs/evidence/T25-style-parity.md): every alias the
+  // official browser/settings surfaces use; radius/font stay family-checked.
+  const INVENTORY = new Set([
+    // browser surface (official Browser.module.css)
+    '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2',
+    '--dsw-alias-border-l2', '--dsw-alias-border-l3',
+    '--dsw-alias-interactive-bg-hover',
+    '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-label-quaternary',
+    '--dsw-alias-scrollbar-bg-l2', '--dsw-alias-scrollbar-hover-l2',
+    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-tertiary',
+    // settings surface (official ui-settings css)
+    '--dsw-alias-bg-mask-1', '--dsw-alias-bg-module-platform',
+    '--dsw-alias-brand-primary-new-colorprimary-new-color',
+    '--dsw-alias-settings-card-fill', '--dsw-alias-settings-card-stroke',
+  ])
+
+  it('every --dsw token reference is alias-inventoried or radius/font scale', () => {
+    const tokens = [...new Set([...browserPlusCssText.matchAll(/var\((--dsw-[a-z0-9-]+)/g)].map((match) => match[1]))]
+    expect(tokens.length).toBeGreaterThan(0)
+    for (const token of tokens) {
+      const family = token.startsWith('--dsw-radius-') || token.startsWith('--dsw-font-')
+      expect(family || INVENTORY.has(token), token).toBe(true)
+    }
+  })
+})
+
 describe('injectBrowserPlusStyles (claimStyles-aligned)', () => {
   it('appends one style element with both data attributes, idempotently', () => {
     injectBrowserPlusStyles()

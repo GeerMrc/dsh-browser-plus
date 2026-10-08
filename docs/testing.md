@@ -69,6 +69,13 @@ node -e "global.window={__ModuleLoader__:{load(m){global.__m=m}}}; eval(require(
 | apply.host | tests/host.spec.ts（3） | ✅ |
 | browser-navigation | — | ⛔ 豁免（L-5 wontfix：BrowserNavigation 仅 iframe 载体消费，desktop-only 产品线不迁） |
 
+### T25 对照截图规程（新增 UI 必过；正本 docs/evidence/T25-style-parity.md）
+
+1. 触发面=任何新增/改动的可视 UI（类名新增或 cssText 规则变更）；自动面先过 styles.spec token 白名单+块数断言。
+2. 官方侧取像：移除/禁用我方 bundle 行 → 官方对应面截图 → 恢复装版（web 端豁免——官方行默认禁用）。
+3. 并排对照图入 docs/evidence/ 对应任务节；视觉主观面用户勾选；偏差按 error-log 四段式登记。
+4. 执行者=用户侧（终端无屏幕录制/截图权限，R4 偏差口径）。
+
 ### T24 语言切换运行时协议（用户侧执行，免重启验收）
 
 1. 装版 alpha.7+ 后，DSH 设置 → 通用 → 语言：zh↔en 切换（不重启应用）。
