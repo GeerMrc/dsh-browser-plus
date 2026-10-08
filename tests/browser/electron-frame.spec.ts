@@ -81,6 +81,23 @@ describe('navigation flow and event projection', () => {
     await lab.frame.dispose()
   })
 
+  it('same URL+title observation does not re-persist the checkpoint (dedup)', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.setNative({ url: 'https://example.com/', title: 'Example', loading: false })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.persist).toHaveBeenCalled() })
+    const callsAfterFirst = lab.persist.mock.calls.length
+    lab.webview.emit('did-navigate')
+    lab.webview.emit('did-navigate')
+    await Promise.resolve()
+    expect(lab.persist.mock.calls.length).toBe(callsAfterFirst)
+    lab.webview.setNative({ url: 'https://example.com/', title: 'Changed' })
+    lab.webview.emit('did-navigate')
+    await vi.waitFor(() => { expect(lab.persist.mock.calls.length).toBe(callsAfterFirst + 1) })
+    await lab.frame.dispose()
+  })
+
   it('same-URL observed load short-circuits to reload', async () => {
     const lab = makeLab()
     await lab.boot()
