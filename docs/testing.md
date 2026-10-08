@@ -63,9 +63,9 @@ node -e "global.window={__ModuleLoader__:{load(m){global.__m=m}}}; eval(require(
 | electron-lifecycle | tests/browser/electron-lifecycle.spec.ts（5） | ✅ |
 | harness（共享） | tests/browser/electron-harness.ts | ✅ 镜像 |
 | browser-frame | tests/browser/frame.spec.ts（2） | ✅ |
-| browser-body | tests/browser/body.spec.tsx（10） | ✅ |
+| browser-body | tests/browser/body.spec.tsx（12） | ✅ |
 | browser-title | tests/browser/title.spec.tsx（2） | ✅ |
-| apply.client | tests/browser/apply.client.spec.ts（8） | ✅ |
+| apply.client | tests/browser/apply.client.spec.ts（9） | ✅ |
 | apply.host | tests/host.spec.ts（3） | ✅ |
 | browser-navigation | — | ⛔ 豁免（L-5 wontfix：BrowserNavigation 仅 iframe 载体消费，desktop-only 产品线不迁） |
 
