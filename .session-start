@@ -143,8 +143,8 @@
 ===================================================================
 
 项目名：dsh-browser-plus
-技术栈：TypeScript + Cordis 插件（host/client 双面）+ React + vitest + tsdown；宿主 DSH 0.2.0-rc.2（Electron 44 webview）
-当前阶段：P0 立项骨架 → P1 核心浏览 parity → P2 UX 基础 → P3 翻译 → P4 尺寸模式 → P5 收口（当前：P0）
+技术栈：TypeScript + Cordis 插件（host/client 双面）+ React + vitest + esbuild 自建打包（官方 tsdown preset 不可出仓复用）；宿主 DSH 0.2.0-rc.2（Electron 44 webview）
+当前阶段：P0 立项骨架 → P1 核心浏览 parity → P2 UX 基础 → P3 翻译 → P4 尺寸模式 → P5 收口（当前：P2 UX 基础）
 
 核心文档：
   docs/00-architecture.md        — 整体架构

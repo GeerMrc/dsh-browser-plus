@@ -21,13 +21,14 @@
 |---|---|---|---|---|---|
 | 01 | 2026-10-08 | P0 立项与骨架：治理套件 + 工程基建 + client 工厂契约 + 接管补丁双向验证 + 依赖兼容矩阵 | ✅ | docs/sessions/2026-10-08-session-01.md（6 commits；R1-R6 全 PASS；UI 冒烟 6/6 用户确认） | 🟢+3（L-1/L-3/L-4）🟢−1（L-2 清偿） |
 | 02-a | 2026-10-08 | P1 逻辑与载体层：地址校验/TabState+store/控制器+lease/Electron 载体/占位 body 接线 | ✅ | docs/sessions/2026-10-08-session-02a.md（12 commits；R1-R5 过，R4 交互面待用户冒烟+偏差确认） | 🟢+2（L-5/L-6） |
-| 02-b | 2026-10-08 | P1 UI 与联动：styles ADR-011/官方 parity 工具栏+Title/T15 联动取证/T16 13 面对标 | ✅ | docs/sessions/2026-10-08-session-02b.md（7 commits；R1-R5 全 PASS；冒烟 4 项待用户） | 🟢+1（L-7）🟢−2（L-5 收口/L-6 清偿） |
+| 02-b | 2026-10-08 | P1 UI 与联动：styles ADR-011/官方 parity 工具栏+Title/T15 联动取证/T16 13 面对标 | ✅ | docs/sessions/2026-10-08-session-02b.md（真收官 6d0954c；R1-R5 全 PASS；冒烟 4 项并入 03） | 🟢+1（L-7）🟢−2（L-5 收口/L-6 清偿） |
+| 03 | 2026-10-08 | P2 UX 基础：T20 地址栏聚焦/T21 右键菜单/T22 快捷键框架+冲突矩阵/T23 设置 section/T24 i18n 验收+死键清理/T25 样式 parity 规程 | 🚧 | docs/plans/2026-10-08-004-p2-ux-basics-plan.md | 🟡×7（02-b 审核遗留，阶段 0 处置） |
 
 ## 当前位置块
 
-- **当前 session**: 01（✅ 已收官）
-- **所处里程碑**: M-P1 核心浏览 parity（下一棒；M-P0 已于 2026-10-08 收官）
-- **上一棒**: Session 01（P0 立项与骨架，R1-R6 全 PASS）— 记录：docs/sessions/2026-10-08-session-01.md
-- **下一棒**: roadmap 第一个 ⏳ 行 = Session 02（P1 核心浏览 parity；开工输入 = 用户冒烟结果 + P1 前置缺口 10 项〔session 01 记录「下一步」节〕）
-- **活跃债务**: 🔴×0 🟡×0 🟢×3（L-1/L-3/L-4）—— 正本：docs/progress/progress-P0.md
-- **更新时间**: 2026-10-08（阶段 6 收尾）
+- **当前 session**: 03（🚧 进行中）
+- **所处里程碑**: M-P2 UX 基础（M-P1 已于 2026-10-08 收官 2/2）
+- **上一棒**: Session 02-b（P1 UI 与联动，plan-003 R1-R5 全 PASS）— 记录：docs/sessions/2026-10-08-session-02b.md
+- **下一棒**: Session 03 执行中（plan：docs/plans/2026-10-08-004-p2-ux-basics-plan.md）；其后 = roadmap 下一个 ⏳ 行 = Session 04（P3 翻译子系统）
+- **活跃债务**: 🔴×0 🟡×7（02-b 审核遗留，本棒阶段 0 处置）🟢×4（L-1/L-3/L-4/L-7；L-4 本棒 T22 清偿）—— 正本：docs/progress/progress-P2.md
+- **更新时间**: 2026-10-08（Session 03 启动，台账行 🚧 + 位置块刷新）
