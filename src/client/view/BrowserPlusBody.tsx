@@ -141,13 +141,19 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
     <div className={css.root}>
       <form className={css.toolbar} onSubmit={submit}>
         <Tooltip label={t('back')} side="bottom" delayMs={500}>
-          <button type="button" className={css.tool} aria-label={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
+          <span className={css.toolWrap}>
+            <button type="button" className={css.tool} aria-label={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
+          </span>
         </Tooltip>
         <Tooltip label={t('forward')} side="bottom" delayMs={500}>
-          <button type="button" className={css.tool} aria-label={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
+          <span className={css.toolWrap}>
+            <button type="button" className={css.tool} aria-label={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
+          </span>
         </Tooltip>
         <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
-          <button type="button" className={css.tool} aria-label={t('reload')} aria-keyshortcuts={tab.refreshShortcut?.aria} disabled={target === undefined || mountEpoch === 0} onClick={() => { reload(tab.id) }}><IconRefreshOutlineRegular /></button>
+          <span className={css.toolWrap}>
+            <button type="button" className={css.tool} aria-label={t('reload')} aria-keyshortcuts={tab.refreshShortcut?.aria} disabled={target === undefined || mountEpoch === 0} onClick={() => { reload(tab.id) }}><IconRefreshOutlineRegular /></button>
+          </span>
         </Tooltip>
         <div className={css.addressBox}>
           <input
@@ -163,9 +169,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
         <Tooltip label={t('external')} side="bottom" delayMs={500}>
-          <button type="button" className={css.tool} aria-label={t('external')} disabled={externalUrl === undefined}
-            onClick={externalUrl === undefined ? undefined : () => { openExternalWindow(externalUrl) }}
-          ><IconRightUpOutlineRegular size={14} /></button>
+          <span className={css.toolWrap}>
+            <button type="button" className={css.tool} aria-label={t('external')} disabled={externalUrl === undefined}
+              onClick={externalUrl === undefined ? undefined : () => { openExternalWindow(externalUrl) }}
+            ><IconRightUpOutlineRegular size={14} /></button>
+          </span>
         </Tooltip>
       </form>
       <Menu

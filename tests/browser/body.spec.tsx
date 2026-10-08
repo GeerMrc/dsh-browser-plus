@@ -279,4 +279,13 @@ describe('address bar focus on tab creation (T20: Cmd+T / browserPlus.new / guid
       expect((screen.getByLabelText(name) as HTMLElement).title).toBe('')
     }
   })
+
+  it('F8a: every tool button sits in a hoverable wrapper (Chromium fires no mouse events on disabled controls)', () => {
+    const { props } = makeProps()
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    for (const name of ['back', 'forward', 'reload', 'external']) {
+      const button = screen.getByLabelText(name) as HTMLElement
+      expect(button.parentElement?.classList.contains('bp-toolWrap'), name).toBe(true)
+    }
+  })
 })
