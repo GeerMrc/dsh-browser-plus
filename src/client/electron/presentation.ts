@@ -1,5 +1,6 @@
 /** Electron tag DOM inside a Sidebar-owned, stable content container. */
 import type { DesktopBrowserReservation } from '../../types.ts'
+import { browserPlusClasses } from '../view/styles.ts'
 import type { BrowserPlusPresentation } from '../browser/page.ts'
 
 /** The Electron tag API used by its navigation provider. */
@@ -50,8 +51,7 @@ export class ElectronPlusPresentation implements BrowserPlusPresentation {
    */
   createElement(reservation: DesktopBrowserReservation): WebviewElement {
     const element = document.createElement('webview') as WebviewElement
-    // Inline styles stand in for the official CSS module until the 02-b styling pass.
-    element.style.cssText = 'width:100%;height:100%;flex:1 1 auto'
+    element.className = browserPlusClasses.webview
     // The data attribute participates in desktop keyboard shortcut routing; keep the official name.
     element.dataset.sidebarBrowserFrame = 'webview'
     element.setAttribute('name', reservation.lease)
