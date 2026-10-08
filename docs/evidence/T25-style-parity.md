@@ -35,6 +35,7 @@
 - **T14 工具栏/Title**：token 与 28 规则块逐字符保真已由 02-b R1 全量实证（阶段 4 复核）+ 用户冒烟①（样式视觉对照）——本棒随 Session 03 收尾清单复验一次（02-b 4 项未提供结果，按默认决策①合并本棒）。
 - **T21 右键菜单**：官方无对应面（全仓零 context-menu 消费）——对照基线=MenuSurface/Menu 原语样式（原语自带，零自绘类名）；对照项改为「菜单卡视觉与官方 TabMenu/PreferenceRow 下拉一致」入用户冒烟。
 - **T23 设置行**：对照官方 PreferenceRow/LanguageRow 模式（14/22+12/18、36px 控件、0.5px 分隔线、16px 0 padding）——token 白名单断言绿；并排截图入用户冒烟（官方侧=通用设置行）。
+- **hotfix F3 偏离（2026-10-08）**：back/forward/external 三钮从官方原生 title 升级为样式化 Tooltip（与 reload 同款 500ms）——**有意偏离官方 parity**（官方仅原生 title；用户可见性要求优先，error-log E-5；Go 按钮 title 保留=官方同款）。
 
 ## styles.spec 扩展
 

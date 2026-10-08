@@ -2,6 +2,11 @@
 
 > 触发：用户实机冒烟 4 问题（录屏 /Users/aibot/Documents/iShot_2026-10-08_22.32.35.mp4，抽帧取证）。
 > 计划：hotfix F1-F5 独立审核两轮（NEEDS REVISION 2 必改 → 修订 → APPROVED）。修复 commit c328b3b。
+> 独立验证：PASS（全量 17 文件 114 例+四命令/gate exit 0；三修复与官方源级根因链 9/9 吻合；安装副本三方逐字节一致）。计数勘正：新增 spec 实为 **5 例**（c328b3b 提交信息写 4，此处为准）。
+
+## hotfix 计划归档（补录）
+
+F1 scrim 捕获层（P4）/F2 有界焦点重试（P1）/F3 Tooltip 升级（P3，有意偏离 parity）/F4 答疑与 evidence（P2）/F5 治理留痕（error-log×3+session 补登+STATUS+CHANGELOG）+ alpha.8 装版。审核必改项：①landed 闭锁语义（sync 不闭锁、异步只 focus 不重复 select）②z 序证据勘正（portal 菜单 z1100/浮层 60/scrim 须 z-auto 且为 .bp-root 最后子节点）。
 
 ## 四问题根因与处置
 
@@ -10,7 +15,7 @@
 | P1 | 空白 tab 打开地址栏未聚焦 | `openWithPaneFocus`（ui-sidebar-right shell/close-focus.ts:13-17）：`flushSync(open())` 内执行我方 mount focus → 返回后 `visibleSidebarPane().focus()` 抢焦到 pane 容器（TabLayout.tsx:82 tabIndex=-1） | F2 有界重试：sync attempt 不闭锁；setTimeout(0)（必晚于该同步栈）/rAF×2/150ms 仅 focus；async 才闭锁 landed；用户 pointerdown 取消。error-log E-3 |
 | P2 | URL 框末尾"锁"图标疑问 | **官方同款 Go 按钮**：IconLinkOutlineRegular（链条图标，官方 BrowserBody.tsx:97），`.addressBox:focus-within` 才显示（与我方 styles 一致），点击=提交地址（等价回车）。官方 parity 元件，非新增 | F4 答疑（本文件），无代码 |
 | P3 | 前进/后退悬停提示"丢失" | 官方 back/forward 仅原生 `title`（BrowserBody.tsx:82-83；需悬停 1-2s）；仅 reload 有样式化 Tooltip。我方移植一致——感知落差非丢失 | F3 升级 back/forward/external 为样式化 Tooltip（有意偏离 parity，用户可见性优先；error-log E-5） |
-| P4 | 右键菜单点击页面不消失 | guest WebContents pointerdown 宿主 DOM 零事件：Menu 外点关闭（Menu.tsx:326-332）与 blur 关闭（:409-411，守卫要求 HTMLIFrameElement，webview 不命中）双路径不可达 | F1 scrim 捕获层：menuPoint 非空时 fixed inset:0 z-auto 层（.bp-root 最后子节点），pointerDown/wheel 关闭。error-log E-4 |
+| P4 | 右键菜单点击页面不消失 | guest WebContents pointerdown 宿主 DOM 零事件：Menu 外点关闭（Menu.tsx:326-332）与 blur 关闭（:409-411，守卫要求 HTMLIFrameElement，webview 不命中）双路径不可达；官方无 webview 页面区域/portaled Menu 右键先例（官方 context-menu 消费仅 TabPanel/JsonTree 等宿主 DOM 面） | F1 scrim 捕获层：menuPoint 非空时 fixed inset:0 z-auto 层（.bp-root 最后子节点），pointerDown/wheel 关闭。error-log E-4 |
 
 ## z 序事实（审核轮勘正后）
 
