@@ -51,6 +51,14 @@
 | browserPlus.new | primary+T | **是**：官方 browser.new（正常态官方行被我们的 patch 禁用→不注册→无冲突；用户重启用官方行→官方先注册〔加载顺序：我们 insert 行 append 在产品 bundles 之后〕→我们注册即 throw 'Conflicting shortcut defaults' → 降级不注册，Cmd+T 经官方 kind 派发仍开我们的 tab） | 否（KeyT 不在保留表） | 安全：双态语义由 ADR-0007 降级策略承载 |
 | browserPlus.translate.toggle | primary+alt+KeyT | 否（desktop 无 primary+alt+T 占用；官方 browser.new web=primary+alt+T 属 web 分格，不涉 desktop） | 否（alt+字母放行；KeyT 非保留键） | 安全：三平台可注册，面板可见可改 |
 | browserPlus.viewport.mode | primary+alt+KeyM | 否（desktop 无 primary+M / primary+alt+M 占用；Ctrl+M 空闲） | 否（KeyM 非保留键） | 安全：三平台可注册 |
+| browserPlus.nav.back（R3-F8b） | macos primary+BracketLeft〔⌘[〕/ windows alt+ArrowLeft / linux primary+BracketLeft | 否（官方可编辑命令零注册 Bracket*/Arrow* 默认；fixed 占键全集 Enter/Shift+Enter/Ctrl|Cmd+Enter/Slash/Shift+2/Esc/↑/↓ 修饰组不同不重叠） | windows alt+ArrowLeft 放行（保留表仅作用 linux）；linux 用 BracketLeft 避开 Arrow 禁令（configuration.ts:104） | 安全：平台惯例默认（mac ⌘[ / win Alt+←）+ linux 安全位 |
+| browserPlus.nav.forward（R3-F8b） | macos primary+BracketRight〔⌘]〕/ windows alt+ArrowRight / linux primary+BracketRight | 同上 | 同上 | 安全 |
+
+### nav 命令语义补充（R3-F8b）
+
+- resolve 采用**严格焦点语义**：命令目标不在 `[data-sidebar-right-session]` 内 → pass（聊天输入框打字时绝不静默后退后台 tab）——有意偏离 browserPlus.new 的回退先例（打开动作可见 vs 导航动作不可见）。选择器依赖为宿主内部实现（ui-sidebar-right service.ts:513-525 focusedTarget/commandTarget），失效方向安全（漏配→pass→快捷键静默失效，绝不误导航）。
+- 键位显示：shortcuts catalog（ObservableSnapshot）订阅 → 插件级 store → 按钮 Tooltip（back/forward shortcutKeys）与右键菜单条目（MenuItem.shortcut）；非响应式 v1（改键后需组件重渲染刷新键帽；Tooltip label 函数化可部分跟随——Tooltip.tsx:78-80）。
+- **三查方法论补记**：register() 的注册期冲突检查只覆盖可编辑命令之间（registry.ts:95-99）；与 **fixed 占键**的重叠属 effectiveShortcuts 静默降级类（configuration.ts:145-150），三查时 fixed 表必须人工核对（本表上方 fixed 全集已列）。
 
 ### 矩阵与代码一致性
 

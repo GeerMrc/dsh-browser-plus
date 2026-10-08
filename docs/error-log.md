@@ -40,6 +40,13 @@
 ## E-6 右键菜单位置固定右侧不随鼠标（Session 03 / T21，用户复测 R2）
 
 - **现象**：alpha.8 复测菜单可正常关闭（F1 生效），但菜单固定出现在页面右侧，不随鼠标位置。
-- **根因**：T21 把 Electron webview 'context-menu' 的 params.x/y 误设为 guest 页面坐标并加 `getBoundingClientRect()` 偏移——params 实为**屏幕坐标（DIP）**（官方 API 文档未标注坐标系；语义由 alpha.8 实机症状算术立证〔guest 解释必溢出视口→Menu 右缘钳位，唯一自洽〕，alpha.9 复测为**待确认第二证**〔复测通过后回填〕，辅以 BrowserWindow system-context-menu 同族显式语义与 electron-context-menu 生态实践）。屏幕 x+rect.left 远超视口宽 → Menu 的 viewport 钳位固定右缘。
-- **修复**：F6（942cddc）——screenToClient 纯仿射换算（减窗口 screenX/screenY 与 chrome〔outer−inner〕），钳位仍归 Menu 原语；guestToHost 删除；zoom=1 假设随坐标系更正一并删除（屏幕坐标与 zoom 无关）；frame.ts 旧"guest-page coordinates"错误契约注释同改。
-- **预防**：跨坐标系假设不得仅凭社区共识落码——必须官方文档明示或实机双证；且坐标/事件契约类 JSDoc 一经证伪必须同 PR 更正（防错误契约残留误导后人）。
+- **根因**：T21 把 Electron webview 'context-menu' 的 params.x/y 误设为 guest 页面坐标并加 `getBoundingClientRect()` 偏移。**坐标系语义更正（E-7，2026-10-09 回填）**：alpha.9 复测否定了本条原设的"屏幕坐标（DIP）"假设——窗口化下菜单向左上偏移约一个菜单宽、全屏正确，与 screen-DIP 解释矛盾；正确语义为 **params 已是宿主窗口 client 坐标**（四否证判别算术见 E-7）。本条保留 guest 坐标误设的历史事实。
+- **修复**：F6（942cddc，按当时 screen-DIP 假设的减法换算——已被 E-7 更正）→ F7（5a47b3c）：params 直用为锚点 + clampPointIntoRect 兜底。
+- **预防**：跨坐标系假设不得仅凭社区共识落码——必须官方文档明示或实机双证；且坐标/事件契约类 JSDoc 一经证伪必须同 PR 更正（本条即首例执行：E-6 回填指向 E-7）。
+
+## E-7 右键菜单窗口化偏移、全屏正常（Session 03 hotfix R3，坐标语义最终定版）
+
+- **现象**：alpha.9 复测——窗口化下右键菜单向左上偏移约一个菜单宽（录屏 iShot_2026-10-09_00.22.40.mp4 四处右键实测：左偏 ≈ 菜单宽 0.6-0.9×〔按菜单 ≈220×190 DIP 折算 ≈130-200px〕、上偏 ≈ 菜单高 0.4-0.7×〔≈75-130px〕）；全屏（iShot_2026-10-08_23.53.35.mp4）位置正确。
+- **根因（H1：params 已是宿主窗口 client 坐标）**——判别算术（四观测交叉，无一竞争假说可同时通过）：①guest-local 被 alpha.8 否证（params+rect.left ≈1930 溢出视口 → 右缘钳位，录屏实证）；②screen-DIP 被 alpha.9 否证（params−screenX/Y 的欠位移 ≈ 窗口原点〔帧测窗口原点 ≈(77-127, 79) DIP，H1 预测位移=(−77..−127, −107)，与实测左 130-200/上 75-130 方向精确、量级在缩略图测量误差带内吻合——措辞按"方向精确、量级吻合"不称精确相等〕）；③物理像素被全屏正确否证（2× Retina 下应现 2× 偏移）；④混合 DPR 被单显示器否证（两段录屏均单屏单菜单栏）。alpha.8 一条的 ≈1930 出自 R2 轮症状算术（session-03 记录 R2 节）。**运行时第二证：alpha.10 复测（待确认；证伪路径=若窗口化仍偏，设 localStorage bp-debug-menu=1 后 console.warn 回报原始/钳后值）。**
+- **修复**：F7（5a47b3c）——params 直用为锚点（H1）；clampPointIntoRect 兜底（viewport 容器 rect，margin 8，null 守卫）；诊断开关（bp-debug-menu=1 → console.warn 原始/钳后）；zoom 假设随坐标系定版删除（client 坐标与 zoom 无关）。
+- **预防**：坐标类语义定版须四要素齐——竞争假说穷举/逐假说否证/量级数字与误差带/运行时证伪通道；"待确认第二证"显式标注，复测通过后回填（证据时序纪律）。

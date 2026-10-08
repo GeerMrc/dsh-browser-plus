@@ -1,10 +1,18 @@
-# Session 03 用户冒烟 hotfix 证据（alpha.7 → alpha.8 → alpha.9）
+# Session 03 用户冒烟 hotfix 证据（alpha.7 → alpha.8 → alpha.9 → alpha.10）
+
+## 第三轮（alpha.9 复测反馈 → alpha.10，计划独立审核两轮 APPROVED）
+
+| # | 用户反馈 | 根因 | 处置 |
+|---|---|---|---|
+| R3-P1 | 窗口化菜单位置不准（全屏正常） | **坐标语义最终定版（E-7/H1）**：params 已是宿主窗口 client 坐标——四否证判别算术（guest-local 被 alpha.8 溢出否证 / screen-DIP 被 alpha.9 位移≈窗口原点否证 / 物理像素被全屏正确否证 / 混合 DPR 被单屏否证）；E-6 同 PR 回填更正 | F7（5a47b3c）：params 直用 + clampPointIntoRect 兜底 + bp-debug-menu 诊断开关；运行时第二证=alpha.10 复测（证伪路径：仍偏则开 debug flag 回报 warn 值） |
+| R3-P2a | 前进/后退悬停提示仍未显示 | Chromium 不在 disabled 表单控件上派发鼠标事件——F3 的 Tooltip 直接挂按钮，禁用态永不触发（reload 可用时正常同因吻合）；jsdom 不模拟此抑制 | F8a（523c3c3）：四钮统一包 hoverable wrapper（bp-toolWrap）；键盘聚焦禁用钮仍无提示（官方同款限制，登记） |
+| R3-P2b | 要求补前进/后退快捷键（多端安全+入 Cmd+/） | 官方无 back/forward 命令（R2 查证）；平台惯例+三查安全位可选 | F8b（9df4e03）：browserPlus.nav.back/.forward（mac ⌘[/⌘]、win Alt+←/→、linux Ctrl+[/]）register 即入 Cmd+/ 面板；严格焦点语义 resolve（聊天内打字绝不静默导航，N4 决策入 T22 evidence）；键位入按钮 Tooltip 与菜单条目；D-2 注册表提升（生命周期不变） |
 
 ## 第二轮（alpha.8 复测反馈 → alpha.9）
 
 | # | 用户反馈 | 根因 | 处置 |
 |---|---|---|---|
-| R2-P1 | 菜单位置固定右侧不随鼠标（F1 关闭已生效✓） | Electron context-menu params 实为**屏幕坐标 DIP**（官方文档未标注坐标系；alpha.8 症状算术立证，alpha.9 复测待确认）——T21 误设 guest 坐标加 rect 偏移 → 溢出视口 → Menu 右缘钳位。error-log E-6 | F6（942cddc）：screenToClient 仿射换算（screenX/Y+chrome 减法）；zoom 假设删除；spec 5 例 stash 法真红→绿 |
+| R2-P1 | 菜单位置固定右侧不随鼠标（F1 关闭已生效✓） | ~~params 实为屏幕坐标 DIP~~ **已被 R3/E-7 更正：params 实为宿主窗口 client 坐标**（alpha.9 复测否定 screen-DIP 假设；E-6 已回填） | F6（942cddc，screenToClient 减法——已被 F7 更正为 params 直用） |
 | R2-P2 | Tooltip 对齐重载样式 ✓（补充记忆：官方"都带快捷键提示"） | 核对官方源：back/forward **无快捷键命令**（官方仅注册 browser.new；page.refresh 归工具栏刷新钮）——官方桌面端 back/forward 从未有键位提示，仅原生 title；重载显示 ⌘R 因 page.refresh 是注册命令。Alt+←/→ 在 desktop:linux 保留表被禁（不可注册） | F3（alpha.8 已交付样式化提示）维持；back/forward 增加快捷键=新增强（有 linux 保留键约束），登记 P3/P4 计划期候选待用户决策 |
 
 流程注记：F6 走 S 级轻量通道（≤2 任务/无 ADR/无契约变更——三问独立审核，2 文案必改吸收）；红证据以"实现 stash 后跑 spec"复原（menu 4+electron-frame 1 红 → 恢复绿）。

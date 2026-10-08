@@ -4,6 +4,21 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — Session 03 hotfix 第三轮（alpha.9 → alpha.10 [+ 菜单坐标语义四否证定版 + nav 快捷键全链]）
+
+**新增**
+- F7 菜单随鼠标（坐标定版）：params 已是宿主窗口 client 坐标（H1——四否证判别算术：guest-local/screen-DIP/物理像素/混合DPR 逐一否证，独立帧级复核；E-7 含实测数字与误差带）——params 直用为锚点 + clampPointIntoRect 兜底 + bp-debug-menu 诊断开关（5a47b3c）
+- F8a 四钮 Tooltip hoverable wrapper：Chromium 不在 disabled 控件派发鼠标事件（F3 挂钮无效的根因）——bp-toolWrap 包裹，禁用态悬停可见（523c3c3）
+- F8b browserPlus.nav.back/.forward 快捷键全链：mac ⌘[/⌘]、win Alt+←/→、linux Ctrl+[/]（三查：白名单/占用/fixed+保留表）；register 即入 Cmd+/ 面板；严格焦点语义 resolve（聊天打字绝不静默导航）；键位入按钮 Tooltip 与菜单条目；D-2 注册表提升（9df4e03）
+
+**治理**
+- 计划独立审核两轮（NEEDS REVISION 5 必改——核心：containment 不闭合症状、判别证据在录屏内未提取；全吸收为 H1 精确修复后 APPROVED，审核者独立帧测复核）；E-6 同 PR 回填更正（screen-DIP 假设被否定）+ E-7 新增（四要素：假说穷举/逐否证/量级数字/运行时证伪通道）；T22 矩阵补 nav 两行+fixed 表人工核对方法论；N4 严格焦点决策登记
+
+**诚实标注（遗留项）**
+- alpha.10 用户复测 6 项（窗口化/全屏菜单位置、禁用态四钮悬停、Cmd+/ 五命令可见可改、页面内/地址栏焦点实按 ⌘[/⌘] 导航生效、改键后新键生效）；证伪路径：菜单仍偏则 bp-debug-menu=1 回报 warn 值
+- navShortcut 键位显示非响应式 v1（改键需重渲染刷新键帽）；键盘聚焦禁用钮无 tooltip（官方同款）
+
+---
 ## 2026-10-08 — Session 03 hotfix 第二轮（alpha.8 → alpha.9 [+ 坐标语义症状算术立证，复测待确认]）
 
 **新增**
