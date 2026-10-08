@@ -35,9 +35,12 @@ function assert(cond, message) {
 const client = await readFile('lib/client.js', 'utf8')
 
 // Product-presence assertions: manifest declarations must match built output.
-assert(await exists('lib/index.js'), 'lib/index.js (host entry / package main) exists — missing main = inert plugin')
-const host = await readFile('lib/index.js', 'utf8')
-assert(host.includes('function apply'), 'host entry exports apply')
+const hostPresent = await exists('lib/index.js')
+assert(hostPresent, 'lib/index.js (host entry / package main) exists — missing main = inert plugin')
+if (hostPresent) {
+  const host = await readFile('lib/index.js', 'utf8')
+  assert(host.includes('function apply'), 'host entry exports apply')
+}
 assert(await exists('lib/index.d.ts'), 'lib/index.d.ts exists (exports["."].types)')
 assert(await exists('lib/types/client/index.d.ts'), 'lib/types/client/index.d.ts exists (exports["./client"].types)')
 
