@@ -4,6 +4,34 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-08 — P2 UX 基础（Session 03，M-P2 收官 [+ 阶段 4 三处计数勘误当场清偿]）
+
+**新增**
+- T20 地址栏聚焦：空白新建（Cmd+T/browserPlus.new/引导/kind 派发）mount 即 focus+全选，带 url 不夺焦——官方缺口面（b394107）
+- T21 右键菜单基础设施：webview 'context-menu' 绑定 + guestToHost 坐标换算（zoom=1 记档）+ controller 订阅通道 + ui-primitives Menu（portal/合成 DOMRect/原语交互语义）+ buildBrowserPlusMenuEntries 动态文案框架（T35 两态 seam）+ openExternalWindow 共享（f5be690）
+- T22 快捷键框架：三命令逐个独立降级 + 官方全量盘点冲突矩阵 evidence（18 可编辑+fixed 占键+runtime:platform 分格）；translate.toggle/viewport.mode 注册（接线前 resolve=pass，P3/P4 生效）（57b7914）
+- T23 设置 section 骨架：host Config（schemastery 字段级 volatile，§1 X2-D2 冻结默认值）+ whileServed 门控注册 + 关于/开关/重置三行（PreferenceRow 模式）；依赖归属：schemastery→dependencies（ADR-009 附注）、ui-settings→devDeps（6073ac0）
+- T24 i18n：4 死键清除 + defaultTargetLanguage 纯函数 + 文案 gate 三检挂 lint（CJK 限 locales/字面量完整性/死键检测）（fc73ae7）
+- T25 样式 parity 基线：token 清单+尺寸表+对照截图规程（testing.md 固化）+追认三项+styles.spec token 白名单（2a3e5e6）
+- 测试 17 spec 109 例（+33）；安装 0.1.0-alpha.7 接管态运行
+
+**清偿（1 笔）**
+- L-4🟢 快捷键 catch 宽度 → T22 收窄四前缀+未知 rethrow，关闭
+
+**治理**
+- 阶段 0：PASS 附条件（02-b 审核 🟡×7 全处置；🟡7 plan-003"缺失"更正为 IPFS 挂载卷可见性误报，dont-do 沉淀 git ls-tree 核验法）；阶段 2：两轮（2 必改→APPROVED）；阶段 2.5：用户批准（三点默认决策）；阶段 4：COMPLETE（全量 109/109 唯一责任点+R1-R7 全 PASS）附 3 计数勘误→当场清偿（9d6cca5）；阶段 5：COMPLETE（安全/契约/前瞻/冒烟 15 项全闭）
+- 阶段 0 审核 🟡1/🟡2（原子收尾违约+位置块二次复发）催生 dont-do 两条新禁令；fc73ae7 提交信息计数过claim=新禁令当棒复发一次（阶段 4 抓获勘正）
+
+**诚实标注（遗留项）**
+- 用户冒烟 10 项待确认（02-b 遗留 4 项 + T20-T25 六组：聚焦/右键菜单/改键面板/设置 section+profile diff/语言切换双语截图/对照截图）；🟢 L-1/L-3/L-7 在册 + **L-8 新登记**（持久化读回 restoreTarget.url 直达 window.open 不复验，低危，P3/T34 同 PR）
+- D-2（P4 前置）：根作用域 resolve 无 tabId→controller 通路（T43 时提升）；D-4（观察）：桌面应用无文件日志面，验收口径改进程存活+无崩溃报告
+- 纪律自曝：执行者中段误跑一次全量 vitest（87/87）——阶段 4 亲跑 109/109 为正式基线
+
+**跟踪（观察期）**
+- 测试基线链：76/76 → 109/109 净+33（阶段 4 唯一责任点）；typecheck/lint（含 gate-i18n）/build/gate:bundle exit 0；安装副本与本地构建逐字节一致
+- T35 菜单 seam/T33-T34 配置钩子/T43 前置注记——P3/P4 接口面就绪度见 session-03 记录「下一步」
+
+---
 ## 2026-10-08 — P1-b UI 与联动（Session 02-b，M-P1 收官 2/2 [+ bindCommands 回归当场清除]）
 
 **新增**

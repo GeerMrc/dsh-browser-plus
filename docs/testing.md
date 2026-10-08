@@ -7,6 +7,7 @@
 - Node：`~/.nvm/versions/node/v22.23.2`（PATH 前缀）；pnpm 11。
 - 桌面应用退出状态（desktop profile 变更前置）。
 - dsh CLI：`/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。
+- 桌面应用**无文件日志面**（~/Library/Logs/DeepSeek Harness/ 空，Session 03 阶段 5 实证）——"日志无报错"类验收改用口径：主进程存活 + DiagnosticReports 无崩溃记录。
 
 ## 环境纪律（E-1 预防）
 
