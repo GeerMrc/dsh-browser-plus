@@ -40,3 +40,9 @@
 - **错误**：`require('.../lib/client.js')` → ERR_REQUIRE_ESM（包 type:module；浏览器端不受影响因走 HTTP 经典脚本加载）。
 - **正确**：读源 + 间接 eval 注入 `window.__ModuleLoader__` 后执行（等价式见 docs/testing.md）。
 - **来源**：Session 01 阶段 5 交叉验证。
+
+### ❌ 不要把 git add 与验证命令串联
+
+- **错误**：`git add <多文件> && pnpm typecheck && ... && git commit` —— typecheck 失败（exit 2）中断 `&&` 链，整组 add 静默丢失；修复后重跑只 add 改动文件，源文件永久漏提交而工作树全绿掩盖（Session 02-a 阶段 4 阻断 B1）。
+- **正确**：add → `git status --short` 核对无未跟踪源文件 → 验证 → commit，四步分离；阶段 4 审核固定含 clean 树复现检查。
+- **来源**：Session 02-a 阶段 4 审核 B1 / error-log E-2。
