@@ -3,6 +3,7 @@ import { createSnapshotStore, type BoundActions, type SnapshotStore } from '@dee
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusFrameState } from './frame.ts'
+import type { BrowserPlusHostPoint } from './menu.ts'
 import type { BrowserPlusPage, BrowserPlusPageFactory } from './page.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from './persistence.ts'
 import type { BrowserPlusStore } from './store.ts'
@@ -39,6 +40,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   private disposed = false
   private disposal: Promise<void> | undefined
   private readonly abort = (): void => { void this.dispose() }
+  private readonly contextMenuListeners = new Set<(point: BrowserPlusHostPoint) => void>()
 
   /** @param options - identity, persistence, page factory and source-tab navigation. */
   constructor(private readonly options: BrowserPlusControllerOptions) {
@@ -56,6 +58,10 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
         const result = parseBrowserAddress(value, options.applicationOrigin)
         if (!result.ok) { this.addressFailed(result.reason); return }
         options.openTab(result.target.url)
+      },
+      contextMenu: (point) => {
+        if (this.disposed) return
+        for (const listener of this.contextMenuListeners) listener(point)
       },
     })
     this.store = createSnapshotStore({ frame: this.page.frame.getSnapshot(),
@@ -76,6 +82,16 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   getSnapshot = (): BrowserPlusControllerState => this.store.getSnapshot()
   /** @param listener - state invalidation. @returns unsubscribe callback. */
   subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
+
+  /**
+   * Subscribe to translated right-click positions for the context menu.
+   * @param listener - host-coordinate right-click point.
+   * @returns unsubscribe callback.
+   */
+  readonly onContextMenu = (listener: (point: BrowserPlusHostPoint) => void): (() => void) => {
+    this.contextMenuListeners.add(listener)
+    return () => { this.contextMenuListeners.delete(listener) }
+  }
 
   /**
    * Attach the page without transferring ownership of its tab occurrence.
@@ -191,6 +207,8 @@ export interface BrowserPlusInjected {
   goForward(tabId: TabId): void
   /** Restore a saved address or reload its page. @param tabId - owning tab. */
   reload(tabId: TabId): void
+  /** @param tabId - owning tab. @param listener - right-click host point. @returns unsubscribe callback. */
+  onContextMenu(tabId: TabId, listener: (point: BrowserPlusHostPoint) => void): () => void
 }
 
 /**
@@ -251,5 +269,6 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     goBack: (id) => { controller(id)?.goBack() },
     goForward: (id) => { controller(id)?.goForward() },
     reload: (id) => { controller(id)?.reload() },
+    onContextMenu: (id, listener) => controller(id)?.onContextMenu(listener) ?? (() => {}),
   }
 }

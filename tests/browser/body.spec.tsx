@@ -1,15 +1,20 @@
 // Body component spec (plan R2): official-parity chrome face — controls,
 // disabled states, unknown state, failure/alert strips, restore overlay,
-// submit wiring, and the mount effect's dependency set.
+// submit wiring, mount-effect dependencies, T20 focus, and the T21 menu.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 // The npm ui-primitives build targets bundlers (bare imports + css modules);
-// mock the six consumed faces for node-resolved component specs.
+// mock the consumed faces for node-resolved component specs.
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: unknown }) => props.children,
   Tooltip: (props: { children?: unknown }) => props.children,
+  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean }[]; onSelect?: (id: string) => void }) =>
+    props.open
+      ? <div role="menu">{(props.items ?? []).map((item) =>
+          <button key={item.id} role="menuitem" aria-label={item.id} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}</button>)}</div>
+      : null,
   IconChevronLeftOutlineRegular: () => null,
   IconChevronRightOutlineRegular: () => null,
   IconLinkOutlineRegular: () => null,
@@ -52,6 +57,7 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     goBack: vi.fn(),
     goForward: vi.fn(),
     reload: vi.fn(),
+    onContextMenu: vi.fn((_tabId: TabId, _listener: (point: { x: number; y: number }) => void) => () => {}),
   }
   const props = {
     ...injected,
@@ -127,6 +133,40 @@ describe('BrowserPlusBody chrome face (R2)', () => {
     const request = (injected.mount as ReturnType<typeof vi.fn>).mock.calls[0][0] as BrowserPlusMountRequest
     expect(request.viewportId).toBeTypeOf('string')
     expect(request.applicationOrigin).toBe(window.location.origin)
+  })
+})
+
+describe('context menu (T21: infrastructure + dynamic label framework)', () => {
+  function collectListeners(props: { onContextMenu: unknown }): Array<(point: { x: number; y: number }) => void> {
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    return listeners
+  }
+
+  it('a right-click point opens the menu; entries carry localized labels and select runs the command', () => {
+    const { props, injected } = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://example.com/', title: 'Example' }, canGoBack: true } })
+    const listeners = collectListeners(props)
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    expect(screen.queryByRole('menu')).toBeNull()
+    act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
+    expect(screen.getByRole('menu')).not.toBeNull()
+    for (const name of ['back', 'forward', 'reload', 'openExternal']) {
+      expect(screen.getByRole('menuitem', { name })).not.toBeNull()
+    }
+    fireEvent.click(screen.getByRole('menuitem', { name: 'reload' }))
+    expect(injected.reload).toHaveBeenCalledWith('tab-1')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('menu disabled states mirror the toolbar conditions', () => {
+    const { props } = makeProps()
+    const listeners = collectListeners(props)
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 1, y: 2 }) })
+    for (const name of ['back', 'forward', 'reload', 'openExternal']) {
+      expect((screen.getByRole('menuitem', { name }) as HTMLButtonElement).disabled).toBe(true)
+    }
   })
 })
 

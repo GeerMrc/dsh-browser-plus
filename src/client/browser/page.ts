@@ -7,6 +7,7 @@ export interface BrowserPlusPresentation {
 }
 
 import type { BrowserPlusFrame } from './frame.ts'
+import type { BrowserPlusHostPoint } from './menu.ts'
 import type { BrowserPlusTabState } from './persistence.ts'
 
 /** Provider construction inputs; persistence does not enter the live navigation interface. */
@@ -14,6 +15,8 @@ export interface BrowserPlusPageOptions {
   readonly initial: BrowserPlusTabState | undefined
   readonly persist: (state: BrowserPlusTabState) => void
   readonly openRequested: (url: string) => void
+  /** @param point - right-click position already translated to host coordinates. */
+  readonly contextMenu: (point: BrowserPlusHostPoint) => void
 }
 
 /** The owning controller disposes frame; UI mounts only presentation. */

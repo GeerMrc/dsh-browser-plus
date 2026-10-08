@@ -20,14 +20,15 @@ interface Lab {
   boot(): Promise<void>
 }
 
-function makeLab(): Lab {
+function makeLab(overrides?: { contextMenu?: (point: { x: number; y: number }) => void }): Lab {
   const webview = createFakeWebview()
   const fake = createFakeBridge()
   const presentation = stubPresentation(webview)
   const persist = vi.fn()
   const openRequested = vi.fn()
+  const contextMenu = overrides?.contextMenu ?? vi.fn()
   const frame = new ElectronPlusWebViewImpl(
-    { initial: undefined, persist, openRequested }, fake.bridge, resolvedWorkspace(), presentation)
+    { initial: undefined, persist, openRequested, contextMenu }, fake.bridge, resolvedWorkspace(), presentation)
   return {
     frame, webview, fake, presentation, persist, openRequested,
     boot: async () => {
@@ -53,6 +54,16 @@ describe('presentation.createElement carries reservation values verbatim (R3)', 
 })
 
 describe('navigation flow and event projection', () => {
+  it('context-menu forwards guest coordinates translated by the element origin (T21)', async () => {
+    const contextMenu = vi.fn()
+    const lab = makeLab({ contextMenu })
+    await lab.boot()
+    lab.webview.getBoundingClientRect = () => ({ left: 200, top: 100 }) as DOMRect
+    lab.webview.emit('context-menu', { params: { x: 120, y: 80 } })
+    expect(contextMenu).toHaveBeenCalledWith({ x: 320, y: 180 })
+    await lab.frame.dispose()
+  })
+
   it('loadUrl -> guest -> dom-ready -> loadURL -> did-navigate observes target and persists checkpoint', async () => {
     const lab = makeLab()
     await lab.boot()

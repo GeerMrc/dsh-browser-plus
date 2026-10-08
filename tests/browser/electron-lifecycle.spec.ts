@@ -12,7 +12,7 @@ function makeLab() {
   const fake = createFakeBridge()
   const presentation = stubPresentation(webview)
   const frame = new ElectronPlusWebViewImpl(
-    { initial: undefined, persist: vi.fn(), openRequested: vi.fn() }, fake.bridge, resolvedWorkspace(), presentation)
+    { initial: undefined, persist: vi.fn(), openRequested: vi.fn(), contextMenu: vi.fn() }, fake.bridge, resolvedWorkspace(), presentation)
   return { frame, webview, fake, presentation }
 }
 
@@ -52,7 +52,7 @@ describe('pending-acquire abort race', () => {
     fake.acquire.mockImplementationOnce(() => new Promise<DesktopBrowserReservation>(resolve0 => { resolveAcquire = resolve0 }))
     const presentation = stubPresentation(webview)
     const frame = new ElectronPlusWebViewImpl(
-      { initial: undefined, persist: vi.fn(), openRequested: vi.fn() }, fake.bridge, resolvedWorkspace(), presentation)
+      { initial: undefined, persist: vi.fn(), openRequested: vi.fn(), contextMenu: vi.fn() }, fake.bridge, resolvedWorkspace(), presentation)
     frame.attach()
     frame.loadUrl(TARGET)
     await Promise.resolve()
@@ -83,7 +83,7 @@ describe('guest loss and rebuild', () => {
     const presentation = stubPresentation(webview)
     const openRequested = vi.fn()
     const frame = new ElectronPlusWebViewImpl(
-      { initial: undefined, persist: vi.fn(), openRequested }, fake.bridge, resolvedWorkspace(), presentation)
+      { initial: undefined, persist: vi.fn(), openRequested, contextMenu: vi.fn() }, fake.bridge, resolvedWorkspace(), presentation)
     frame.attach()
     frame.loadUrl(TARGET)
     await vi.waitFor(() => { expect(presentation.present).toHaveBeenCalled() })

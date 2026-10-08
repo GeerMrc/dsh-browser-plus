@@ -9,15 +9,17 @@ import {
   IconChevronLeftOutlineRegular,
   IconChevronRightOutlineRegular,
   IconLinkOutlineRegular,
-  IconRefreshOutlineRegular, Tooltip,
+  IconRefreshOutlineRegular, Menu, Tooltip,
   IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusInjected, BrowserPlusControllerState } from '../browser/controller.ts'
 import { emptyBrowserPlusFrame } from '../browser/frame.ts'
+import { buildBrowserPlusMenuEntries, type BrowserPlusHostPoint } from '../browser/menu.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from '../browser/persistence.ts'
 import type { BrowserPlusStore } from '../browser/store.ts'
+import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
@@ -47,7 +49,7 @@ type ChromeFaceProps = Omit<BrowserPlusInjected, 'keyedHooks'>
     readonly useBrowserState: (key: string) => BrowserPlusControllerState | undefined
   }
 
-function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
+function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onContextMenu, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
   const { tab } = useTabInfo()
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
@@ -61,6 +63,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBro
   const [edit, setEdit] = useState<{ readonly revision: number; readonly value: string }>()
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
   const addressRef = useRef<HTMLInputElement>(null)
+  const [menuPoint, setMenuPoint] = useState<BrowserPlusHostPoint | undefined>(undefined)
 
   useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
 
@@ -84,11 +87,25 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBro
     return hide
   }, [mount, tab.id, tab.signal, tab.actions, viewportId, actions])
 
+  // T21: re-subscribe after every (re)mount — a new occurrence installs a new controller.
+  useEffect(() => onContextMenu(tab.id, (point) => { setMenuPoint(point) }), [onContextMenu, tab.id, mountEpoch])
+
   const unknown = frame.address === 'unknown'
   const externalUrl = unknown ? undefined : target?.url
   const failure = state?.addressFailure
   const error = frame.error
   const submit = (event: FormEvent): void => { event.preventDefault(); loadUrl(tab.id, draft) }
+  const menuEntries = buildBrowserPlusMenuEntries(t, {
+    canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
+    hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
+  })
+  const selectMenuEntry = (id: string): void => {
+    setMenuPoint(undefined)
+    if (id === 'back') goBack(tab.id)
+    else if (id === 'forward') goForward(tab.id)
+    else if (id === 'reload') reload(tab.id)
+    else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
+  }
 
   return (
     <div className={css.root}>
@@ -112,9 +129,19 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, useBro
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
         <button type="button" className={css.tool} aria-label={t('external')} title={t('external')} disabled={externalUrl === undefined}
-          onClick={externalUrl === undefined ? undefined : () => { window.open(externalUrl, '_blank', 'noopener,noreferrer') }}
+          onClick={externalUrl === undefined ? undefined : () => { openExternalWindow(externalUrl) }}
         ><IconRightUpOutlineRegular size={14} /></button>
       </form>
+      <Menu
+        open={menuPoint !== undefined}
+        portal
+        autoFocus
+        anchor={<span aria-hidden />}
+        items={menuEntries}
+        getAnchorRect={menuPoint === undefined ? undefined : () => new DOMRect(menuPoint.x, menuPoint.y, 0, 0)}
+        onClose={() => { setMenuPoint(undefined) }}
+        onSelect={selectMenuEntry}
+      />
       {error !== undefined && <div className={css.failure} role="status">{error.code !== undefined && error.description !== undefined
         ? t('load.failed.detail', { code: String(error.code), description: error.description })
         : t('load.failed')}</div>}

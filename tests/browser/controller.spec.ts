@@ -87,6 +87,33 @@ describe('restore vs start semantics (R2)', () => {
   })
 })
 
+describe('context menu channel (T21)', () => {
+  it('page contextMenu callbacks fan out to onContextMenu listeners; unsubscribe stops delivery', async () => {
+    const store = createBrowserPlusStore().create('spec')
+    const captured: { contextMenu: (point: { x: number; y: number }) => void }[] = []
+    const captureFactory: BrowserPlusPageFactory = (options) => {
+      captured.push({ contextMenu: options.contextMenu })
+      return { frame: makeFrame(), presentation: { mount: () => () => {} } }
+    }
+    const controllers = createBrowserPlusControllers(store.actions, captureFactory, () => true)
+    controllers.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
+    const first: { x: number; y: number }[] = []
+    const second: { x: number; y: number }[] = []
+    const offFirst = controllers.onContextMenu(TAB, (point) => { first.push(point) })
+    controllers.onContextMenu(TAB, (point) => { second.push(point) })
+    captured[0].contextMenu({ x: 5, y: 6 })
+    expect(first).toEqual([{ x: 5, y: 6 }])
+    expect(second).toEqual([{ x: 5, y: 6 }])
+    offFirst()
+    captured[0].contextMenu({ x: 7, y: 8 })
+    expect(first).toHaveLength(1)
+    expect(second).toEqual([{ x: 5, y: 6 }, { x: 7, y: 8 }])
+    // unknown tabs subscribe as no-ops instead of throwing
+    expect(() => controllers.onContextMenu('tab-absent' as TabId, () => {})).not.toThrow()
+    await controllers.dispose()
+  })
+})
+
 describe('controller pool lifecycle (R3)', () => {
   it('remount with a new signal disposes the old controller; layout removal forgets persistence', async () => {
     const factory = makePageFactory()
