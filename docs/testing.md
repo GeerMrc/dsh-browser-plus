@@ -51,6 +51,24 @@ node -e "global.window={__ModuleLoader__:{load(m){global.__m=m}}}; eval(require(
 
 > **偏差记录（2026-10-08，plan-002 验证矩阵修订）**：R4 的交互路径执行载体由"阶段 3 执行侧截图/日志"调整为"阶段 5 用户冒烟清单逐条勾选留证"——本会话终端无屏幕录制权限（Session 01 已证），自动截图不可行；R4 断言集不变，脚本化面（安装落位/产物一致性/应用存活）已在 evidence/T13.5.md 留证。此偏差随阶段 2.5 已批计划作计划内微调留痕（验收标准不变）。
 
+### P1 13 面对标表（T16 定稿）
+
+| 官方面 | 我方 spec | 状态 |
+|---|---|---|
+| url | tests/browser/url.spec.ts（14） | ✅ |
+| store | tests/browser/store.spec.ts（6） | ✅ |
+| controller | tests/browser/controller.spec.ts（6） | ✅ |
+| workspace | tests/browser/workspace.spec.ts（4） | ✅ |
+| electron-frame | tests/browser/electron-frame.spec.ts（9） | ✅ |
+| electron-lifecycle | tests/browser/electron-lifecycle.spec.ts（5） | ✅ |
+| harness（共享） | tests/browser/electron-harness.ts | ✅ 镜像 |
+| browser-frame | tests/browser/frame.spec.ts（2） | ✅ |
+| browser-body | tests/browser/body.spec.tsx（7） | ✅ |
+| browser-title | tests/browser/title.spec.tsx（2） | ✅ |
+| apply.client | tests/browser/apply.client.spec.ts（5） | ✅ |
+| apply.host | tests/host.spec.ts（1） | ✅ |
+| browser-navigation | — | ⛔ 豁免（L-5 wontfix：BrowserNavigation 仅 iframe 载体消费，desktop-only 产品线不迁） |
+
 ## 纪律
 
 每条勾选留证；命令原文 + 实测输出入 evidence；失败按 error-log 四段式登记。

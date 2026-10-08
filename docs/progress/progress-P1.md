@@ -54,7 +54,8 @@
 | L-3 UA 共享 partition 实测 | 🟢 | T40 | 定稿§7 FR-R3 |
 | L-4 快捷键 catch 宽度 | 🟢 | T22 | Session 01 阶段 5 |
 | L-5 BrowserNavigation/iframe 载体延后（无桥=降级卡差异已披露） | 🟢 | 02-b（T14 决策点） | plan-002 A2 + 2.5 确认 |
-| L-6 3 契约微差（shortcuts 无 web defaults / title seat locale / 导出面空） | 🟢 | T16 | Session 02-a 阶段 5 差异 2/4/5 |
+| ~~L-6 3 契约微差~~ | ~~🟢~~ | ✅ **Session 02-b T14c/T16 清偿**（title seat locale 已去〔712cfe0〕；shortcuts web defaults 维持不补=与 web 降级自洽的有意差异，已登记；导出面按需） | — |
+| L-7 ui-primitives 传递依赖追装 11 个（clsx/simple-icons/shiki/anser/diff/mdast×4/micromark×2/workspace-path/code-language） | 🟢 | P5/T54 清理（删除属高危命令待批；测试 mock 化后多数非必需） | Session 02-b T14b |
 
 ## 已验锚点（台账）
 
