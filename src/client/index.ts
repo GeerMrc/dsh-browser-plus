@@ -4,7 +4,7 @@
 // T13.5 scope: assemble the carrier stack behind the scaffold body — bridge
 // detection, per-session controllers, store-backed seats, keepMounted.
 import type { Context } from '@deepseek-ai/cordis'
-import type { BoundActions } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type BoundActions } from '@deepseek-ai/dsh-client-store'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -15,7 +15,7 @@ import { BrowserPlusBody, BrowserPlusDegradedBody } from './view/BrowserPlusBody
 import { BrowserPlusTitle } from './view/BrowserPlusTitle.tsx'
 import { en, zh } from './locales.ts'
 import { registerBrowserPlusSettings } from './settings.ts'
-import { registerBrowserPlusShortcuts } from './shortcuts.ts'
+import { registerBrowserPlusShortcuts, type BrowserPlusShortcutLabel } from './shortcuts.ts'
 import { createBrowserPlusControllers, type BrowserPlusInjected } from './browser/controller.ts'
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
@@ -36,7 +36,11 @@ export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']
 export function apply(ctx: Context): void {
   const namespace = 'browserPlus'
   const t = ctx.locale.bind(namespace)
-  registerBrowserPlusShortcuts(ctx, t)
+  // D-2 lift: the session->controller registry lives at plugin scope so nav
+  // shortcut resolves reach live tabs; the label store feeds tooltips/menus.
+  const navRegistry = new Map<string, BrowserPlusInjected>()
+  const navShortcutStore = createSnapshotStore<Record<string, BrowserPlusShortcutLabel>>({})
+  registerBrowserPlusShortcuts(ctx, t, navRegistry, navShortcutStore)
   registerBrowserPlusSettings(ctx, t)
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
@@ -47,23 +51,23 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-browser-plus.copy')
   ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserPlusDefinition(t), keepMounted: desktop !== undefined }), 'dsh-browser-plus.type')
   const installFrames = (scope: Context, factory: (sessionId: string) => BrowserPlusPageFactory): void => {
-    const controllers = new Map<string, BrowserPlusInjected>()
     scope.effect(() => async () => {
-      const pending = [...controllers.values()].map(controller => controller.dispose())
-      controllers.clear()
+      const pending = [...navRegistry.values()].map(controller => controller.dispose())
+      navRegistry.clear()
       await Promise.all(pending)
     }, 'dsh-browser-plus.frames')
     scope.effect(() => scope.slots.inject('sidebar.right.pane.tab', () => scope.slots.register({
       name: 'sidebar.right.pane.tab', key: BROWSER_PLUS_ID, locale: namespace, store,
       inject: (sessionId, actions) => {
-        const existing = controllers.get(sessionId)
+        const existing = navRegistry.get(sessionId)
         if (existing !== undefined) {
           existing.rebind(actions as BoundActions<BrowserPlusStore>)
           return existing
         }
-        const controller = createBrowserPlusControllers(actions as BoundActions<BrowserPlusStore>, factory(sessionId),
-          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId))
-        controllers.set(sessionId, controller)
+        const controller = Object.assign(createBrowserPlusControllers(actions as BoundActions<BrowserPlusStore>, factory(sessionId),
+          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId)),
+        { navShortcut: (id: string) => navShortcutStore.getSnapshot()[id] })
+        navRegistry.set(sessionId, controller)
         return controller
       },
     }, BrowserPlusBody)), 'dsh-browser-plus.body')

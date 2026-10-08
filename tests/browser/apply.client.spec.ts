@@ -72,7 +72,7 @@ describe('apply assembly (apply.client face)', () => {
     const lab = makeCtx()
     lab.registerShortcut.mockImplementation(() => { throw new Error('Conflicting shortcut defaults') })
     apply(lab.ctx as never)
-    expect(() => { lab.lazyInjections.forEach(([names, fn]) => { if (names.includes('shortcuts')) fn({ effect: (g: () => void) => g(), shortcuts: { register: lab.registerShortcut } }) }) }).not.toThrow()
+    expect(() => { lab.lazyInjections.forEach(([names, fn]) => { if (names.includes('shortcuts')) fn({ effect: (g: () => void) => g(), shortcuts: { register: lab.registerShortcut, catalog: { getSnapshot: () => [], subscribe: () => () => {} } } }) }) }).not.toThrow()
     expect(lab.registerShortcut).toHaveBeenCalled()
   })
 
@@ -89,17 +89,17 @@ describe('apply assembly (apply.client face)', () => {
 describe('shortcut framework (T22: three commands, per-command downgrade, narrowed catch)', () => {
   const runShortcuts = (lab: ReturnType<typeof makeCtx>): void => {
     lab.lazyInjections.forEach(([names, fn]) => {
-      if (names.includes('shortcuts')) fn({ effect: (g: () => void) => g(), shortcuts: { register: lab.registerShortcut } })
+      if (names.includes('shortcuts')) fn({ effect: (g: () => void) => g(), shortcuts: { register: lab.registerShortcut, catalog: { getSnapshot: () => [], subscribe: () => () => {} } } })
     })
   }
   const registeredIds = (lab: ReturnType<typeof makeCtx>): string[] =>
     lab.registerShortcut.mock.calls.map((call: unknown[]) => (call[0] as { id: string }).id)
 
-  it('registers all three ADR-0007 commands with platform-declared defaults (zero throws)', () => {
+  it('registers all ADR-0007 commands with platform-declared defaults (zero throws)', () => {
     const lab = makeCtx()
     apply(lab.ctx as never)
     expect(() => runShortcuts(lab)).not.toThrow()
-    expect(registeredIds(lab)).toEqual(['browserPlus.new', 'browserPlus.translate.toggle', 'browserPlus.viewport.mode'])
+    expect(registeredIds(lab)).toEqual(['browserPlus.new', 'browserPlus.translate.toggle', 'browserPlus.viewport.mode', 'browserPlus.nav.back', 'browserPlus.nav.forward'])
     const commands = lab.registerShortcut.mock.calls.map((call: unknown[]) => call[0] as Record<string, unknown>)
     const [newCommand, translateCommand, modeCommand] = commands
     expect(newCommand.defaults).toEqual({
@@ -136,8 +136,8 @@ describe('shortcut framework (T22: three commands, per-command downgrade, narrow
     })
     apply(lab.ctx as never)
     expect(() => runShortcuts(lab)).not.toThrow()
-    expect(lab.registerShortcut.mock.calls).toHaveLength(3) // every command attempted
-    expect(succeeded).toEqual(['browserPlus.new', 'browserPlus.viewport.mode'])
+    expect(lab.registerShortcut.mock.calls).toHaveLength(5) // every command attempted
+    expect(succeeded).toEqual(['browserPlus.new', 'browserPlus.viewport.mode', 'browserPlus.nav.back', 'browserPlus.nav.forward'])
   })
 
   it('all four known registration-conflict prefixes degrade without throwing', () => {
@@ -154,5 +154,39 @@ describe('shortcut framework (T22: three commands, per-command downgrade, narrow
     lab.registerShortcut.mockImplementation(() => { throw new Error('boom: registry closed') })
     apply(lab.ctx as never)
     expect(() => runShortcuts(lab)).toThrow('boom: registry closed')
+  })
+})
+
+describe('nav shortcut commands (R3-F8b: back/forward, strict focus semantics)', () => {
+  const runShortcuts = (lab: ReturnType<typeof makeCtx>): void => {
+    lab.lazyInjections.forEach(([names, fn]) => {
+      if (names.includes('shortcuts')) fn({ effect: (g: () => void) => g(), shortcuts: { register: lab.registerShortcut, catalog: { getSnapshot: () => [], subscribe: () => () => {} } } })
+    })
+  }
+
+  it('registers five commands; nav defaults are platform-conventional and linux-safe', () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    expect(() => runShortcuts(lab)).not.toThrow()
+    const commands = lab.registerShortcut.mock.calls.map((call: unknown[]) => call[0] as Record<string, unknown>)
+    expect(commands.map((command) => command.id)).toEqual([
+      'browserPlus.new', 'browserPlus.translate.toggle', 'browserPlus.viewport.mode', 'browserPlus.nav.back', 'browserPlus.nav.forward',
+    ])
+    const back = commands[3]
+    const forward = commands[4]
+    expect(back.defaults).toEqual({
+      'desktop:macos': { code: 'BracketLeft', modifiers: ['primary'] },
+      'desktop:windows': { code: 'ArrowLeft', modifiers: ['alt'] },
+      'desktop:linux': { code: 'BracketLeft', modifiers: ['primary'] },
+    })
+    expect(forward.defaults).toEqual({
+      'desktop:macos': { code: 'BracketRight', modifiers: ['primary'] },
+      'desktop:windows': { code: 'ArrowRight', modifiers: ['alt'] },
+      'desktop:linux': { code: 'BracketRight', modifiers: ['primary'] },
+    })
+    for (const command of [back, forward]) {
+      expect(command.regions).toEqual(['page', 'editable', 'terminal'])
+      expect(command.modals).toEqual([])
+    }
   })
 })

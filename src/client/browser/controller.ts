@@ -209,6 +209,8 @@ export interface BrowserPlusInjected {
   reload(tabId: TabId): void
   /** @param tabId - owning tab. @param listener - right-click host point. @returns unsubscribe callback. */
   onContextMenu(tabId: TabId, listener: (point: BrowserPlusHostPoint) => void): () => void
+  /** Effective key labels from the shortcuts catalog, when served (tooltips and menu entries). */
+  navShortcut?(id: string): { readonly keys: readonly string[]; readonly aria?: string } | undefined
 }
 
 /**

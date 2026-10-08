@@ -10,10 +10,10 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: unknown }) => props.children,
   Tooltip: (props: { children?: unknown }) => props.children,
-  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean }[]; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
+  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; shortcut?: { keys: readonly string[] } }[]; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
     props.open
       ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) =>
-          <button key={item.id} role="menuitem" aria-label={item.id} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}</button>)}</div>
+          <button key={item.id} role="menuitem" aria-label={item.id} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}{item.shortcut === undefined ? '' : `·${item.shortcut.keys.join('')}`}</button>)}</div>
       : null,
   IconChevronLeftOutlineRegular: () => null,
   IconChevronRightOutlineRegular: () => null,
@@ -287,5 +287,18 @@ describe('address bar focus on tab creation (T20: Cmd+T / browserPlus.new / guid
       const button = screen.getByLabelText(name) as HTMLElement
       expect(button.parentElement?.classList.contains('bp-toolWrap'), name).toBe(true)
     }
+  })
+
+  it('F8b: menu entries carry effective shortcut labels from the catalog store', () => {
+    const { props } = makeProps({ frame: { ...emptyBrowserPlusFrame(), canGoBack: true } })
+    ;(props as { navShortcut?: (id: string) => { keys: readonly string[] } | undefined }).navShortcut = (id) =>
+      id === 'browserPlus.nav.back' ? { keys: ['⌘', '['] } : undefined
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 10, y: 10 }) })
+    expect(screen.getByRole('menuitem', { name: 'back' }).textContent).toBe('back·⌘[')
+    expect(screen.getByRole('menuitem', { name: 'forward' }).textContent).toBe('forward')
   })
 })

@@ -49,7 +49,7 @@ type ChromeFaceProps = Omit<BrowserPlusInjected, 'keyedHooks'>
     readonly useBrowserState: (key: string) => BrowserPlusControllerState | undefined
   }
 
-function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onContextMenu, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
+function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onContextMenu, navShortcut, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
   const { tab } = useTabInfo()
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
@@ -128,6 +128,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
   const menuEntries = buildBrowserPlusMenuEntries(t, {
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
+    shortcuts: {
+      back: navShortcut?.('browserPlus.nav.back'),
+      forward: navShortcut?.('browserPlus.nav.forward'),
+      reload: tab.refreshShortcut === undefined ? undefined : { keys: tab.refreshShortcut.keys },
+    },
   })
   const selectMenuEntry = (id: string): void => {
     setMenuPoint(undefined)
@@ -140,12 +145,12 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
   return (
     <div className={css.root}>
       <form className={css.toolbar} onSubmit={submit}>
-        <Tooltip label={t('back')} side="bottom" delayMs={500}>
+        <Tooltip label={t('back')} shortcutKeys={navShortcut?.('browserPlus.nav.back')?.keys} side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
             <button type="button" className={css.tool} aria-label={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
           </span>
         </Tooltip>
-        <Tooltip label={t('forward')} side="bottom" delayMs={500}>
+        <Tooltip label={t('forward')} shortcutKeys={navShortcut?.('browserPlus.nav.forward')?.keys} side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
             <button type="button" className={css.tool} aria-label={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
           </span>
