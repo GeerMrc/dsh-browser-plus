@@ -22,3 +22,21 @@
 - **错误**：三平台同声明 primary+alt+KeyY → linux 注册即 throw（保留表），插件 fiber 死亡。
 - **正确**：快捷键默认键按 platform 显式声明并对照保留表（KeyT/KeyM 安全）。
 - **来源**：Session 01 阶段 2 审核（B2-2/X1-M7）；configuration.ts:95-112。
+
+### ❌ 不要用同版本号重打 file: tarball 安装更新
+
+- **错误**：改了源码后以相同 version `pnpm pack` + `dsh plugin add <tgz>` → pnpm 判定 "Already up to date"，安装副本内容不更新，排查耗时且无报错。
+- **正确**：开发循环每次内容变更先 `npm version <alpha+1> --no-git-tag-version` 再 pack（docs/testing.md 协议）。
+- **来源**：Session 01 T02 / error-log E-1。
+
+### ❌ 不要只断言 manifest 声明而不断言产物存在
+
+- **错误**：package.json files 声明 lib/index.js、测试只断言声明字段——`emitDeclarationOnly` 类配置错误会让"build ok"成假消息且四命令全绿（插件实际惰性）。
+- **正确**：gate 必须断言关键产物在磁盘存在且内容正确（scripts/gate-bundle.mjs 产物存在性三断言 + 负向用例验证）。
+- **来源**：Session 01 阶段 4 审核拦截（NEEDS FIX 第 1/2 项）。
+
+### ❌ 不要在 Node 冒烟里直接 require() module 型 client bundle
+
+- **错误**：`require('.../lib/client.js')` → ERR_REQUIRE_ESM（包 type:module；浏览器端不受影响因走 HTTP 经典脚本加载）。
+- **正确**：读源 + 间接 eval 注入 `window.__ModuleLoader__` 后执行（等价式见 docs/testing.md）。
+- **来源**：Session 01 阶段 5 交叉验证。

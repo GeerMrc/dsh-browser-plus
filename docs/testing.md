@@ -12,6 +12,13 @@
 
 - 开发循环中每次内容变更必须 `npm version <patch-alpha+1> --no-git-tag-version` 后再 `pnpm pack`（同版本 file: tarball 不会更新安装副本）。
 
+## client bundle 的 Node 冒烟等价式（module 型包不能直接 require）
+
+```bash
+node -e "global.window={__ModuleLoader__:{load(m){global.__m=m}}}; eval(require('fs').readFileSync('<lib/client.js 路径>','utf8')); const m=global.__m; const exports=m.factory(()=>({})); console.log('id ok:', m.id==='dsh-browser-plus', 'exports:', Object.keys(exports), 'inject:', exports.inject)"
+```
+预期：`id ok: true`、`exports: [ 'apply', 'inject' ]`、`inject: [ 'slots', 'locale', 'sidebarRight', 'sidebarRightTabs' ]`
+
 ## 协议清单（随分期扩充）
 
 ### T01 安装加载（R2 前半）
