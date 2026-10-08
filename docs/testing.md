@@ -8,6 +8,10 @@
 - 桌面应用退出状态（desktop profile 变更前置）。
 - dsh CLI：`/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。
 
+## 环境纪律（E-1 预防）
+
+- 开发循环中每次内容变更必须 `npm version <patch-alpha+1> --no-git-tag-version` 后再 `pnpm pack`（同版本 file: tarball 不会更新安装副本）。
+
 ## 协议清单（随分期扩充）
 
 ### T01 安装加载（R2 前半）

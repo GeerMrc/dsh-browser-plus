@@ -47,7 +47,9 @@ describe('cordis.patch.yml (T00 insert-only scope, ADR-001)', () => {
     expect(patch).toContain('ctx.get(\'profileContext\')?.name !== \'desktop\'')
   })
 
-  it('does not disable the official row yet (T02 scope)', () => {
-    expect(patch).not.toMatch(/- id:\s*ui-sidebar-browser\b/)
+  it('disables the official row (T02 takeover override, no name guard)', () => {
+    expect(patch).toMatch(/- id:\s*ui-sidebar-browser\b\s*\n\s*disabled:\s*true/)
+    // The override must not carry a name: a mismatching name silently skips.
+    expect(patch).not.toMatch(/- id:\s*ui-sidebar-browser\b[^\n]*name:/)
   })
 })

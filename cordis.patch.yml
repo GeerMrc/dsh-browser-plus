@@ -7,3 +7,8 @@
   - id: dsh-browser-plus
     name: dsh-browser-plus
     disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
+# Takeover (T02): disable the official browser row. Later bundle layers may
+# override rows inserted by earlier layers; this override carries no `name` so
+# it cannot be silently skipped by a name mismatch (ADR-001).
+- id: ui-sidebar-browser
+  disabled: true
