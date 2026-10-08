@@ -57,17 +57,28 @@ node -e "global.window={__ModuleLoader__:{load(m){global.__m=m}}}; eval(require(
 |---|---|---|
 | url | tests/browser/url.spec.ts（14） | ✅ |
 | store | tests/browser/store.spec.ts（6） | ✅ |
-| controller | tests/browser/controller.spec.ts（6） | ✅ |
+| controller | tests/browser/controller.spec.ts（7） | ✅ |
 | workspace | tests/browser/workspace.spec.ts（4） | ✅ |
-| electron-frame | tests/browser/electron-frame.spec.ts（9） | ✅ |
+| electron-frame | tests/browser/electron-frame.spec.ts（10） | ✅ |
 | electron-lifecycle | tests/browser/electron-lifecycle.spec.ts（5） | ✅ |
 | harness（共享） | tests/browser/electron-harness.ts | ✅ 镜像 |
 | browser-frame | tests/browser/frame.spec.ts（2） | ✅ |
-| browser-body | tests/browser/body.spec.tsx（8） | ✅ |
+| browser-body | tests/browser/body.spec.tsx（10） | ✅ |
 | browser-title | tests/browser/title.spec.tsx（2） | ✅ |
-| apply.client | tests/browser/apply.client.spec.ts（5） | ✅ |
-| apply.host | tests/host.spec.ts（1） | ✅ |
+| apply.client | tests/browser/apply.client.spec.ts（8） | ✅ |
+| apply.host | tests/host.spec.ts（3） | ✅ |
 | browser-navigation | — | ⛔ 豁免（L-5 wontfix：BrowserNavigation 仅 iframe 载体消费，desktop-only 产品线不迁） |
+
+### T24 语言切换运行时协议（用户侧执行，免重启验收）
+
+1. 装版 alpha.7+ 后，DSH 设置 → 通用 → 语言：zh↔en 切换（不重启应用）。
+2. 插件全部 UI 文案即时跟随：浏览器工具栏按钮 aria/title（后退/前进/重载/外部打开）、失败条、恢复卡、右键菜单条目、设置 section「浏览器增强/Browser Plus」nav 与行文案、Cmd+/ 快捷键面板三命令 label。
+3. 截图对比：zh 与 en 各一张全 UI（工具栏+右键菜单+设置 section+快捷键面板），入 docs/evidence/T24-i18n.md。
+4. 偏差登记：任何需重启/不跟随的面记入 evidence 并按 error-log 四段式处置。
+
+### T20/T21/T22/T23 用户冒烟项
+
+见 docs/evidence/ 对应任务节与 Session 03 收尾清单（本文件为协议正本，逐条勾选留证）。
 
 ## 纪律
 

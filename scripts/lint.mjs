@@ -3,6 +3,7 @@
 // typecheck; keeping lint cheap keeps the four-command loop fast.
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { runI18nGate } from './gate-i18n.mjs'
 
 const SOURCE_ROOTS = ['src']
 let failures = 0
@@ -33,6 +34,12 @@ for (const root of SOURCE_ROOTS) {
       console.error(`FAIL: ${path} contains console.log/info/debug`)
     }
   }
+}
+
+// i18n copy gate (T24): CJK-only-in-locales / literal key completeness / dead keys.
+for (const violation of await runI18nGate()) {
+  failures += 1
+  console.error(`FAIL: ${violation}`)
 }
 
 if (failures > 0) process.exit(1)
