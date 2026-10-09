@@ -38,7 +38,8 @@
 |---|---|---|---|---|---|
 | **04.5** | 翻译增强：google 批量化提速/Edge 免费源+auto 可达性感知/DSH 模型 LLM（显式模型） | T36-T38 | docs/plans/2026-10-09-006-p35-translate-enhancement-plan.md R1-R6 | 1.5-2 天 | ✅ 2026-10-09（Session 04.5；R1-R6 全 PASS；阶段 4/5 各两轮 COMPLETE；alpha.15；冒烟移交用户） |
 | **04.6** | 用户 7 项反馈增量：刷新状态/翻译中图标/模型通道/条件区/ⓘ/官方样式/短标签 | T39-T45 | docs/plans/2026-10-09-007-translation-ux-plan.md R1-R9 | 1 天 | ✅ 2026-10-09（Session 04.6；R1-R9 全 PASS；alpha.16+hotfix R6 alpha.17；复验 7 项移交） |
-| **04.7** | 用户 3 项反馈增量：橙色 token 层级/LLM 分批渐进管线/设置保存 Toast | T46-T48 | docs/plans/2026-10-09-008-translation-ux-round2-plan.md R1-R6 | 1 天 | ✅ 2026-10-09（Session 04.7；阶段 4 PASS-WITH-SHOULD-FIX 三项落地；阶段 5 release-ready YES；D-6 清偿；alpha.18；复验 3 项移交） |
+| **04.7** | 用户 3 项反馈增量：橙色 token 层级/LLM 分批渐进管线/设置保存反馈（+R7 Toast→行内） | T46-T48 | docs/plans/2026-10-09-008-translation-ux-round2-plan.md R1-R6 | 1 天 | ✅ 2026-10-09（Session 04.7+R7；alpha.18→19；复验 3 项移交） |
+| **04.8** | 用户报障 2 项：刷新/多窗口翻译状态不稳定 + toggle 不稳定还原 | T49-T53 | docs/plans/2026-10-09-009-translation-state-stability-plan.md | 1 天 | ✅ 2026-10-09（Session 04.8；plan 三轮 APPROVED；阶段 4/5 闭环；alpha.20；复验 2 项移交） |
 
 ## M-P4 尺寸模式
 
