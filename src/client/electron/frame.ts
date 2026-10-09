@@ -2,7 +2,7 @@
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { DesktopBrowserBridge, DesktopBrowserLeaseId } from '../../types.ts'
 import type { ElectronPlusPresentation, WebviewElement } from './presentation.ts'
-import { emptyBrowserPlusFrame, type BrowserPlusFrame, type BrowserPlusFrameState, type BrowserPlusLoadError } from '../browser/frame.ts'
+import { emptyBrowserPlusFrame, type BrowserPlusFrame, type BrowserPlusFrameState, type BrowserPlusPageChannel, type BrowserPlusLoadError } from '../browser/frame.ts'
 import type { BrowserPlusPageOptions } from '../browser/page.ts'
 import { browserPlusAddressCheckpoint, currentBrowserPlusTarget } from '../browser/persistence.ts'
 import type { BrowserPlusHostPoint } from '../browser/menu.ts'
@@ -53,6 +53,20 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
   getSnapshot = (): BrowserPlusFrameState => this.store.getSnapshot()
   /** @param listener - state invalidation. @returns unsubscribe callback. */
   subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
+
+  /** In-page execution against the live guest; rejects while no guest is attached. */
+  readonly page: BrowserPlusPageChannel = {
+    runInPage: async (code: string): Promise<unknown> => {
+      const element = this.element
+      if (element === undefined) throw new Error('browser-plus page channel: no live guest')
+      return await element.executeJavaScript(code)
+    },
+    insertCss: async (css: string): Promise<string> => {
+      const element = this.element
+      if (element === undefined) throw new Error('browser-plus page channel: no live guest')
+      return await element.insertCSS(css)
+    },
+  }
 
   /** A physical mount may recreate a lost guest; ordinary Sidebar hiding never calls this. */
   attach(): void {

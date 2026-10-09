@@ -1,0 +1,124 @@
+/** Client-side translation orchestration (T31 fulltext; T32 extends with
+ * bilingual modes): install the page script, walk it in engine-sized pages,
+ * translate each page through the Remote face, and apply the results back. */
+import type { BrowserPlusPageChannel } from '../browser/frame.ts'
+import type { BrowserPlusTranslateOutcome } from '../remote-translate.ts'
+import { BROWSER_PLUS_PAGE_SCRIPT } from './page-script.ts'
+
+/** The engine-facing translate face (the gate serves the full one). */
+export interface BrowserPlusTranslateFaceLike {
+  translate(request: BrowserPlusTranslateRequestLike, signal?: AbortSignal): Promise<BrowserPlusTranslateOutcome>
+}
+
+/** The per-call settings slice the engine sends with every batch. */
+export interface BrowserPlusTranslateRequestLike {
+  readonly segments: readonly string[]
+  readonly target: string
+  readonly source?: string
+  readonly provider: 'google-free' | 'deepl'
+  readonly deeplKey?: string
+}
+
+/** Client-read settings consumed per run (T34 keeps them live). */
+export interface BrowserPlusTranslateSettings {
+  readonly target: string
+  readonly source?: string
+  readonly provider: 'google-free' | 'deepl'
+  readonly deeplKey?: string
+}
+
+/** One engine failure, classified by code. */
+export interface BrowserPlusTranslateEngineError {
+  readonly code: string
+  readonly message: string
+}
+
+/** A full run's outcome. */
+export type BrowserPlusTranslateRunResult =
+  | { readonly ok: true; readonly segments: number }
+  | { readonly ok: false; readonly error: BrowserPlusTranslateEngineError }
+
+/** Engine page size; strictly below the host batch cap of 200 segments. */
+export const ENGINE_PAGE_SEGMENTS = 60
+
+/** Progress observations during a run. */
+export interface BrowserPlusTranslateEngineCallbacks {
+  onProgress?(progress: { readonly done: number; readonly total: number | undefined }): void
+}
+
+/**
+ * One tab's translation engine. Owns the busy guard; the page channel and the
+ * face getter are injected so specs and carriers stay swappable.
+ */
+export class BrowserPlusTranslateEngine {
+  private running = false
+
+  /**
+   * @param channel - the carrier's in-page execution surface.
+   * @param face - live face getter (undefined while the Remote is unavailable).
+   */
+  constructor(private readonly channel: BrowserPlusPageChannel,
+    private readonly face: () => BrowserPlusTranslateFaceLike | undefined) {}
+
+  /**
+   * Translate the whole document in fulltext mode.
+   * @param settings - language pair and provider selection for this run.
+   * @param callbacks - progress observation.
+   * @param signal - cancellation between pages and inside the remote call.
+   * @returns the applied segment count, or the classified failure.
+   */
+  async runFulltext(settings: BrowserPlusTranslateSettings, callbacks: BrowserPlusTranslateEngineCallbacks = {}, signal?: AbortSignal): Promise<BrowserPlusTranslateRunResult> {
+    if (this.running) {
+      return { ok: false, error: { code: 'browserPlusTranslate/engine-busy', message: 'a translation run is already in progress' } }
+    }
+    const face = this.face()
+    if (face === undefined) {
+      return { ok: false, error: { code: 'browserPlusTranslate/engine-unavailable', message: 'the translation service is unavailable' } }
+    }
+    this.running = true
+    try {
+      await this.channel.runInPage(BROWSER_PLUS_PAGE_SCRIPT)
+      let done = 0
+      for (;;) {
+        signal?.throwIfAborted()
+        const page = await this.channel.runInPage(`window.__browserPlusTr.extract(${String(ENGINE_PAGE_SEGMENTS)})`) as {
+          nodes: readonly { readonly id: number; readonly text: string }[]
+          done: boolean
+        }
+        if (page.nodes.length > 0) {
+          const outcome = await face.translate({
+            segments: page.nodes.map(node => node.text),
+            target: settings.target,
+            ...(settings.source === undefined ? {} : { source: settings.source }),
+            provider: settings.provider,
+            ...(settings.provider === 'deepl' && settings.deeplKey !== undefined ? { deeplKey: settings.deeplKey } : {}),
+          }, signal)
+          if (!outcome.ok) return { ok: false, error: { code: outcome.error.code, message: outcome.error.message } }
+          const entries = page.nodes.map((node, index) => ({ id: node.id, text: outcome.value.translations[index] ?? node.text }))
+          await this.channel.runInPage(`window.__browserPlusTr.apply('fulltext', ${JSON.stringify(entries)})`)
+          done += page.nodes.length
+          callbacks.onProgress?.({ done, total: undefined })
+        }
+        if (page.done) {
+          callbacks.onProgress?.({ done, total: done })
+          return { ok: true, segments: done }
+        }
+      }
+    } catch (error) {
+      if (signal?.aborted === true) {
+        return { ok: false, error: { code: 'gateway/cancelled', message: 'translation cancelled' } }
+      }
+      return { ok: false, error: { code: 'browserPlusTranslate/engine-page', message: error instanceof Error ? error.message : String(error) } }
+    } finally {
+      this.running = false
+    }
+  }
+
+  /**
+   * Restore every original text in the current document.
+   * @returns how many nodes were reverted (0 when nothing was translated).
+   */
+  async restore(): Promise<{ restored: number }> {
+    return await this.channel.runInPage('window.__browserPlusTr.restore()') as { restored: number }
+  }
+}

@@ -12,6 +12,8 @@ export interface FakeWebview extends WebviewElement {
   readonly goBack: ReturnType<typeof vi.fn>
   readonly goForward: ReturnType<typeof vi.fn>
   readonly reload: ReturnType<typeof vi.fn>
+  readonly executeJavaScript: ReturnType<typeof vi.fn>
+  readonly insertCSS: ReturnType<typeof vi.fn>
   setNative(state: { url?: string; title?: string; loading?: boolean; canGoBack?: boolean; canGoForward?: boolean }): void
   emit(name: string, props?: Record<string, unknown>): void
 }
@@ -31,6 +33,14 @@ export function createFakeWebview(): FakeWebview {
     goForward: vi.fn(() => { native.canGoForward = false }),
     reload: vi.fn(),
     isLoading: () => native.loading,
+    // Indirect eval keeps the fake's in-page semantics close to the real tag.
+    executeJavaScript: vi.fn(async (code: string) => (0, eval)(code)),
+    insertCSS: vi.fn(async (css: string) => {
+      const style = document.createElement('style')
+      style.textContent = css
+      document.head.append(style)
+      return 'bp-style'
+    }),
     setNative: (state: typeof native) => { Object.assign(native, state) },
     emit: (name: string, props?: Record<string, unknown>) => {
       base.dispatchEvent(Object.assign(new Event(name), props))

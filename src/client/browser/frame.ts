@@ -26,9 +26,19 @@ export interface BrowserPlusSandboxControl {
   setEnabled(enabled: boolean): void
 }
 
+/** In-page execution surface for guest-side features (translation injection). */
+export interface BrowserPlusPageChannel {
+  /** @param code - a JavaScript expression/statement evaluated in the guest. */
+  runInPage(code: string): Promise<unknown>
+  /** @param css - a stylesheet injected into the guest document. */
+  insertCss(css: string): Promise<string>
+}
+
 /** Navigation owns page lifetime; mounting and hiding belong to the presentation. */
 export interface BrowserPlusFrame extends HostObservable<BrowserPlusFrameState> {
   readonly sandbox?: BrowserPlusSandboxControl
+  /** Present when the carrier can execute in the live guest (Electron webview). */
+  readonly page?: BrowserPlusPageChannel
   /** @param target - validated HTTP(S) address; loading failures are published in state. */
   loadUrl(target: BrowserPlusTarget): void
   /** Move backward when the provider reports an available entry. */

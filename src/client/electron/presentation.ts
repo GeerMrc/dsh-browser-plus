@@ -15,6 +15,8 @@ export interface WebviewElement extends HTMLElement {
   goForward(): void
   reload(): void
   isLoading(): boolean
+  executeJavaScript(code: string): Promise<unknown>
+  insertCSS(css: string): Promise<string>
 }
 
 /** Physical attachment notifications; hiding a retained Sidebar body emits neither. */
