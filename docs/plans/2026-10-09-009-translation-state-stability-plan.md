@@ -38,7 +38,8 @@ RC-7 address 门：`maybeAutoRetranslate` 要求 `frame.address === 'observed'`�
 - **显式补缺失的 abort**（审核必改①）：`invalidateTranslationOnNavigationStart` 拆分两个关注点——translateUrl 新鲜度失效（原 :269 守卫内）与**在飞 run 的无条件取消**（status=running 即 `translateCancel.abort()`，不依赖 translateUrl）。此后导航取消真实存在并以 gateway/cancelled settle。
 - settle 分流（审核必改②）：`startTranslation` settle 时按来源分流——**手动**（userCancelled 标记）→ 先置 flag.enabled=false + persistFlag（任何 await 之前），**不**补触发，再走 T50 还原；**导航/其他**（cancelled 或导航后到达的 engine-page 错误）→ 状态收敛为 off 后**同步补调一次 `maybeAutoRetranslate()`**（此刻 flag 仍 enabled；load 已完成则立即重译，未完成则后续边沿自然触发）。
 - userCancelled **per-run**（随 translateCancel 实例重建复位）；双标记（用户 abort 后导航又至、settle 前）**用户优先**（审核必改③）。
-- 验收 spec（先红）：①两步模拟器 + **文档销毁模拟**（beginNavigation 时 reject 在飞 runInPage/face；标题保持常量防 page-title-updated 假绿）——导航开始→load 完成→孤儿 run 以错误 settle→**最终重译成功**（现行为红：永不重译）；②手动取消后触发导航完成→不再自动重译（现行为红）；③（补 abort 后可构造）导航取消 settle 时 load 已完成→settle 补触发立即重译；④双标记用户优先。
+- **导航标记判别器（复审必改）**：invalidate 置 abort 时同时置 per-run `navInterrupted` 标记（与 userCancelled 对称）；settle 补触发**仅限** cancelled（signal 已 abort）或带 navInterrupted 标记的 error settle——**非导航来源的 error（rate-limited/invalid-key/engine-busy 等）绝不补触发**，否则持续性供应商故障会经 maybeAutoRetranslate 的全绿守卫变成无界重译循环（本轮不可引入的新回归）。
+- 验收 spec（先红）：①两步模拟器 + **文档销毁模拟**（beginNavigation 时 reject 在飞 runInPage/face；标题保持常量防 page-title-updated 假绿）——导航开始→load 完成→孤儿 run 以错误 settle→**最终重译成功**（现行为红：永不重译）；②手动取消后触发导航完成→不再自动重译（现行为红）；③（补 abort 后可构造）导航取消 settle 时 load 已完成→settle 补触发立即重译；④双标记用户优先；⑤**非导航 error settle（如 rate-limited）不补触发、不重译**（改动前不可能红——green-pinning 回归守护例，防实现者用「一切 error 都补触发」通过①-④）。
 
 ### T50 running 中取消 → 还原已应用译文（RC-2，审核必改⑤吸收）
 - `engine.run` 的 done 计数从 try 内提升至 run 作用域（engine.ts:101）；**仅 cancelled 形状**附带 `applied`（其他 error 形状 :91/:107/:118 不动）——translate-engine.spec.ts:131 的精确 toEqual 同步更新（显式破坏面）。
@@ -64,6 +65,8 @@ RC-7 address 门：`maybeAutoRetranslate` 要求 `frame.address === 'observed'`�
 ## 诚实预期
 - 修复后刷新语义仍是「重新翻译」（T39 设计）：页面会先回原文再逐批上译文——不是无缝保持；免重译的译文缓存列为 backlog（不在本轮）。
 - SPA 站点导航中 restore 可能仍拿不回全部节点（DOM 重建的物理边界）——T51 保证的是「失败不再假装成功」，终极手段是刷新。
+- 无条件 abort 对主框架 in-page 导航边沿同样触发（did-start-loading 置 loading，electron/frame.ts:186-190）：SPA 软导航会取消一个文档实际存活的 run，settle 补触发按新 URL 重启——终态正确、代价一次部分空跑（复审认可，可接受）。
+- restoreOriginal 的 await 后 setTranslation(off) 与「用户在 restore 期间再 toggle 开新 run」存在窄竞态（既有模式，controller.ts:214-222）：新 run 会经 engine-busy/error settle 自收敛——本轮不扩修，如实登记。
 - 多窗口「突然自己翻译」在 RC-6 修复后仅剩合法场景：该 tab flag 本就 enabled（翻译过且未还原）时的重挂重译。
 
 ## 不做的事
