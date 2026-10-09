@@ -3,7 +3,7 @@
 > 验收契约。T46-T48 对应用户反馈 ①橙色 ②LLM 分批 ③保存反馈。
 > 前序：Session 04.6 + hotfix R6（alpha.17）。
 > 2.5：用户反馈消息即工单（含执行规范）；计划模式批准 2026-10-09。
-> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 4：①编号剥离须「序号匹配制」——仅当行首序号==该行期望序号（第 i 行匹配 i+1）才剥并列举分隔符字符集（半角 . 、全角１．、)、markdown **粗体**），防无差别剥离吃掉以数字开头的合法译文；②超时分类须钉死路径——120s 批超时归 network（入既有 RETRY_DELAYS_MS 梯，与 classifyTransport 语义一致），不折分；若梯接进 consume，RATE_LIMIT spec 须假定时器；③deeplKey blur 提交须补「聚焦时切走 provider 令行卸载→React 不触发 blur→已输入未提交静默丢失」用例（effect cleanup 提交）+ 两处 spec 破坏面（settings.spec T42 key 写入例与 R5 契约例均补 blur）；④T46 evidence 同步——docs/evidence/T25-style-parity.md:9 的 state-warn-tertiary 列目随 token 替换；T48 Toast 注册对齐官方先例放 plugin apply 级而非 whileServed 内（namespace 停服即卸载 Toast）；另补观察：page-script 单段>2000 字符过 host 闸门即整 run batch-invalid，入诚实预期）→ 修订后（结论随复审补）。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 4：①编号剥离须「序号匹配制」——仅当行首序号==该行期望序号（第 i 行匹配 i+1）才剥并列举分隔符字符集（半角 . 、全角１．、)、markdown **粗体**），防无差别剥离吃掉以数字开头的合法译文；②超时分类须钉死路径——120s 批超时归 network（入既有 RETRY_DELAYS_MS 梯，与 classifyTransport 语义一致），不折分；若梯接进 consume，RATE_LIMIT spec 须假定时器；③deeplKey blur 提交须补「聚焦时切走 provider 令行卸载→React 不触发 blur→已输入未提交静默丢失」用例（effect cleanup 提交）+ 两处 spec 破坏面（settings.spec T42 key 写入例与 R5 契约例均补 blur）；④T46 evidence 同步——docs/evidence/T25-style-parity.md:9 的 state-warn-tertiary 列目随 token 替换；T48 Toast 注册对齐官方先例放 plugin apply 级而非 whileServed 内（namespace 停服即卸载 Toast）；另补观察：page-script 单段>2000 字符过 host 闸门即整 run batch-invalid，入诚实预期）→ 复审 **APPROVED**（2026-10-09，第二轮：R3 残留互斥句勘正为 network 入梯+序号匹配制措辞升级后无剩余必改）。
 
 ## 根因结论（三路独立调研，证据在案）
 
@@ -23,7 +23,7 @@
 
 - R1 计划独立审核 APPROVED（一轮）。
 - R2 T46：cssText 断言 warn-primary；白名单绿。
-- R3 T47 spec：页大小按供应商分派（dsh-llm=10/其余 60）；渐进 apply（第一批即回填）；编号剥离（回显"1. xx"场景）；折一次上限+逐段兜底；超时 120s 分类 provider-failed+重试梯；maxTokens 算术；并发 2 顺序保持；单段 system 措辞。
+- R3 T47 spec：页大小按供应商分派（dsh-llm=10/其余 60）；渐进 apply（第一批即回填）；**序号匹配制剥离**（第 i 行行首匹配 i+1+分隔符集才剥）；折一次上限+逐段兜底；**超时 120s 归 network 入既有梯**（RATE_LIMIT 例假定时器）；maxTokens 算术；并发 2 顺序保持；单段 system 措辞。
 - R4 T48 spec：状态机转移；成功/失败 Toast 渲染+dismiss（key=sequence）；busy 禁用；deeplKey blur 提交 + **聚焦中行卸载（切 provider）时已输入键不丢（cleanup 提交）**；catch 归 failed；settings.spec 两处既有例随 blur 化改写（T42 key 写入例、R5 契约例）。
 - R5 阶段 4 独立回顾（全量唯一责任点）+ 阶段 5 交叉验证 + alpha.18 装版。
 - R6 用户复验 3 项（橙色显示/LLM 分批渐进可见+有结果/保存 Toast）。
