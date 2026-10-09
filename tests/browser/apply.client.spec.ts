@@ -232,3 +232,42 @@ describe('translate remote mount (T30: lazy remote injection mounts the contribu
     expect(effects.length).toBeGreaterThanOrEqual(2)
   })
 })
+
+describe('model catalog delegation (T41 hotfix: late injection must reach the settings row)', () => {
+  it('the section loadModels delegates to remote.session.modelCatalog even though the injection parks after apply', async () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    lab.effects.forEach(run => run())
+    // The catalog namespace parks AFTER apply — this is the production order.
+    const sessionInjection = lab.lazyInjections.find(([names]) => names.includes('remote.session'))
+    expect(sessionInjection).toBeDefined()
+    sessionInjection![1]({
+      effect: (fn: () => unknown) => { void fn(); return () => {} },
+      remote: { session: { modelCatalog: async () => ({ ok: true, value: { groups: [
+        { id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-chat', name: 'deepseek-chat' }] },
+      ] } }) } },
+    })
+    // Drive the settings registration and call the injected loadModels.
+    const configForms = lab.lazyInjections.find(([names]) => names.includes('configForms'))!
+    const whileServed: Array<{ namespaces: readonly string[]; register: () => () => void }> = []
+    const slotRegistrations: Array<Record<string, unknown>> = []
+    const sectionScope = {
+      effect: (fn: () => unknown) => { void fn(); return () => {} },
+      configForms: {
+        get: () => ({ getSnapshot: () => ({}), subscribe: () => () => {}, set: () => {}, unset: () => {}, mutate: () => {} }),
+        whileServed: (namespaces: readonly string[], register: () => () => void) => { whileServed.push({ namespaces, register }); return () => {} },
+      },
+      slots: {
+        inject: (name: string, register: () => () => void) => { void name; void register(); return () => {} },
+        register: (options: Record<string, unknown>) => { slotRegistrations.push(options); return () => {} },
+      },
+    }
+    ;(lab.ctx.slots as { register?: unknown }).register = sectionScope.slots.register
+    configForms[1](sectionScope)
+    whileServed[0]!.register()
+    const section = slotRegistrations.at(-1) as unknown as { inject: () => { loadModels: () => Promise<readonly { value: string; label: string }[]> } }
+    const injected = section.inject()
+    const options = await injected.loadModels()
+    expect(options).toEqual([{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }])
+  })
+})

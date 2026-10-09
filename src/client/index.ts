@@ -63,7 +63,7 @@ export function apply(ctx: Context): void {
   })
   registerBrowserPlusSettings(ctx, t, form => {
     servedConfig = () => form.getSnapshot().value?.translate
-  }, loadModelOptions)
+  }, () => loadModelOptions())
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
   }).dshDesktop

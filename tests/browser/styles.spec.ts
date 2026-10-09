@@ -57,6 +57,14 @@ describe('T25 style-parity token whitelist', () => {
     '--dsw-alias-settings-card-fill', '--dsw-alias-settings-card-stroke',
   ])
 
+  it('T40 hotfix: the running translate icon is color-only — no spinner animation, icon never hidden', () => {
+    // Compound selector: the running button is disabled, and .bp-tool:disabled
+    // (0,2,0) would out-rank a bare .bp-toolBusy (0,1,0) — color must win.
+    expect(browserPlusCssText).toContain('.bp-tool.bp-toolBusy{color:var(--dsw-alias-state-warn-tertiary)}')
+    expect(browserPlusCssText).not.toContain('bp-busy-spin')
+    expect(browserPlusCssText).not.toContain('.bp-toolBusy svg{display:none}')
+  })
+
   it('every --dsw token reference is alias-inventoried or radius/font scale', () => {
     const tokens = [...new Set([...browserPlusCssText.matchAll(/var\((--dsw-[a-z0-9-]+)/g)].map((match) => match[1]))]
     expect(tokens.length).toBeGreaterThan(0)

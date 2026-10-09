@@ -64,3 +64,10 @@
 - **根因**：组件用 `form.set('translate.enabled', v)` 写**嵌套**字段——客户端 ConfigFormController.set 把 field 作为**单段 path** `['translate.enabled']` 发给 host（官方 config-form.ts:114-116：set→mutate([{path:[field]}])，JSDoc 明示 field 为 namespace section 内**顶层标量**）；host 侧 write() 预检 `isVolatilePath`（官方 settings/src/schema.ts:74-79）按 `schema.dict` **逐段**下钻——`dict['translate.enabled']` 不存在 → false → 抛 `Config field "translate.enabled" is not volatile` → 写入从未发生（客户端 recover 静默回滚）。官方页/websearch 正常是因其配置**顶层平铺**（单段 path 恰好合法）。spec 假件对 set 来者不拒，wire 契约缺陷再次被测试盲区掩盖。
 - **修复**：嵌套字段一律 `form.mutate([{op:'set', path:['translate',X], value}])` 多段 path（setTranslateField helper）；重置改**单次原子 mutate** 六 unset op（同 revision 栅栏、无中间半重置态——严格优于原六次 unset）。spec 新增 R5 契约例（所有控件写均为多段 path 且对照**镜像版 isVolatilePath** 逐 op 验证可解析 volatile——点号单段形状永久红）；S 级三问独立审核 APPROVED（含 stash 法证红复核 9 红→复原 14 绿与官方契约 a-d 逐点核验）。
 - **预防**：嵌套配置字段的客户端写入必须走 mutate 多段 path——`set/unset` 仅限顶层平铺字段（官方 JSDoc 契约）；测试假件须镜像 host 侧解析语义（本例：镜像 isVolatilePath 使 path 形状错误在单测层即红）；「写入成功」类验收在未见落盘证据（patch diff/mtime）前不得标记为已验。另登记环境级观察：dsh-settings 包未安装致 SettingsPathOpView 类型退化 any（typecheck 不能作为 op 形状证据；运行时无风险）。
+
+## E-10 翻译中图标样式错向 + 模型目录陈旧闭包（Session 04.6 hotfix R6，用户录屏复验拦截）
+
+- **现象**：①翻译中图标显示为旋转圆环动画——用户要求的是原翻译图标直接变橙色（状态着色）；②T41 修复后模型下拉在真实客户端仍为空（通道已注入但选项永不加载）。
+- **根因**：①T40 实现选择了 spinner 形态（border+animation+隐藏原图标），且 color-only 修正稿 `.bp-toolBusy`（特异度 0,1,0）会被必然同时生效的 `.bp-tool:disabled`（0,2,0）压制——运行态按钮是 disabled，级联必然灰色胜出（S 级审核 happy-dom 实测坐实）；②`registerBrowserPlusSettings(ctx, t, onForm, loadModelOptions)` 在 `ctx.inject(['remote','remote.session'])` 回调触发之前同步调用，捕获的是初始空壳 `async () => []`；注入就绪后对变量的重新赋值不传播进已传走的函数引用（值传递陈旧闭包）——spec 只钉了注入列表，未钉委托链。
+- **修复**：①`.bp-tool.bp-toolBusy{color:var(--dsw-alias-state-warn-tertiary)}` 复合选择器（0,2,0 且源序在后，压过 :disabled）——图标保留、仅着橙、无动画；spec 断言同步复合选择器并注释因果。②传委托包装 `() => loadModelOptions()`（调用时读当前变量）；新增链路 spec：apply→注入晚于 apply→configForms→whileServed→section.inject→loadModels 全链断言拉平选项（先红：空壳症状精确复现）。
+- **预防**：①禁用态元素的状态着色必须做特异度算术（disabled 伪类 0,2,0 是常见压制者），cssText 字符串断言测不出级联——级联行为须实测或复合选择器钉死；②「惰性注入回调里重赋值的变量」不得在注入前以值传入下游——一律传委托包装（`() => var()`）或注入完成后才注册消费者；同型排查（servedConfig 等）均为活读箭头，无第二处。

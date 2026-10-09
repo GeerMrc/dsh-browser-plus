@@ -4,6 +4,16 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — Session 04.6 hotfix R6（alpha.16 → alpha.17 [翻译中图标形态 + 模型目录闭包，用户录屏复验拦截]）
+
+**新增**
+- R6a 翻译中图标改为「原图标橙色着色」：去掉旋转圆环动画/边框/图标隐藏，运行态仅将翻译图标着为 warn 橙——复合选择器 `.bp-tool.bp-toolBusy`（0,2,0 + 源序在后）压过必然同时生效的 `.bp-tool:disabled`（S 级审核 happy-dom 级联实测：运行态 #ff8800、空闲/普通禁用态不受扰动）
+- R6b 模型目录陈旧闭包修复：设置注册此前在 remote.session 注入触发前同步调用，捕获空壳 loader（注入后重赋值不传播）——改传委托包装 `() => loadModelOptions()`；新增全链 spec（apply→注入晚于 apply→configForms→whileServed→section.inject→loadModels 拉平选项，先红复现空壳症状）
+
+**治理**
+- S 级三问独立审核两轮：首轮 NEEDS REVISION（R6a 特异度压制——审核以真实 cssText 级联探针坐实 color-only 在 disabled 下必灰）→ 复合选择器修正 → 复审 APPROVED（含 stash 法红绿复核与级联探针复测）；error-log E-10 四段式（预防：禁用态着色须特异度算术；惰性注入变量禁值传递）
+
+---
 ## 2026-10-09 — 用户 7 项反馈闭环（Session 04.6，alpha.16 [状态同步缺陷+模型通道缺陷+五项 UX 对齐]）
 
 **新增**
