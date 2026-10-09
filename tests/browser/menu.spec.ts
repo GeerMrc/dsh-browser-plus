@@ -56,3 +56,42 @@ describe('buildBrowserPlusMenuEntries (T21 dynamic label framework)', () => {
     expect(entries[0]).toMatchObject({ id: 'back', label: 'back:' })
   })
 })
+
+describe('buildBrowserPlusMenuEntries translate entries (T35 two-state)', () => {
+  const base = { canGoBack: false, canGoForward: false, hasTarget: true, canOpenExternal: true }
+
+  it('without translate state the four entries stay (degraded surfaces)', () => {
+    const entries = buildBrowserPlusMenuEntries(t, base)
+    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'openExternal'])
+  })
+
+  it('off state emits 翻译为〈目标语言〉 with the target label injected', () => {
+    const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'off', targetLabel: '简体中文' } }))
+    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'translate', 'openExternal'])
+    expect(entries[3]).toMatchObject({ id: 'translate', label: 'translate{"language":"简体中文"}', disabled: false })
+  })
+
+  it('off without a page target keeps the entry disabled', () => {
+    const entries = items(buildBrowserPlusMenuEntries(t, { ...base, hasTarget: false, translate: { status: 'off', targetLabel: '简体中文' } }))
+    expect(entries[3]!.disabled).toBe(true)
+  })
+
+  it('running state is a disabled translate entry', () => {
+    const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'running', targetLabel: 'en' } }))
+    expect(entries[3]).toMatchObject({ id: 'translate', disabled: true })
+  })
+
+  it('done state flips to the restore-original entry', () => {
+    const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'done', targetLabel: 'en' } }))
+    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'restoreOriginal', 'openExternal'])
+    expect(entries[3]).toMatchObject({ id: 'restoreOriginal', label: 'restoreOriginal', disabled: false })
+  })
+
+  it('the translate entry carries the published shortcut keys', () => {
+    const entries = items(buildBrowserPlusMenuEntries(t, {
+      ...base, translate: { status: 'off', targetLabel: 'en' },
+      shortcuts: { back: undefined, forward: undefined, reload: undefined, translate: { keys: ['⌘', '⌥', 'T'] } },
+    }))
+    expect(entries[3]).toMatchObject({ shortcut: { keys: ['⌘', '⌥', 'T'] } })
+  })
+})

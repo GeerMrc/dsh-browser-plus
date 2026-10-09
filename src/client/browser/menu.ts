@@ -33,10 +33,10 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
   }
 }
 
-/** Locale keys the first-version menu entries consume; T35 two-state entries extend this union. */
-export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external'
+/** Locale keys the menu entries consume (T35 adds the translate two-state pair). */
+export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal'
 
-/** Translate face for menu labels; the params argument is the T35 runtime-dynamic seam. */
+/** Translate face for menu labels; the params argument carries the target language. */
 export type BrowserPlusMenuTranslate = (key: BrowserPlusMenuKey, params?: Record<string, string>) => string
 
 /** Navigation facts the menu entries derive their enabled state from (toolbar-parity conditions). */
@@ -47,26 +47,48 @@ export interface BrowserPlusMenuState {
   readonly hasTarget: boolean
   /** External opening is available (an unknown address forbids it). */
   readonly canOpenExternal: boolean
+  /** Translation facts (T35): absent on surfaces without translation state. */
+  readonly translate?: {
+    readonly status: 'off' | 'running' | 'done'
+    /** Display name of the resolved target language for the dynamic label. */
+    readonly targetLabel: string
+  }
   /** Effective key labels per entry id, when the shortcuts catalog serves them. */
-  readonly shortcuts?: Readonly<Record<'back' | 'forward' | 'reload', { readonly keys: readonly string[]; readonly aria?: string } | undefined>>
+  readonly shortcuts?: Readonly<Record<'back' | 'forward' | 'reload' | 'translate', { readonly keys: readonly string[]; readonly aria?: string } | undefined>>
 }
 
 /**
- * Build the first-version context-menu entries as Menu data rows; the owner
- * maps entry ids to the same commands the toolbar buttons run.
- * @param t - locale translate face (runtime params reserved for T35 entries).
- * @param state - navigation facts and effective shortcuts for the enabled state.
+ * Build the context-menu entries as Menu data rows; the owner maps entry ids
+ * to the same commands the toolbar buttons run. The translate pair is
+ * two-state: the "translate to <language>" entry while untranslated (disabled
+ * mid-run or without a page), the restore-original entry once done.
+ * @param t - locale translate face (params reserved for T35 entries).
+ * @param state - navigation facts, translation state, and effective shortcuts.
  * @returns entries for the ui-primitives Menu.
  */
 export function buildBrowserPlusMenuEntries(t: BrowserPlusMenuTranslate, state: BrowserPlusMenuState): MenuEntry[] {
-  const shortcut = (id: 'back' | 'forward' | 'reload') => {
+  const shortcut = (id: 'back' | 'forward' | 'reload' | 'translate') => {
     const entry = state.shortcuts?.[id]
     return entry === undefined ? undefined : { keys: entry.keys, ...(entry.aria === undefined ? {} : { aria: entry.aria }) }
   }
+  const translateEntry = (() => {
+    const translate = state.translate
+    if (translate === undefined) return []
+    if (translate.status === 'done') {
+      return [{ id: 'restoreOriginal', label: t('restoreOriginal'), disabled: false }]
+    }
+    return [{
+      id: 'translate',
+      label: t('translate', { language: translate.targetLabel }),
+      disabled: translate.status === 'running' || !state.hasTarget,
+      ...(shortcut('translate') === undefined ? {} : { shortcut: shortcut('translate') }),
+    }]
+  })()
   return [
     { id: 'back', label: t('back'), disabled: !state.canGoBack, ...(shortcut('back') === undefined ? {} : { shortcut: shortcut('back') }) },
     { id: 'forward', label: t('forward'), disabled: !state.canGoForward, ...(shortcut('forward') === undefined ? {} : { shortcut: shortcut('forward') }) },
     { id: 'reload', label: t('reload'), disabled: !state.hasTarget, ...(shortcut('reload') === undefined ? {} : { shortcut: shortcut('reload') }) },
+    ...translateEntry,
     { id: 'openExternal', label: t('external'), disabled: !state.canOpenExternal },
   ]
 }

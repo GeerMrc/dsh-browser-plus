@@ -20,6 +20,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconLinkOutlineRegular: () => null,
   IconRefreshOutlineRegular: () => null,
   IconRightUpOutlineRegular: () => null,
+  IconGlobeOutlineRegular: () => null,
 }))
 import { BrowserPlusBody } from '../../src/client/view/BrowserPlusBody.tsx'
 import type { BrowserPlusControllerState, BrowserPlusInjected, BrowserPlusMountRequest } from '../../src/client/browser/controller.ts'
@@ -47,7 +48,7 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     restoreTarget: state.restoreTarget,
     addressFailure: state.addressFailure,
     addressRevision: state.addressRevision ?? 0,
-    translation: state.translation ?? { status: 'off', mode: 'fulltext', progress: undefined, error: undefined },
+    translation: state.translation ?? { status: 'off', mode: 'fulltext', target: undefined, progress: undefined, error: undefined },
   }
   const injected: Omit<BrowserPlusInjected, 'keyedHooks'> = {
     mount: vi.fn((request: BrowserPlusMountRequest) => { void request; return () => {} }),
@@ -328,5 +329,42 @@ describe('L-8 clearance (T34): persisted restore urls re-validated before extern
     render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     const external = screen.getByRole('button', { name: 'external' }) as HTMLButtonElement
     expect(external.disabled).toBe(false)
+  })
+})
+
+describe('translate toolbar icon (T35 three states + convergence)', () => {
+  it('off state: enabled with a target, disabled without one; click runs the single trigger', () => {
+    const { props, injected } = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } } })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const icon = screen.getByRole('button', { name: 'toolbar.translate.off{"language":""}' }) as HTMLButtonElement
+    expect(icon.disabled).toBe(false)
+    fireEvent.click(icon)
+    expect(injected.toggleTranslate).toHaveBeenCalledWith('tab-1')
+  })
+
+  it('running state: busy and disabled', () => {
+    const { props } = makeProps({
+      frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
+      translation: { status: 'running', mode: 'fulltext', target: 'zh-CN', progress: { done: 3, total: undefined }, error: undefined },
+    })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const icon = screen.getByRole('button', { name: 'toolbar.translate.running' }) as HTMLButtonElement
+    expect(icon.disabled).toBe(true)
+    expect(icon.getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('done state: pressed with the mode badge; click restores through the dedicated command', () => {
+    const { props, injected } = makeProps({
+      frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
+      translation: { status: 'done', mode: 'bilingual', target: 'zh-CN', progress: { done: 5, total: 5 }, error: undefined },
+    })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const icon = screen.getByRole('button', { name: 'toolbar.translate.done' }) as HTMLButtonElement
+    expect(icon.disabled).toBe(false)
+    expect(icon.getAttribute('data-pressed')).toBe('true')
+    expect(screen.getByText('toolbar.translate.badge.bilingual')).not.toBeNull()
+    fireEvent.click(icon)
+    expect(injected.restoreOriginal).toHaveBeenCalledWith('tab-1')
+    expect(injected.toggleTranslate).not.toHaveBeenCalled()
   })
 })

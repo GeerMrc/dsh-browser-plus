@@ -29,6 +29,8 @@ export interface BrowserPlusTranslateDeps {
 export interface BrowserPlusTranslationState {
   readonly status: 'off' | 'running' | 'done'
   readonly mode: 'fulltext' | 'bilingual'
+  /** Resolved target language of the current/last run (label source for T35 UI). */
+  readonly target: string | undefined
   readonly progress: { readonly done: number; readonly total: number | undefined } | undefined
   readonly error: { readonly code: string; readonly message: string } | undefined
 }
@@ -105,7 +107,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     this.store = createSnapshotStore({
       frame: this.page.frame.getSnapshot(),
       restoreTarget: currentBrowserPlusTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0,
-      translation: { status: 'off', mode: this.translateFlag?.mode ?? 'fulltext', progress: undefined, error: undefined },
+      translation: { status: 'off', mode: this.translateFlag?.mode ?? 'fulltext', target: undefined, progress: undefined, error: undefined },
     })
     this.unsubscribe = this.page.frame.subscribe(() => {
       if (this.disposed) return
@@ -208,7 +210,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     }
     this.translateFlag = { enabled: false, mode: this.store.getSnapshot().translation.mode }
     this.translateUrl = undefined
-    this.setTranslation({ status: 'off', mode: this.translateFlag.mode, progress: undefined, error: undefined })
+    this.setTranslation({ status: 'off', mode: this.translateFlag.mode, target: undefined, progress: undefined, error: undefined })
     this.persistFlag()
   }
 
@@ -230,7 +232,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (!settings.enabled) return
     this.translateFlag = { enabled: true, mode }
     this.translateCancel = new AbortController()
-    this.setTranslation({ status: 'running', mode, progress: undefined, error: undefined })
+    this.setTranslation({ status: 'running', mode, target: settings.target, progress: undefined, error: undefined })
     this.persistFlag()
     const result = await engine.run(mode, settings, {
       onProgress: progress => {
@@ -241,10 +243,10 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (this.disposed) return
     if (result.ok) {
       this.translateUrl = this.store.getSnapshot().frame.target?.url
-      this.setTranslation({ status: 'done', mode, progress: { done: result.segments, total: result.segments }, error: undefined })
+      this.setTranslation({ status: 'done', mode, target: settings.target, progress: { done: result.segments, total: result.segments }, error: undefined })
     } else {
       const cancelled = result.error.code === 'gateway/cancelled'
-      this.setTranslation({ status: 'off', mode, progress: undefined, error: cancelled ? undefined : result.error })
+      this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: cancelled ? undefined : result.error })
     }
   }
 

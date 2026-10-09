@@ -8,6 +8,7 @@ import {
   Button,
   IconChevronLeftOutlineRegular,
   IconChevronRightOutlineRegular,
+  IconGlobeOutlineRegular,
   IconLinkOutlineRegular,
   IconRefreshOutlineRegular, Menu, Tooltip,
   IconRightUpOutlineRegular,
@@ -20,10 +21,14 @@ import { buildBrowserPlusMenuEntries, clampPointIntoRect, type BrowserPlusHostPo
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from '../browser/persistence.ts'
 import type { BrowserPlusStore } from '../browser/store.ts'
 import { parseBrowserAddress } from '../browser/url.ts'
+import type { BrowserPlusKey } from '../locales.ts'
 import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
+
+/** Explicit target languages with locale-owned display names (T34 selector parity). */
+const TARGET_LANGUAGE_IDS = ['zh-CN', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt', 'it']
 
 /** Degradation card for bridge-less environments (non-desktop profiles, L-5). */
 export function BrowserPlusDegradedBody({ t }: PropsLocale<'browserPlus'>): ReactNode {
@@ -50,7 +55,7 @@ type ChromeFaceProps = Omit<BrowserPlusInjected, 'keyedHooks'>
     readonly useBrowserState: (key: string) => BrowserPlusControllerState | undefined
   }
 
-function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onContextMenu, navShortcut, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
+function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, onContextMenu, navShortcut, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
   const { tab } = useTabInfo()
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
@@ -126,16 +131,26 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
   // this consumption point before anything reaches openExternalWindow.
   const externalUrl = unknown || target === undefined ? undefined
     : (() => { const parsed = parseBrowserAddress(target.url, window.location.origin); return parsed.ok ? parsed.target.url : undefined })()
+  const translation = state?.translation
+  const languageLabel = (id: string | undefined): string => {
+    if (id === undefined) return ''
+    return TARGET_LANGUAGE_IDS.includes(id) ? t(`language.${id}` as BrowserPlusKey) : id
+  }
+  const translateLabel = translation?.status === 'running' ? t('toolbar.translate.running')
+    : translation?.status === 'done' ? t('toolbar.translate.done')
+    : t('toolbar.translate.off', { language: languageLabel(translation?.target) })
   const failure = state?.addressFailure
   const error = frame.error
   const submit = (event: FormEvent): void => { event.preventDefault(); loadUrl(tab.id, draft) }
   const menuEntries = buildBrowserPlusMenuEntries(t, {
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
+    ...(translation === undefined ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
     shortcuts: {
       back: navShortcut?.('browserPlus.nav.back'),
       forward: navShortcut?.('browserPlus.nav.forward'),
       reload: tab.refreshShortcut === undefined ? undefined : { keys: tab.refreshShortcut.keys },
+      translate: navShortcut?.('browserPlus.translate.toggle'),
     },
   })
   const selectMenuEntry = (id: string): void => {
@@ -143,6 +158,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
     if (id === 'back') goBack(tab.id)
     else if (id === 'forward') goForward(tab.id)
     else if (id === 'reload') reload(tab.id)
+    else if (id === 'translate') toggleTranslate(tab.id)
+    else if (id === 'restoreOriginal') restoreOriginal(tab.id)
     else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
   }
 
@@ -177,6 +194,22 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
+        <Tooltip label={translateLabel} shortcutKeys={navShortcut?.('browserPlus.translate.toggle')?.keys} side="bottom" delayMs={500}>
+          <span className={css.toolWrap}>
+            <button type="button" className={css.tool} aria-label={translateLabel}
+              aria-busy={translation?.status === 'running' ? true : undefined}
+              data-pressed={translation?.status === 'done' ? 'true' : undefined}
+              disabled={translation === undefined || translation.status === 'running' || (translation.status === 'off' && target === undefined)}
+              onClick={() => {
+                if (translation?.status === 'done') restoreOriginal(tab.id)
+                else toggleTranslate(tab.id)
+              }}>
+              <IconGlobeOutlineRegular />
+              {translation?.status === 'done'
+                && <span className={css.toolBadge}>{t(translation.mode === 'bilingual' ? 'toolbar.translate.badge.bilingual' : 'toolbar.translate.badge.fulltext')}</span>}
+            </button>
+          </span>
+        </Tooltip>
         <Tooltip label={t('external')} side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
             <button type="button" className={css.tool} aria-label={t('external')} disabled={externalUrl === undefined}

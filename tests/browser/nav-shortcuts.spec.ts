@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { BrowserPlusInjected } from '../../src/client/browser/controller.ts'
-import { createNavResolve, publishNavShortcuts } from '../../src/client/shortcuts.ts'
+import { createControllerResolve, createNavResolve, publishNavShortcuts, translateToggleCommand } from '../../src/client/shortcuts.ts'
 
 interface SessionLike { readonly sessionId: string; readonly tabId?: string }
 
@@ -12,6 +12,7 @@ function makeRegistry() {
   const controller = {
     goBack: vi.fn(),
     goForward: vi.fn(),
+    toggleTranslate: vi.fn(),
     keyedHooks: { browserState: (key: string) => (key === 'tab-1' ? {} : undefined) },
   }
   // test-scope fake of the full injected face (repo cast precedent in body.spec)
@@ -89,5 +90,43 @@ describe('publishNavShortcuts (catalog -> tooltip/menu key labels)', () => {
     publishNavShortcuts([{ id: 'browserPlus.nav.back', keys: ['⌘', '['] }] as never, store)
     publishNavShortcuts([] as never, store)
     expect(store.getSnapshot()['browserPlus.nav.back']).toBeUndefined()
+  })
+})
+
+// ---- T35: translate.toggle strict-focus resolve + key publication ----
+describe('browserPlus.translate.toggle resolve (T35)', () => {
+  const t = (key: string) => key
+  const targetOf = (target: SessionLike | undefined) => () => target
+  const live = { sessionId: 'sess-1', tabId: 'tab-1' } as SessionLike
+
+  it('focus outside the sidebar surface passes (typing in chat never toggles)', () => {
+    const { registry } = makeRegistry()
+    const command = translateToggleCommand(registry)
+    const resolve = createControllerResolve({ registry, t, commandTarget: targetOf(live) }, command)
+    const { outside } = sidebarHost()
+    expect(resolve(outside)).toEqual({ status: 'pass' })
+  })
+
+  it('a live browser tab under sidebar focus runs toggleTranslate', () => {
+    const { registry, controller } = makeRegistry()
+    const command = translateToggleCommand(registry)
+    const resolve = createControllerResolve({ registry, t, commandTarget: targetOf(live) }, command)
+    const { inside } = sidebarHost()
+    const outcome = resolve(inside)
+    expect(outcome.status).toBe('handled')
+    if (outcome.status === 'handled') outcome.run()
+    expect(controller.toggleTranslate).toHaveBeenCalledWith('tab-1')
+  })
+
+  it('publishNavShortcuts also carries the translate toggle keys (generalized)', () => {
+    const store = createSnapshotStore<Record<string, { keys: readonly string[]; aria?: string }>>({})
+    publishNavShortcuts([
+      { id: 'browserPlus.nav.back', keys: ['⌘', '['] },
+      { id: 'browserPlus.translate.toggle', keys: ['⌘', '⌥', 'T'], aria: 'Cmd+Option+T' },
+      { id: 'unrelated.command', keys: ['X'] },
+    ] as never, store)
+    const snapshot = store.getSnapshot()
+    expect(Object.keys(snapshot).sort()).toEqual(['browserPlus.nav.back', 'browserPlus.nav.forward', 'browserPlus.translate.toggle'].filter(id => id in snapshot || id === 'browserPlus.translate.toggle').sort())
+    expect(snapshot['browserPlus.translate.toggle']).toEqual({ keys: ['⌘', '⌥', 'T'], aria: 'Cmd+Option+T' })
   })
 })

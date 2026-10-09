@@ -23,6 +23,9 @@ const DOWNGRADE_MESSAGES = [
   'Unsupported Web shortcut',
 ] as const
 
+/** Commands whose effective keys the catalog subscription republishes (menus/tooltips). */
+const PUBLISHED_COMMAND_IDS = ['browserPlus.nav.back', 'browserPlus.nav.forward', 'browserPlus.translate.toggle'] as const
+
 /** @param error - thrown by shortcuts.register. @returns true when the command should degrade instead of fail loud. */
 function isDowngrade(error: unknown): boolean {
   return error instanceof Error && DOWNGRADE_MESSAGES.some((prefix) => error.message.startsWith(prefix))
@@ -34,27 +37,27 @@ const desktopDefaults = (code: string, modifiers: readonly ('primary' | 'alt')[]
   'desktop:linux': { code, modifiers: [...modifiers] },
 })
 
-const NAV_COMMAND_IDS = ['browserPlus.nav.back', 'browserPlus.nav.forward'] as const
-
 interface NavTarget {
   readonly sessionId: string
   readonly tabId?: string
 }
 
 /**
- * Strict-focus resolve for the nav commands: navigation only runs when the
- * command target sits inside a sidebar-right surface and resolves to a live
- * browser tab — typing in the chat must never back-navigate an invisible
- * tab (deliberate deviation from the browserPlus.new fallback precedent;
- * selector dependency: [data-sidebar-right-session], host-internal).
+ * Strict-focus resolve shared by every tab-scoped command (nav pair, translate
+ * toggle): the command only runs when the focus target sits inside a
+ * sidebar-right surface and resolves to a live browser tab — typing in the
+ * chat must never act on an invisible tab (deliberate deviation from the
+ * browserPlus.new fallback precedent; selector dependency:
+ * [data-sidebar-right-session], host-internal).
  * @param deps - registry, translate face, and the command-target resolver.
- * @returns the resolve callback for a nav ShortcutCommand.
+ * @param run - the controller command to execute on the resolved tab.
+ * @returns the resolve callback for a tab-scoped ShortcutCommand.
  */
-export function createNavResolve(deps: {
+export function createControllerResolve(deps: {
   readonly registry: BrowserPlusNavRegistry
   readonly t: (key: BrowserPlusKey) => string
   readonly commandTarget: (element: Element | null) => NavTarget | undefined
-}, command: 'goBack' | 'goForward'): (element: Element | null | undefined) => { status: 'pass' } | { status: 'blocked'; reason: string } | { status: 'handled'; run: () => void } {
+}, run: (controller: BrowserPlusInjected, tabId: TabId) => void): (element: Element | null | undefined) => { status: 'pass' } | { status: 'blocked'; reason: string } | { status: 'handled'; run: () => void } {
   return (element) => {
     if (!(element instanceof Element) || element.closest('[data-sidebar-right-session]') === null) return { status: 'pass' }
     const target = deps.commandTarget(element)
@@ -64,13 +67,40 @@ export function createNavResolve(deps: {
     const tabId = target.tabId as TabId
     return {
       status: 'handled',
-      run: () => { if (command === 'goBack') controller.goBack(tabId); else controller.goForward(tabId) },
+      run: () => { run(controller, tabId) },
     }
   }
 }
 
 /**
- * Copy the nav commands' effective key labels from the shortcuts catalog
+ * The nav commands' run body: Back or Forward on the resolved tab.
+ * @param registry - session-keyed controller registry.
+ * @param t - browserPlus translate face.
+ * @param command - which nav direction this resolve handles.
+ * @returns the resolve callback for a nav ShortcutCommand.
+ */
+export function createNavResolve(deps: {
+  readonly registry: BrowserPlusNavRegistry
+  readonly t: (key: BrowserPlusKey) => string
+  readonly commandTarget: (element: Element | null) => NavTarget | undefined
+}, command: 'goBack' | 'goForward'): (element: Element | null | undefined) => { status: 'pass' } | { status: 'blocked'; reason: string } | { status: 'handled'; run: () => void } {
+  return createControllerResolve(deps, (controller, tabId) => {
+    if (command === 'goBack') controller.goBack(tabId)
+    else controller.goForward(tabId)
+  })
+}
+
+/**
+ * The translate toggle's run body: the single T33 trigger on the resolved tab.
+ * @param registry - session-keyed controller registry.
+ * @returns the run callback for the translate.toggle resolve.
+ */
+export function translateToggleCommand(registry: BrowserPlusNavRegistry): (controller: BrowserPlusInjected, tabId: TabId) => void {
+  return (controller, tabId) => { controller.toggleTranslate(tabId) }
+}
+
+/**
+ * Copy the published commands' effective key labels from the shortcuts catalog
  * into the plugin-scope store consumed by tooltips and menu entries.
  * @param catalog - the shortcuts catalog snapshot.
  * @param store - destination snapshot store (replaced atomically).
@@ -78,7 +108,7 @@ export function createNavResolve(deps: {
 export function publishNavShortcuts(catalog: readonly ShortcutCatalogEntry[], store: SnapshotStore<Record<string, BrowserPlusShortcutLabel>>): void {
   const next: Record<string, BrowserPlusShortcutLabel> = {}
   for (const entry of catalog) {
-    if (!(NAV_COMMAND_IDS as readonly string[]).includes(entry.id) || entry.keys === undefined) continue
+    if (!(PUBLISHED_COMMAND_IDS as readonly string[]).includes(entry.id) || entry.keys === undefined) continue
     next[entry.id] = { keys: entry.keys, ...(entry.aria === undefined ? {} : { aria: entry.aria }) }
   }
   store.set(next)
@@ -88,11 +118,12 @@ export function publishNavShortcuts(catalog: readonly ShortcutCatalogEntry[], st
  * Register the ADR-0007 commands plus the nav pair. Each command downgrades
  * independently: a conflict (the official browser row re-enabled, a
  * duplicate, a reserved default) logs and skips that command only; any other
- * error rethrows (L-4). translate.toggle and viewport.mode decline to handle
- * until P3/P4 wire them (T35/T43) — their keybindings are editable and
- * persisted meanwhile. The nav pair runs live through the plugin-scope
- * registry (D-2) with strict focus semantics, and the catalog subscription
- * feeds effective key labels to tooltips and menu entries.
+ * error rethrows (L-4). translate.toggle runs the T33 single trigger through
+ * the plugin-scope registry with the same strict focus semantics as the nav
+ * pair (chat typing never toggles an invisible tab); viewport.mode declines
+ * to handle until T43 wires it (editable and persisted meanwhile). The
+ * catalog subscription feeds effective key labels (nav pair + translate
+ * toggle) to tooltips and menu entries.
  * @param ctx - client context with lazily-injected shortcuts.
  * @param t - browserPlus translate face.
  * @param registry - session-keyed controller registry (shared with installFrames).
@@ -122,7 +153,9 @@ export function registerBrowserPlusShortcuts(ctx: Context, t: (key: BrowserPlusK
       defaults: desktopDefaults('KeyT', ['primary', 'alt']),
       regions: ['page', 'editable', 'terminal'],
       modals: [],
-      resolve: () => ({ status: 'pass' }),
+      resolve: ({ target: element }: { target?: Element | null }) =>
+        createControllerResolve({ registry, t, commandTarget: (anchor) => ctx.sidebarRight.commandTarget(anchor) },
+          translateToggleCommand(registry))(element ?? null),
     },
     {
       id: 'browserPlus.viewport.mode' as ShortcutCommandId,
