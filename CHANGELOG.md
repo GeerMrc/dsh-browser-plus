@@ -4,6 +4,16 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — Session 04 hotfix R5（alpha.12 → alpha.13 [设置写入不落盘修复，用户复验拦截]）
+
+**新增**
+- R5 设置写入修复：嵌套字段改 form.mutate 多段 path（form.set 的 field 是顶层单段语义——点号字符串 'translate.enabled' 作为字面 key 到 host 后 isVolatilePath 逐段解析失败即抛「not volatile」，写入从未发生；官方页与 websearch 正常因其配置顶层平铺）；重置改单次原子 mutate 六 unset（同 revision 栅栏，严格优于逐字段 unset）
+- spec 新增 R5 契约例：所有控件写 op 的 path 多段化 + 对照镜像版 host isVolatilePath 逐 op 验证（点号单段形状永久红）；六个旧断言随写机制演进更新
+
+**治理**
+- S 级三问独立审核 APPROVED（stash 法证红复核 9 红→复原 14 绿；官方契约 a-d 逐点核验：set 单段语义/isVolatilePath 逐段解析/applyPathOp 嵌套递归/mutate 原子栅栏）；error-log E-9 四段式（预防：嵌套字段必须 mutate 多段 + 假件须镜像 host 解析语义 + 写入验收须见落盘证据）；环境观察登记：dsh-settings 未安装致 SettingsPathOpView 类型退化 any
+
+---
 ## 2026-10-09 — Session 04 hotfix（alpha.11 → alpha.12 [设置页空白修复，用户冒烟 C12 拦截]）
 
 **新增**

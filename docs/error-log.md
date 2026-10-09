@@ -57,3 +57,10 @@
 - **根因**：`useSyncExternalStore(form.subscribe, form.getSnapshot)` **裸传原型方法引用**——官方 ConfigFormController 的 getSnapshot/subscribe 是原型方法（内部读 `this.store`，config-form.ts:94-105），React 以裸函数调用时 `this` 为 undefined → TypeError → 官方 SlotErrorBoundary 捕获后只渲染空 div（错误仅进 renderer console）→ 静默空白。两层测试均漏：spec 假 form 与执行者本地复现都用**箭头闭包假件**（自有属性不读 this），把绑定缺陷测没了；生产 UI 面自 T23 起从未实开验证（C8/C12 一直未覆盖）。
 - **修复**：箭头闭包包裹（dsh-websearch 生产可用先例同款）：`useSyncExternalStore((onStoreChange) => form.subscribe(onStoreChange), () => form.getSnapshot())`；spec 假件改为**类形态**（原型方法读 this，镜像真实控制器），修复前 8 例红（同款 this 丢失崩溃）→ 修复后 12/12 绿。S 级三问独立审核 APPROVED（含证红复核与全 src 裸传遗漏面扫描：无第二处）。
 - **预防**：凡消费宿主服务对象的方法，**不得裸传方法引用**给 React hooks/回调（箭头包裹或 bind）；测试假件必须**镜像真实依赖的方法形态**（原型方法 vs 箭头属性是行为差异——闭包假件会系统性遮蔽 this 类缺陷）；「渲染正常」类验收在生产 UI 面未实测前不得标记为已验。
+
+## E-9 「浏览器增强」设置切换不保存（Session 04 hotfix R5，用户冒烟复验拦截）
+
+- **现象**：alpha.12，设置页可显示、控件可点击，但任何切换都不落盘（重启全回默认）；官方设置页与 dsh-websearch 插件均正常持久化；profile patch yml 零写入（mtime 停留在写入前）。
+- **根因**：组件用 `form.set('translate.enabled', v)` 写**嵌套**字段——客户端 ConfigFormController.set 把 field 作为**单段 path** `['translate.enabled']` 发给 host（官方 config-form.ts:114-116：set→mutate([{path:[field]}])，JSDoc 明示 field 为 namespace section 内**顶层标量**）；host 侧 write() 预检 `isVolatilePath`（官方 settings/src/schema.ts:74-79）按 `schema.dict` **逐段**下钻——`dict['translate.enabled']` 不存在 → false → 抛 `Config field "translate.enabled" is not volatile` → 写入从未发生（客户端 recover 静默回滚）。官方页/websearch 正常是因其配置**顶层平铺**（单段 path 恰好合法）。spec 假件对 set 来者不拒，wire 契约缺陷再次被测试盲区掩盖。
+- **修复**：嵌套字段一律 `form.mutate([{op:'set', path:['translate',X], value}])` 多段 path（setTranslateField helper）；重置改**单次原子 mutate** 六 unset op（同 revision 栅栏、无中间半重置态——严格优于原六次 unset）。spec 新增 R5 契约例（所有控件写均为多段 path 且对照**镜像版 isVolatilePath** 逐 op 验证可解析 volatile——点号单段形状永久红）；S 级三问独立审核 APPROVED（含 stash 法证红复核 9 红→复原 14 绿与官方契约 a-d 逐点核验）。
+- **预防**：嵌套配置字段的客户端写入必须走 mutate 多段 path——`set/unset` 仅限顶层平铺字段（官方 JSDoc 契约）；测试假件须镜像 host 侧解析语义（本例：镜像 isVolatilePath 使 path 形状错误在单测层即红）；「写入成功」类验收在未见落盘证据（patch diff/mtime）前不得标记为已验。另登记环境级观察：dsh-settings 包未安装致 SettingsPathOpView 类型退化 any（typecheck 不能作为 op 形状证据；运行时无风险）。

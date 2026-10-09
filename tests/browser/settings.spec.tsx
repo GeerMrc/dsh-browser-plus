@@ -78,21 +78,21 @@ describe('settings section component (T23)', () => {
     expect(screen.getByText('settings.reset.title')).not.toBeNull()
   })
 
-  it('the toggle reflects the served snapshot and writes through form.set', () => {
+  it('the toggle reflects the served snapshot and writes through a multi-segment mutate op', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const control = screen.getByRole('switch', { name: 'settings.translate.title' })
     expect(control.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(control)
-    expect(form.set).toHaveBeenCalledWith('translate.enabled', false)
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'enabled'], value: false  }])
   })
 
-  it('reset unsets every known field, restoring the frozen defaults', () => {
+  it('reset unsets every known field atomically, restoring the frozen defaults', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByText('settings.reset.action'))
-    const fields = form.unset.mock.calls.map((call: unknown[]) => call[0])
-    expect(fields).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey'])
+    const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.'))
+    expect(ops).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey'])
   })
 
   it('re-renders when the served form publishes a new snapshot', () => {
@@ -102,12 +102,15 @@ describe('settings section component (T23)', () => {
     const form: FormLike = {
       getSnapshot: () => cached,
       subscribe: (listener: () => void) => { listeners.push(listener); return () => {} },
-      set: vi.fn((_field: string, next: unknown) => {
-        value = { translate: { ...defaults.translate, enabled: next as boolean } }
-        cached = snapshotOf(value)
-      }),
+      set: vi.fn(),
       unset: vi.fn(),
-      mutate: vi.fn(),
+      mutate: vi.fn((ops: readonly { op: string; path: string[]; value?: unknown }[]) => {
+        const op = ops[0]
+        if (op?.op === 'set' && op.path.join('.') === 'translate.enabled') {
+          value = { translate: { ...defaults.translate, enabled: op.value as boolean } }
+          cached = snapshotOf(value)
+        }
+      }),
     }
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const control = screen.getByRole('switch', { name: 'settings.translate.title' })
@@ -207,7 +210,7 @@ describe('settings section component (T34 rows)', () => {
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const bilingual = screen.getByRole('button', { name: 'settings.translate.mode.bilingual' })
     fireEvent.click(bilingual)
-    expect(form.set).toHaveBeenCalledWith('translate.mode', 'bilingual')
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'mode'], value: 'bilingual'  }])
   })
 
   it('the target select reflects auto and writes a chosen explicit language', () => {
@@ -216,7 +219,7 @@ describe('settings section component (T34 rows)', () => {
     const select = screen.getByLabelText('settings.translate.target.title') as HTMLSelectElement
     expect(select.value).toBe('auto')
     fireEvent.change(select, { target: { value: 'ja' } })
-    expect(form.set).toHaveBeenCalledWith('translate.targetLanguage', 'ja')
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'targetLanguage'], value: 'ja'  }])
     expect(screen.getByText('language.ja')).not.toBeNull()
   })
 
@@ -225,18 +228,72 @@ describe('settings section component (T34 rows)', () => {
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
     fireEvent.change(provider, { target: { value: 'deepl' } })
-    expect(form.set).toHaveBeenCalledWith('translate.provider', 'deepl')
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'provider'], value: 'deepl'  }])
     const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
     fireEvent.change(key, { target: { value: 'k-1' } })
-    expect(form.set).toHaveBeenCalledWith('translate.deeplKey', 'k-1')
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  }])
   })
 
   it('reset clears all six fields', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
-    const fields = form.unset.mock.calls.map(call => call[0] as string).sort()
+    const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
+  })
+})
+
+describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => {
+  /** Mirror of the host-side isVolatilePath (official settings/src/schema.ts:74-79):
+   * walks schema.dict by path segment; a dotted single segment never resolves. */
+  const isVolatilePath = (node: { meta?: { volatile?: boolean }; dict?: Record<string, unknown> }, path: readonly string[]): boolean => {
+    if (node.meta?.volatile === true) return true
+    const [key, ...rest] = path
+    const child = key === undefined ? undefined : (node.dict as Record<string, { meta?: { volatile?: boolean }; dict?: Record<string, unknown> }> | undefined)?.[key]
+    return child !== undefined && isVolatilePath(child, rest)
+  }
+  const schema = { dict: { translate: { dict: {
+    enabled: { meta: { volatile: true } }, autoTranslateOnLoad: { meta: { volatile: true } },
+    mode: { meta: { volatile: true } }, targetLanguage: { meta: { volatile: true } },
+    provider: { meta: { volatile: true } }, deeplKey: { meta: { volatile: true } },
+  } } } }
+
+  it('every control write is a mutate op with a multi-segment volatile path', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+    fireEvent.click(screen.getByRole('button', { name: 'settings.translate.mode.bilingual' }))
+    fireEvent.change(screen.getByLabelText('settings.translate.target.title'), { target: { value: 'ja' } })
+    fireEvent.change(screen.getByLabelText('settings.translate.provider.title'), { target: { value: 'deepl' } })
+    fireEvent.change(screen.getByLabelText('settings.translate.key.title'), { target: { value: 'k-1' } })
+    const ops = form.mutate.mock.calls.flatMap(call => call[0] as { op: string; path: string[] }[])
+    expect(ops.length).toBeGreaterThanOrEqual(5)
+    for (const op of ops) {
+      expect(op.path.length, `${JSON.stringify(op.path)} must be multi-segment`).toBeGreaterThanOrEqual(2)
+      expect(isVolatilePath(schema, op.path), `${JSON.stringify(op.path)} must resolve volatile against the Config schema`).toBe(true)
+    }
+    expect(ops).toContainEqual({ op: 'set', path: ['translate', 'enabled'], value: false  })
+    expect(ops).toContainEqual({ op: 'set', path: ['translate', 'mode'], value: 'bilingual'  })
+    expect(ops).toContainEqual({ op: 'set', path: ['translate', 'targetLanguage'], value: 'ja'  })
+    expect(ops).toContainEqual({ op: 'set', path: ['translate', 'provider'], value: 'deepl'  })
+    expect(ops).toContainEqual({ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  })
+  })
+
+  it('reset is one atomic mutate clearing all six fields by multi-segment paths', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
+    expect(form.mutate).toHaveBeenCalledTimes(1)
+    const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
+    expect(ops).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
   })
 })
 

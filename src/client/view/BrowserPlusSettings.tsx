@@ -10,8 +10,17 @@ import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 /** Build-time version injected by esbuild define; '' in unbundled tests. */
 declare const __BROWSER_PLUS_VERSION__: string | undefined
 
-/** Fields the reset row clears, restoring the frozen §1 defaults plus T34 additions. */
-const RESET_FIELDS = ['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey'] as const
+/** Leaf fields under the translate section the reset row clears. */
+const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey'] as const
+
+/**
+ * Write one translate field. ConfigForm.set takes a single top-level segment,
+ * so a dotted string would reach the Host as a literal key that never resolves
+ * volatile (E-9); nested fields must mutate by multi-segment path.
+ */
+const setTranslateField = (form: BrowserPlusSettingsSectionProps['form'], field: (typeof RESET_FIELDS)[number], value: unknown): void => {
+  void form.mutate([{ op: 'set', path: ['translate', field], value }])
+}
 
 /** Explicit target languages offered beyond 'auto' (labels are locale-owned). */
 const TARGET_LANGUAGES = ['zh-CN', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt', 'it'] as const
@@ -51,7 +60,7 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
           label={t('settings.translate.title')}
           checked={translate?.enabled ?? true}
           disabled={!snapshot.writable}
-          onChange={(next) => { void form.set('translate.enabled', next) }}
+          onChange={(next) => { setTranslateField(form, 'enabled', next) }}
         />
       </div>
     </section>
@@ -61,10 +70,10 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
       </div>
       <div className={css.settingControl}>
         <Button variant={translate?.mode === 'bilingual' ? 'primary' : 'outline'} size="sm"
-          onClick={() => { void form.set('translate.mode', 'bilingual') }}>{t('settings.translate.mode.bilingual')}</Button>
+          onClick={() => { setTranslateField(form, 'mode', 'bilingual') }}>{t('settings.translate.mode.bilingual')}</Button>
         {' '}
         <Button variant={translate?.mode === 'bilingual' ? 'outline' : 'primary'} size="sm"
-          onClick={() => { void form.set('translate.mode', 'fulltext') }}>{t('settings.translate.mode.fulltext')}</Button>
+          onClick={() => { setTranslateField(form, 'mode', 'fulltext') }}>{t('settings.translate.mode.fulltext')}</Button>
       </div>
     </section>
     <section className={css.setting}>
@@ -74,7 +83,7 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.target.title')}
           value={translate?.targetLanguage ?? 'auto'} disabled={!snapshot.writable}
-          onChange={(event) => { void form.set('translate.targetLanguage', event.currentTarget.value) }}>
+          onChange={(event) => { setTranslateField(form, 'targetLanguage', event.currentTarget.value) }}>
           <option value="auto">{t('settings.translate.target.auto')}</option>
           {TARGET_LANGUAGES.map(id => <option key={id} value={id}>{language(id)}</option>)}
         </select>
@@ -87,7 +96,7 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.provider.title')}
           value={translate?.provider ?? 'google-free'} disabled={!snapshot.writable}
-          onChange={(event) => { void form.set('translate.provider', event.currentTarget.value) }}>
+          onChange={(event) => { setTranslateField(form, 'provider', event.currentTarget.value) }}>
           <option value="google-free">{t('settings.translate.provider.google-free')}</option>
           <option value="deepl">{t('settings.translate.provider.deepl')}</option>
         </select>
@@ -101,7 +110,7 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
       <div className={css.settingControl}>
         <Input type="password" aria-label={t('settings.translate.key.title')} value={translate?.deeplKey ?? ''}
           disabled={!snapshot.writable}
-          onChange={(value) => { void form.set('translate.deeplKey', value) }} />
+          onChange={(value) => { setTranslateField(form, 'deeplKey', value) }} />
       </div>
     </section>
     <section className={css.setting}>
@@ -110,7 +119,9 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
         <p className={css.settingDesc}>{t('settings.reset.description')}</p>
       </div>
       <div className={css.settingControl}>
-        <Button variant="outline" size="sm" onClick={() => { for (const field of RESET_FIELDS) void form.unset(field) }}>
+        <Button variant="outline" size="sm" onClick={() => {
+          void form.mutate(RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })))
+        }}>
           {t('settings.reset.action')}
         </Button>
       </div>
