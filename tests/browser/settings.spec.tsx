@@ -9,9 +9,9 @@ import { afterEach } from 'vitest'
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: ReactNode; onClick?: () => void; disabled?: boolean }) =>
     <button type="button" disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
-  Input: (props: { type?: string; value?: string; 'aria-label'?: string; disabled?: boolean; onChange?: (value: string) => void }) =>
+  Input: (props: { type?: string; value?: string; 'aria-label'?: string; disabled?: boolean; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
     <input type={props.type ?? 'text'} aria-label={props['aria-label']} value={props.value ?? ''} disabled={props.disabled}
-      onChange={(event) => { props.onChange?.(event.currentTarget.value) }} />,
+      onChange={(event) => { props.onChange?.({ currentTarget: { value: event.currentTarget.value } }) }} onBlur={props.onBlur} />,
   Tooltip: (props: { children?: ReactNode; label?: unknown; shortcutKeys?: readonly string[] }) => (
     <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
   ),
@@ -30,6 +30,9 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
 }))
 import { BrowserPlusSettingsSection } from '../../src/client/view/BrowserPlusSettings.tsx'
 import { registerBrowserPlusSettings } from '../../src/client/settings.ts'
+import { TranslateSaveNotice } from '../../src/client/save-notice.ts'
+import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { BrowserPlusHostConfig } from '../../src/index.ts'
 
 interface FormLike {
   getSnapshot: () => unknown
@@ -70,16 +73,27 @@ function makeForm(value: unknown = defaults): FakeConfigForm {
   return new FakeConfigForm(value)
 }
 
+/**
+ * Shared section props (T48): a pass-through commit (the real busy guard is
+ * specced in save-notice.spec.tsx), an idle mutation face, and a no-op
+ * dismissal — mirroring what the renderer injects live (useMutation bound to
+ * the shared TranslateSaveNotice store).
+ */
+const sectionProps = (form: FormLike, loadModels: () => Promise<readonly { value: string; label: string }[]> = async () => []) => ({
+  close: vi.fn(),
+  loadModels,
+  t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+  form,
+  commit: (ops: readonly { op: string; path: string[]; value?: unknown }[]) => { void form.mutate(ops) },
+  dismiss: vi.fn(),
+  useMutation: <S,>(select: (snapshot: { busy: boolean; notice: string | null; sequence: number }) => S): S => select({ busy: false, notice: null, sequence: 0 }),
+})
+
 afterEach(cleanup)
 
 describe('settings section component (T23)', () => {
   function makeProps(form: FormLike) {
-    return {
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    }
+    return sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }])
   }
 
   it('renders the About row (version + description), the translate toggle, and the reset row', () => {
@@ -169,21 +183,40 @@ describe('settings section registration (T23, ADR-009)', () => {
     lab.lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(lab.ctx) })
   }
 
-  it('gates the settings.section registration behind whileServed(["dsh-browser-plus"]) (official session-log paradigm)', () => {
+  it('gates the settings.section registration behind whileServed(["dsh-browser-plus"]) while the save toast stands ungated (official session-log paradigm)', () => {
     const lab = makeLab()
     registerBrowserPlusSettings(lab.ctx as never, (key: string) => key)
     runConfigForms(lab)
     lab.effects.forEach(run => run())
     expect(lab.whileServedCalls).toHaveLength(1)
     expect(lab.whileServedCalls[0].namespaces).toEqual(['dsh-browser-plus'])
-    expect(lab.slotInjects).toHaveLength(0) // gated until served
+    // the shell.overlay toast is registered the moment configForms arrives —
+    // never whileServed-gated, so it survives the settings panel closing
+    expect(lab.slotInjects.map(inject => inject.name)).toEqual(['shell.overlay'])
     lab.whileServedCalls[0].register()
-    expect(lab.slotInjects[0].name).toBe('settings.section')
-    lab.slotInjects[0].register()
+    expect(lab.slotInjects.map(inject => inject.name)).toEqual(['shell.overlay', 'settings.section'])
+    lab.slotInjects[1].register()
     // the inject face fetches the form for the patch-row-id namespace
-    const face = (lab.slotRegistrations[0].inject as () => unknown)()
+    const face = (lab.slotRegistrations.find(options => options.name === 'settings.section')!.inject as () => unknown)()
     expect(face).toBeDefined()
     expect(lab.ctx.configForms.get).toHaveBeenCalledWith('dsh-browser-plus')
+  })
+
+  it('the shell.overlay toast shares the section mutation store (one source of truth, official apply parity)', () => {
+    const lab = makeLab()
+    registerBrowserPlusSettings(lab.ctx as never, (key: string) => key)
+    runConfigForms(lab)
+    lab.effects.forEach(run => run())
+    lab.slotInjects[0].register() // shell.overlay
+    lab.whileServedCalls[0].register()
+    lab.slotInjects[1].register() // settings.section
+    const toastOptions = lab.slotRegistrations.find(options => options.name === 'shell.overlay')!
+    expect(toastOptions.id).toBe('dsh-browser-plus-save-toast')
+    expect(toastOptions.locale).toBe('browserPlus')
+    const toastFace = (toastOptions.inject as () => { hooks: { mutation: unknown }; dismiss: unknown })()
+    const sectionFace = (lab.slotRegistrations.find(options => options.name === 'settings.section')!.inject as () => { hooks: { mutation: unknown }; dismiss: unknown })()
+    expect(toastFace.hooks.mutation).toBe(sectionFace.hooks.mutation)
+    expect(typeof toastFace.dismiss).toBe('function')
   })
 
   it('registers with the ADR-009 identity (id browser-plus, order 17, localized label)', () => {
@@ -192,8 +225,8 @@ describe('settings section registration (T23, ADR-009)', () => {
     runConfigForms(lab)
     lab.effects.forEach(run => run())
     lab.whileServedCalls[0].register()
-    lab.slotInjects[0].register()
-    const options = lab.slotRegistrations[0]
+    lab.slotInjects[1].register()
+    const options = lab.slotRegistrations.find(registration => registration.name === 'settings.section')!
     expect(options.name).toBe('settings.section')
     expect(options.id).toBe('browser-plus')
     expect(options.order).toBe(17)
@@ -206,12 +239,7 @@ describe('settings section registration (T23, ADR-009)', () => {
 
 describe('settings section component (T34 rows)', () => {
   function makeProps(form: FormLike) {
-    return {
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    }
+    return sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }])
   }
 
   it('renders the always-on rows; the key row appears only under deepl (T42)', () => {
@@ -243,7 +271,7 @@ describe('settings section component (T34 rows)', () => {
     expect(screen.getByText('language.ja')).not.toBeNull()
   })
 
-  it('the provider select writes translate.provider and the key input writes translate.deeplKey', () => {
+  it('the provider select writes translate.provider; the key input commits translate.deeplKey on blur, not per keystroke (T48)', () => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
@@ -251,7 +279,11 @@ describe('settings section component (T34 rows)', () => {
     expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'provider'], value: 'deepl'  }])
     const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
     fireEvent.change(key, { target: { value: 'k-1' } })
-    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  }])
+    // keystrokes stage locally — one Toast per committed value, never per keypress
+    expect(form.mutate).toHaveBeenCalledTimes(1)
+    fireEvent.blur(key)
+    expect(form.mutate).toHaveBeenCalledTimes(2)
+    expect(form.mutate).toHaveBeenLastCalledWith([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  }])
   })
 
   it('reset clears all seven fields', () => {
@@ -281,17 +313,13 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
 
   it('every control write is a mutate op with a multi-segment volatile path', () => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
     fireEvent.click(screen.getByRole('tab', { name: 'settings.translate.mode.bilingual' }))
     fireEvent.change(screen.getByLabelText('settings.translate.target.title'), { target: { value: 'ja' } })
     fireEvent.change(screen.getByLabelText('settings.translate.provider.title'), { target: { value: 'deepl' } })
     fireEvent.change(screen.getByLabelText('settings.translate.key.title'), { target: { value: 'k-1' } })
+    fireEvent.blur(screen.getByLabelText('settings.translate.key.title'))
     const ops = form.mutate.mock.calls.flatMap(call => call[0] as { op: string; path: string[] }[])
     expect(ops.length).toBeGreaterThanOrEqual(5)
     for (const op of ops) {
@@ -307,12 +335,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
 
   it('reset is one atomic mutate clearing all seven fields by multi-segment paths', () => {
     const form = makeForm()
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     expect(form.mutate).toHaveBeenCalledTimes(1)
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
@@ -348,8 +371,8 @@ describe('settings onForm seam (T34/S6: live settings view handoff)', () => {
     lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
     effects.forEach(run => run())
     whileServedCalls[0].register()
-    slotInjects[0].register()
-    ;(slotRegistrations[0]!.inject as () => unknown)()
+    slotInjects[1].register() // 0 is the ungated shell.overlay toast (T48)
+    ;(slotRegistrations.find(options => options.name === 'settings.section')!.inject as () => unknown)()
     expect(forms).toEqual([form])
   })
 })
@@ -357,12 +380,7 @@ describe('settings onForm seam (T34/S6: live settings view handoff)', () => {
 describe('provider options (T37+T38)', () => {
   it('offers auto and bing-free alongside the existing options', () => {
     const form = makeForm()
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
     const values = [...provider.querySelectorAll('option')].map(option => option.value)
     expect(values).toEqual(['auto', 'google-free', 'bing-free', 'deepl', 'dsh-llm'])
@@ -372,12 +390,7 @@ describe('provider options (T37+T38)', () => {
 describe('conditional provider config rows (T42: gated by provider selection)', () => {
   const renderWith = async (provider: string) => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider } })
-    const output = render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const output = render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'p/m', label: 'P · M' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     return output
   }
@@ -408,12 +421,7 @@ describe('conditional provider config rows (T42: gated by provider selection)', 
 describe('model row (T38: dsh-llm model picker)', () => {
   const renderSection = (props: { loadModels: () => Promise<readonly { value: string; label: string }[]>; provider?: string; llmModel?: string }) => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: props.provider ?? 'dsh-llm', llmModel: props.llmModel ?? '' } })
-    const output = render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: props.loadModels,
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const output = render(<BrowserPlusSettingsSection {...(sectionProps(form, props.loadModels) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     return output
   }
 
@@ -444,12 +452,7 @@ describe('model row (T38: dsh-llm model picker)', () => {
 
   it('a model selection writes translate.llmModel through a multi-segment mutate op', async () => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'dsh-llm' } })
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'p/m', label: 'P · M' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     fireEvent.change(screen.getByLabelText('settings.translate.model.title'), { target: { value: 'p/m' } })
     expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'llmModel'], value: 'p/m' }])
@@ -459,12 +462,7 @@ describe('model row (T38: dsh-llm model picker)', () => {
 describe('inline info tooltips (T43: hints never occupy a line)', () => {
   it('every selector/title row carries an info button whose tooltip holds the hint copy', () => {
     const form = makeForm()
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => []) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const rows = [
       { title: 'settings.translate.title', hint: 'settings.translate.description' },
       { title: 'settings.translate.mode.title', hint: 'settings.translate.mode.hint' },
@@ -483,12 +481,7 @@ describe('inline info tooltips (T43: hints never occupy a line)', () => {
 
   it('the deepl key warning rides the info tooltip of the key row, not a description line', () => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => []) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const info = screen.getByRole('button', { name: 'settings.translate.key.warning' })
     expect((info.closest('[data-tooltip-wrapper]') as HTMLElement | null)?.getAttribute('data-tooltip-label')).toBe('settings.translate.key.warning')
     expect(screen.queryByText('settings.translate.key.warning')).toBeNull()
@@ -498,12 +491,7 @@ describe('inline info tooltips (T43: hints never occupy a line)', () => {
 describe('official select chrome + segmented mode control (T44)', () => {
   it('mode is an official SegmentedControl whose change writes the mode field', () => {
     const form = makeForm()
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => []) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const group = screen.getByRole('tablist', { name: 'settings.translate.mode.title' })
     expect(group).not.toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'settings.translate.mode.fulltext' }))
@@ -512,12 +500,7 @@ describe('official select chrome + segmented mode control (T44)', () => {
 
   it('selects carry the official chrome: appearance none, inset 12px chevron, l4 border, radius-md, 240px cap', async () => {
     const form = makeForm()
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'p/m', label: 'P · M' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
     const cssText = getComputedStyle(provider).cssText
     expect(provider.className).toContain('bp-settingSelect')
@@ -535,12 +518,7 @@ describe('official select chrome + segmented mode control (T44)', () => {
 describe('dropdown width strategy (T45: short labels, full text on hover)', () => {
   it('provider options render short labels with the full copy in title', () => {
     const form = makeForm()
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => []) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
     const options = [...provider.querySelectorAll('option')]
     // Under the key-mock, every option pairs its short-key text with the
@@ -558,15 +536,91 @@ describe('dropdown width strategy (T45: short labels, full text on hover)', () =
 
   it('model options carry the full label in title', async () => {
     const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'dsh-llm' } })
-    render(<BrowserPlusSettingsSection {...({
-      close: vi.fn(),
-      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat (reasoning)' }],
-      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
-      form,
-    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat (reasoning)' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     const model = screen.getByLabelText('settings.translate.model.title') as HTMLSelectElement
     const option = [...model.querySelectorAll('option')].find(option => option.value === 'deepseek-official/deepseek-chat')!
     expect(option.title).toBe('DeepSeek · deepseek-chat (reasoning)')
+  })
+})
+
+describe('save feedback busy + staged key (T48)', () => {
+  it('every control is disabled while a save flight stands (busy from the shared mutation)', () => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
+    const busy = { busy: true, notice: null as string | null, sequence: 0 }
+    const props = {
+      ...sectionProps(form),
+      useMutation: <S,>(select: (snapshot: typeof busy) => S): S => select(busy),
+    }
+    render(<BrowserPlusSettingsSection {...(props as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    expect((screen.getByRole('switch', { name: 'settings.translate.title' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('tab', { name: 'settings.translate.mode.fulltext' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('settings.translate.target.title') as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getByLabelText('settings.translate.key.title') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'settings.reset.action' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('blurring an unchanged key commits nothing (no toast spam on no-op edits)', () => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
+    fireEvent.change(key, { target: { value: '' } }) // served value is '' — unchanged
+    fireEvent.blur(key)
+    expect(form.mutate).not.toHaveBeenCalled()
+  })
+
+  it('unmounting the key row with a pending draft commits it (provider flip fires no blur)', () => {
+    // Publishing form: accepting translate.provider swaps the served snapshot so
+    // the key row unmounts mid-edit, exactly like the live configForm.
+    class PublishForm {
+      private cached = snapshotOf({ ...defaults, translate: { ...defaults.translate, provider: 'deepl', deeplKey: 'k-0' } })
+      private readonly listeners = new Set<() => void>()
+      readonly set = vi.fn()
+      readonly unset = vi.fn()
+      readonly mutate = vi.fn((ops: readonly { op: string; path: string[]; value?: unknown }[]) => {
+        const op = ops[0]
+        if (op?.op === 'set' && op.path.join('.') === 'translate.provider') {
+          this.cached = snapshotOf({ ...defaults, translate: { ...defaults.translate, provider: op.value as string, deeplKey: 'k-0' } })
+          for (const listener of [...this.listeners]) listener()
+        }
+        return true
+      })
+      getSnapshot(): unknown { return this.cached }
+      subscribe(listener: () => void): () => void {
+        this.listeners.add(listener)
+        return () => { this.listeners.delete(listener) }
+      }
+    }
+    const form = new PublishForm()
+    render(<BrowserPlusSettingsSection {...(sectionProps(form as unknown as FormLike) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.change(screen.getByLabelText('settings.translate.key.title'), { target: { value: 'k-9' } })
+    expect(form.mutate).not.toHaveBeenCalled() // typing alone commits nothing
+    fireEvent.change(screen.getByLabelText('settings.translate.provider.title'), { target: { value: 'google-free' } })
+    const keyOps = form.mutate.mock.calls
+      .flatMap(call => call[0] as { op: string; path: string[]; value?: unknown }[])
+      .filter(op => op.path.join('.') === 'translate.deeplKey')
+    expect(keyOps).toEqual([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-9' }])
+  })
+
+  it('a control write rides the real notice: the flight covers busy and the settle publishes saved', async () => {
+    let settle: (accepted: boolean) => void = () => {}
+    const deferredMutate = vi.fn(() => new Promise<boolean>(resolve => { settle = resolve }))
+    const form = makeForm()
+    ;(form as unknown as { mutate: typeof deferredMutate }).mutate = deferredMutate
+    const save = new TranslateSaveNotice({ mutate: deferredMutate } as unknown as ConfigForm<BrowserPlusHostConfig>)
+    const props = {
+      ...sectionProps(form),
+      commit: (ops: readonly { op: string; path: string[]; value?: unknown }[]) => { void save.commit(ops) },
+      dismiss: () => { save.dismiss() },
+      useMutation: <S,>(select: (snapshot: { busy: boolean; notice: string | null; sequence: number }) => S): S => select(save.state.getSnapshot()),
+    }
+    render(<BrowserPlusSettingsSection {...(props as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+    expect(deferredMutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'enabled'], value: false }])
+    expect(save.state.getSnapshot().busy).toBe(true)
+    settle(true)
+    await act(async () => { await Promise.resolve() })
+    expect(save.state.getSnapshot()).toEqual({ busy: false, notice: 'saved', sequence: 1 })
   })
 })
