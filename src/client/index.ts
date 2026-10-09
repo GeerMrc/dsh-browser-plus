@@ -16,6 +16,7 @@ import { BrowserPlusTitle } from './view/BrowserPlusTitle.tsx'
 import { en, zh } from './locales.ts'
 import { registerBrowserPlusSettings } from './settings.ts'
 import { registerBrowserPlusShortcuts, type BrowserPlusShortcutLabel } from './shortcuts.ts'
+import { createTranslateGate, mountBrowserPlusTranslate } from './remote-translate.ts'
 import { createBrowserPlusControllers, type BrowserPlusInjected } from './browser/controller.ts'
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
@@ -42,6 +43,9 @@ export function apply(ctx: Context): void {
   const navShortcutStore = createSnapshotStore<Record<string, BrowserPlusShortcutLabel>>({})
   registerBrowserPlusShortcuts(ctx, t, navRegistry, navShortcutStore)
   registerBrowserPlusSettings(ctx, t)
+  // T30: the translation Remote mounts lazily; the gate feeds the P3 engine.
+  const translate = createTranslateGate()
+  mountBrowserPlusTranslate(ctx, translate.setFace)
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
   }).dshDesktop

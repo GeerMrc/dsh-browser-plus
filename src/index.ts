@@ -1,9 +1,10 @@
 // Host half entry, loaded from the Loader row's package main (lib/index.js).
-// T23 skeleton: the Config export is the active surface (settings namespace =
-// patch row id 'dsh-browser-plus'); the translation service (TypertRemoteService)
-// lands in P3 (ADR-006) and consumes these same fields (T34).
+// The Config export is the active settings surface (settings namespace =
+// patch row id 'dsh-browser-plus'); apply registers the translation Remote
+// service (ADR-0006), which consumes the same translate fields per call.
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { BrowserPlusTranslateService } from './translate/service.ts'
 
 /** User-editable host settings for dsh-browser-plus. */
 export interface BrowserPlusHostConfig {
@@ -30,5 +31,8 @@ export const Config = z.object({
   }),
 })
 
-/** Host apply: the Config export carries the settings surface; services arrive P3. */
-export function apply(_ctx: Context): void {}
+/** Host apply: register the translation Remote service (self-registering
+ * Service base; Gateway claims browserPlusTranslate/* through the SRC binding). */
+export function apply(ctx: Context): void {
+  new BrowserPlusTranslateService(ctx)
+}

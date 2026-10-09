@@ -14,6 +14,8 @@ export default defineConfig({
       ['tests/browser/styles.spec.ts', 'happy-dom'],
       ['tests/browser/electron-lifecycle.spec.ts', 'happy-dom'],
       ['tests/browser/workspace.spec.ts', 'node'],
+      ['tests/translate-service.spec.ts', 'node'],
+      ['tests/remote-descriptors.spec.ts', 'node'],
     ],
   },
 })

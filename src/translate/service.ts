@@ -1,0 +1,91 @@
+/** Host translation remote service (ADR-0006): TypertRemoteService under the
+ * `browserPlusTranslate` wire namespace; the Gateway discovers it through the
+ * SRC binding, so the method parameter names ARE the wire contract (the client
+ * descriptors in src/client/remote-translate.ts must stay in lockstep). */
+import type { Context } from '@deepseek-ai/cordis'
+import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { createDeeplProvider, createGoogleFreeProvider, type TranslateProviderId } from './providers.ts'
+
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface RemoteErrorDetailsMap {
+    'browserPlusTranslate/rate-limited': { readonly reason: string }
+    'browserPlusTranslate/network': { readonly reason: string }
+    'browserPlusTranslate/invalid-key': { readonly reason: string }
+    'browserPlusTranslate/language-unsupported': { readonly reason: string }
+    'browserPlusTranslate/batch-invalid': { readonly reason: string }
+    'browserPlusTranslate/provider-failed': { readonly reason: string }
+  }
+}
+
+/** One translation invocation: a capped batch plus the client-read settings. */
+export interface BrowserPlusTranslateRequest {
+  readonly segments: readonly string[]
+  readonly target: string
+  readonly source?: string
+  readonly provider: TranslateProviderId
+  readonly deeplKey?: string
+}
+
+/** Index-aligned translations echoing the provider that produced them. */
+export interface BrowserPlusTranslateResult {
+  readonly translations: readonly string[]
+  readonly provider: TranslateProviderId
+}
+
+/** Fixed v1 batch caps (plan-005 T30); the client engine paginates below them. */
+export const MAX_SEGMENTS = 200
+export const MAX_SEGMENT_CHARS = 2000
+export const MAX_TOTAL_CHARS = 16000
+
+/**
+ * Enforce the batch invariants before any transport work.
+ * @param request - the incoming invocation payload.
+ * @throws RemoteError `browserPlusTranslate/batch-invalid` on any violation.
+ */
+function validateBatch(request: BrowserPlusTranslateRequest): void {
+  const reject = (reason: string): never => {
+    throw new RemoteError('browserPlusTranslate/batch-invalid', reason, { reason })
+  }
+  if (!Array.isArray(request.segments) || request.segments.length === 0) reject('segments must be a non-empty array')
+  if (request.segments.length > MAX_SEGMENTS) reject(`batch exceeds ${String(MAX_SEGMENTS)} segments`)
+  let total = 0
+  for (const segment of request.segments) {
+    if (typeof segment !== 'string' || segment === '') reject('segments must be non-empty strings')
+    if (segment.length > MAX_SEGMENT_CHARS) reject(`segment exceeds ${String(MAX_SEGMENT_CHARS)} characters`)
+    total += segment.length
+  }
+  if (total > MAX_TOTAL_CHARS) reject(`batch exceeds ${String(MAX_TOTAL_CHARS)} characters in total`)
+}
+
+/**
+ * The translation Remote service. Constructed from the host `apply` with the
+ * owning fiber's Context; the Service base self-registers and the Gateway
+ * claims `browserPlusTranslate/translate` through the SRC binding.
+ */
+export class BrowserPlusTranslateService extends TypertRemoteService {
+  /** @param ctx - owning host fiber Context. */
+  constructor(ctx: Context) {
+    super(ctx, 'browserPlusTranslate')
+  }
+
+  /**
+   * Translate one capped batch through the selected provider.
+   * @param request - segments, language pair, provider selection, optional key.
+   * @param signal - caller cancellation (transport-level, honored mid-retry).
+   * @returns index-aligned translations.
+   */
+  @Remote
+  async translate(request: BrowserPlusTranslateRequest, signal: AbortSignal): Promise<BrowserPlusTranslateResult> {
+    signal.throwIfAborted()
+    validateBatch(request)
+    const provider = request.provider === 'deepl'
+      ? createDeeplProvider(request.deeplKey ?? '')
+      : createGoogleFreeProvider()
+    const translations = await provider.translate({
+      segments: request.segments,
+      target: request.target,
+      ...(request.source === undefined ? {} : { source: request.source }),
+    }, signal)
+    return { translations, provider: request.provider }
+  }
+}

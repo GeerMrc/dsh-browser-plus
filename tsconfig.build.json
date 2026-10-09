@@ -5,7 +5,10 @@
     "allowImportingTsExtensions": false,
     "declaration": true,
     "outDir": "lib",
-    "rootDir": "src"
+    "rootDir": "src",
+    "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/index.ts"]
+  "include": [
+    "src/index.ts"
+  ]
 }

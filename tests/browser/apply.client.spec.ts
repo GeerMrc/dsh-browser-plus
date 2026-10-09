@@ -190,3 +190,37 @@ describe('nav shortcut commands (R3-F8b: back/forward, strict focus semantics)',
     }
   })
 })
+
+describe('translate remote mount (T30: lazy remote injection mounts the contribution)', () => {
+  it('injects remote lazily and mounts the handwritten contribution once', async () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    const remoteInjection = lab.lazyInjections.find(([names]) => names.includes('remote'))
+    expect(remoteInjection).toBeDefined()
+    const disposer = vi.fn(async () => {})
+    const namespace = { translate: vi.fn(async () => ({ ok: true, value: { translations: [], provider: 'google-free' } })) }
+    const effects: Array<() => void> = []
+    const scope = {
+      effect: (fn: () => unknown) => { effects.push(fn as () => void); return () => {} },
+      inject: vi.fn((names: string[], fn: (inner: unknown) => void) => {
+        fn(scope)
+        return Promise.resolve()
+      }),
+      remote: {
+        $mount: vi.fn(async (contribution: { package: string; descriptors: readonly { method: string }[] }) => {
+          void contribution
+          return disposer
+        }),
+        browserPlusTranslate: namespace,
+      },
+    }
+    expect(() => remoteInjection![1](scope)).not.toThrow()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(scope.remote.$mount).toHaveBeenCalledTimes(1)
+    expect(scope.remote.$mount.mock.calls[0]![0].package).toBe('dsh-browser-plus')
+    expect(scope.remote.$mount.mock.calls[0]![0].descriptors[0]!.method).toBe('translate')
+    // the namespace face injection happened and registered a face effect
+    expect(scope.inject).toHaveBeenCalledWith(['remote.browserPlusTranslate'], expect.any(Function))
+    expect(effects.length).toBeGreaterThanOrEqual(2)
+  })
+})

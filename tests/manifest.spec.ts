@@ -41,6 +41,14 @@ describe('package identity (four-string discipline, ADR-004)', () => {
     expect(pkg.devDependencies['@deepseek-ai/dsh-client-ui-settings']).toBe('0.2.0-rc.2')
   })
 
+  it('typert-protocol is a pinned runtime dependency of the host half (T30)', () => {
+    // Same resolution reasoning as schemastery: the host module imports
+    // TypertRemoteService/Remote at runtime and runs from the profile's
+    // node_modules; peer-only would rely on transitive hoisting.
+    expect(pkg.dependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.0-rc.2')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.0-rc.2')
+  })
+
   it('has a description for the Plugins page', () => {
     expect(pkg.description.length).toBeGreaterThan(10)
   })

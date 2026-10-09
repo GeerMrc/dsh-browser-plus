@@ -1,9 +1,9 @@
-// Host entry spec (T23): apply accepts a context and Config carries the
-// frozen §1 X2-D2 default-value spec (P3 T34 consumes the same fields).
-// Volatile fields materialize as live getters inside the host, so defaults are
-// asserted on the schema meta — the same surface the official settings service
-// reads (packages/settings/settings/src/schema.ts volatileForm/plainSchema).
-import { describe, expect, it } from 'vitest'
+// Host entry spec: apply registers the translation Remote service (T30) and
+// Config carries the frozen §1 X2-D2 default-value spec. Volatile fields
+// materialize as live getters inside the host, so defaults are asserted on the
+// schema meta — the same surface the official settings service reads
+// (packages/settings/settings/src/schema.ts volatileForm/plainSchema).
+import { describe, expect, it, vi } from 'vitest'
 import * as host from '../src/index.ts'
 
 interface SchemaField { readonly meta: { default?: unknown; volatile?: boolean } }
@@ -11,10 +11,13 @@ const translateDict = (host.Config as unknown as {
   dict: { translate: { dict: Record<string, SchemaField> } }
 }).dict.translate.dict
 
-describe('host entry (apply.host face, T23 skeleton)', () => {
-  it('exports apply that accepts a context (translation service arrives P3)', () => {
-    expect(typeof host.apply).toBe('function')
-    expect((host.apply as (ctx: unknown) => void)({})).toBeUndefined()
+describe('host entry (apply.host face)', () => {
+  it('apply registers the translation Remote service under the wire namespace', () => {
+    const provide = vi.fn()
+    host.apply({ reflect: { provide } } as never)
+    expect(provide).toHaveBeenCalledTimes(1)
+    expect(provide.mock.calls[0]![0]).toBe('browserPlusTranslate')
+    expect(typeof provide.mock.calls[0]![1]).toBe('object')
   })
 
   it('Config declares the four translate fields with the frozen §1 X2-D2 defaults', () => {
