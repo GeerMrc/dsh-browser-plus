@@ -780,12 +780,12 @@ describe('dsh-llm T47 batch pipeline', () => {
     await expect(provider.translate({ segments: ['hello', 'world'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['你好', '世界'])
   })
 
-  it('keeps a digit-leading translation whose index does not match the expected ordinal', async () => {
+  it('keeps a digit-leading translation whose index does not match the expected ordinal (numbered batch, row 2 legitimately starts "3.")', async () => {
     const face: DshLlmFace = {
-      stream: () => (async function* () { yield delta('3. 下载工具'); yield stop })() as never,
+      stream: () => (async function* () { yield delta('1. 你好\n3. 下载工具'); yield stop })() as never,
     }
     const provider = createDshLlmProvider(face, 'p', 'm')
-    await expect(provider.translate({ segments: ['download tool'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['3. 下载工具'])
+    await expect(provider.translate({ segments: ['hello', 'download tool'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['你好', '3. 下载工具'])
   })
 
   it('splits stream batches at 10 segments and 2000 characters (25 segments -> 3 calls)', async () => {
@@ -803,6 +803,25 @@ describe('dsh-llm T47 batch pipeline', () => {
     const segments = Array.from({ length: 25 }, (_, i) => `seg${String(i)}`)
     await expect(provider.translate({ segments, target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(Array.from({ length: 25 }, () => '行'))
     expect(sizes).toEqual([10, 10, 5])
+  })
+
+  it('the 2000-character cap splits on its own leg (3 segments of 900 -> [2, 1], far under the segment cap)', async () => {
+    const sizes: number[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { messages: { content: { text: string }[] }[] }
+        const prompt = o.messages[0]!.content[0]!.text
+        sizes.push(numberedCount(prompt))
+        const n = numberedCount(prompt)
+        // the trailing single rides the un-numbered path, so echo one line for it too
+        return (async function* () { yield delta(Array.from({ length: n === 0 ? 1 : n }, () => '行').join('\n')); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const segments = ['a'.repeat(900), 'b'.repeat(900), 'c'.repeat(900)]
+    await expect(provider.translate({ segments, target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['行', '行', '行'])
+    // the third segment started its own batch: an un-numbered single (count 0)
+    expect(sizes).toEqual([2, 0])
   })
 
   it('maxTokens clamps to [1024, chars*3, 4096]', async () => {
@@ -890,6 +909,33 @@ describe('dsh-llm T47 batch pipeline', () => {
     // the stream saw a merged signal (timeout-bound), never the raw caller signal
     expect(signals[0]).toBeInstanceOf(AbortSignal)
     expect(signals[0]).not.toBe(controller.signal)
+  })
+
+  it('a host-converted abort finish (kind aborted, code UNKNOWN — the 120s cap shape) classifies network and rides the ladder', async () => {
+    // The real LlmRuntime converts a signal abort into a terminal finish chunk
+    // (adapter-failure normalizes a bare AbortError to UNKNOWN), so the raw
+    // iterator throw above is the transport path while THIS is the deployed
+    // one: misclassifying it provider-failed would skip the ladder AND trip
+    // the misalignment fold.
+    vi.useFakeTimers()
+    const abortFinish = { type: 'finish', reason: { kind: 'aborted', failure: { code: 'UNKNOWN', message: 'The operation was aborted' } } }
+    let calls = 0
+    const face: DshLlmFace = {
+      stream: () => {
+        calls += 1
+        return (async function* () {
+          yield delta('行')
+          yield (calls < 4 ? abortFinish : stop) as never
+        })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const pending = provider.translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal)
+    const expectation = expect(pending).resolves.toEqual(['行'])
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]! + RETRY_DELAYS_MS[1]! + RETRY_DELAYS_MS[2]!)
+    await expectation
+    expect(calls).toBe(4) // 1 attempt + 3 ladder retries, never a fold
+    vi.useRealTimers()
   })
 
   it('preserves order with concurrency 2 when the first batch resolves last', async () => {

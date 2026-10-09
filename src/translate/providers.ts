@@ -400,11 +400,18 @@ export interface DshLlmFace {
   }): AsyncIterable<{ type: string; text?: string; reason?: { kind: string; failure?: { code: string; message: string } } }>
 }
 
-/** Map an LlmFailure code onto the translation six-code taxonomy. */
-function llmFailureToCode(code: string): 'rate-limited' | 'invalid-key' | 'provider-failed' {
+/**
+ * Map a finish reason onto the translation taxonomy. An aborted finish with
+ * an unrecognized code is the host's conversion of a signal abort (a bare
+ * AbortError normalizes to UNKNOWN there) — exactly where the 120s batch cap
+ * lands — so it classifies network and rides the existing retry ladder; a
+ * caller cancel rethrows raw long before this mapping (withBackoff's
+ * throwIfAborted).
+ */
+function llmFinishCode(kind: string, code: string): 'rate-limited' | 'invalid-key' | 'network' | 'provider-failed' {
   if (code === 'RATE_LIMIT') return 'rate-limited'
   if (code === 'AUTH' || code === 'NO_ADAPTER') return 'invalid-key'
-  return 'provider-failed'
+  return kind === 'aborted' ? 'network' : 'provider-failed'
 }
 
 /** T47 caps for one LLM stream call (community norms: <=10 segments, <=2000 chars). */
@@ -489,7 +496,7 @@ export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model:
     }
     if (finish === undefined) throw failure('provider-failed', 'dsh-llm stream ended without a finish')
     if (finish.kind === 'error' || finish.kind === 'aborted') {
-      throw failure(llmFailureToCode(finish.failure?.code ?? 'UNKNOWN'), `dsh-llm ${finish.kind}: ${finish.failure?.message ?? finish.failure?.code ?? 'unknown'}`)
+      throw failure(llmFinishCode(finish.kind, finish.failure?.code ?? 'UNKNOWN'), `dsh-llm ${finish.kind}: ${finish.failure?.message ?? finish.failure?.code ?? 'unknown'}`)
     }
     if (finish.kind !== 'stop') throw failure('provider-failed', `dsh-llm ended with ${finish.kind}`)
     return text
