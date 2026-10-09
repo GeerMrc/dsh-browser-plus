@@ -3,7 +3,7 @@
 > 验收契约。T39-T45 对应用户反馈 ①-⑦ 逐项。
 > 前序：Session 04.5 收官（alpha.15，阶段 4/5 各两轮 COMPLETE）。
 > 2.5：用户反馈消息本身即本轮工单（含完整执行规范与汇报格式）——计划模式批准（2026-10-09）。
-> 计划审核（阶段 2）：（结论随审核补记）
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 1：T39 需抑制条款——navigate() 在 loading=true 边沿**保留 address='observed'**〔electron/frame.ts:141-148 spread current〕，失效钩子与 maybeAutoRetranslate 同回调触发会在**旧文档**上过早重译，run 完成写回 translateUrl 后缺陷①经此路径复活，且 fake 通道 observe() 恒落 loading:false 使 R2 spec 无法拦截；修法：maybeAutoRetranslate 增 `frame.loading===true` 早退 + R2 增「extract 不在 loading=true 回调触发」断言）；建议 2 项吸收（settings.spec 破坏面清点入 T42/T43/T44 各行；T45 明确模型行 option 也带 title 全文）。→ 复审（结论随补）。
 
 ## 根因结论（三路摸底，证据已核）
 
@@ -15,18 +15,18 @@
 
 | 任务 | 内容 | 验收要点 |
 |---|---|---|
-| T39 | 刷新状态同步：订阅回调增导航开始失效钩子 | R2 |
+| T39 | 刷新状态同步：订阅回调增导航开始失效钩子（loading false→true → translateUrl=undefined、'done'→'off'）；**maybeAutoRetranslate 增 `frame.loading===true` 早退**（审核必改：navigate() 边沿保留 address='observed'，失效与触发同回调会在旧文档过早重译、run 完成写回 translateUrl 使缺陷复活——loading 早退把触发推迟到 did-navigate 后的 observed 回调） | R2 |
 | T40 | 翻译中图标：bp-toolBusy 橙色环 spinner；running Tooltip 只显 running 文案不带快捷键 | R3 |
 | T41 | 模型选择修复：注入 ['remote','remote.session']；apply spec 钉注入列表 | R4 |
 | T42 | 条件配置区：key 行仅 provider==='deepl'；模型行仅 'dsh-llm' | R5 |
 | T43 | ⓘ 悬停提示：标题后 ⓘ+Tooltip（desc 文案移入）；About/Reset 保留常驻描述 | R6 |
 | T44 | select 官方样式（.selectInput 形态）+「双语/全文」→ SegmentedControl | R7 |
-| T45 | 下拉宽度：短 label+title 全文+内容宽（供应商五项 Short 变体） | R8 |
+| T45 | 下拉宽度：短 label+title 全文+内容宽（供应商五项 Short 变体；**模型行 option 亦带 title=完整 label**，select max-width:240px 兜底） | R8 |
 
 ## 验收条目（R1-R9）
 
 - R1 计划独立审核 APPROVED（一轮）。
-- R2 T39 spec：done→同 URL 导航（loading→observed）→自动重译二次发生（extract 二次调用），状态经历 done→off→running→done；未启用 flag 的 done 状态归 off 不自动重译。
+- R2 T39 spec：done→同 URL 导航（loading→observed）→自动重译二次发生（extract 二次调用），状态经历 done→off→running→done；未启用 flag 的 done 状态归 off 不自动重译；**extract 不在 loading=true 的回调里触发**（审核必改断言：失效边沿回调只失效不触发，触发仅在 observed 且 loading=false 的回调）。
 - R3 T40 spec：running 按钮带 bp-toolBusy/aria-busy；Tooltip label=running 文案且无 shortcutKeys；styles.spec 新类名入白名单。
 - R4 T41 spec：apply 惰性注入含 ['remote','remote.session']。
 - R5 T42 spec：provider=deepl→key 在/model 不在；=dsh-llm→反之；=auto/google/bing→均不在。
@@ -34,6 +34,12 @@
 - R7 T44 spec：SegmentedControl 渲染+onChange 写 mode；cssText 守卫（appearance:none/chevron data-URI/border-l4/radius-md/max-width:240px）。
 - R8 T45 spec：option title=全文、文本=短文案；select 无 width:100%。
 - R9 阶段 4 独立回顾（全量唯一责任点）+ 阶段 5 交叉验证 + alpha.16 装版 + 用户复验 7 项。
+
+## settings.spec 破坏面清点（审核建议 2，随 T42/T43/T44 红绿处理）
+
+- mock 工厂（settings.spec.tsx:9-18）需扩 Tooltip/IconQuestionOutlineRegular/SegmentedControl 三导出（否则 T43/T44 import 即全挂）；
+- T42：:205-214（默认 provider 下 key 行+warning 断言）、:234-243/:282（FakeConfigForm.mutate 不回发快照，切 provider 后行不出现）、模型行 :372/:382/:397（默认非 dsh-llm 行不渲染；:390 显式 dsh-llm 存活）；
+- T44：:216-222/:279 的 getByRole('button') 需随 SegmentedControl 的 role 改写。
 
 ## 验证矩阵
 
