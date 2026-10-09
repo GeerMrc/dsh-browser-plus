@@ -98,7 +98,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <select className={css.settingSelect} aria-label={t('settings.translate.target.title')}
           value={translate?.targetLanguage ?? 'auto'} disabled={!snapshot.writable}
           onChange={(event) => { setTranslateField(form, 'targetLanguage', event.currentTarget.value) }}>
-          <option value="auto">{t('settings.translate.target.auto')}</option>
+          <option value="auto" title={t('settings.translate.target.auto')}>{t('settings.translate.target.auto')}</option>
           {TARGET_LANGUAGES.map(id => <option key={id} value={id}>{language(id)}</option>)}
         </select>
       </div>
@@ -111,11 +111,11 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <select className={css.settingSelect} aria-label={t('settings.translate.provider.title')}
           value={translate?.provider ?? 'auto'} disabled={!snapshot.writable}
           onChange={(event) => { setTranslateField(form, 'provider', event.currentTarget.value) }}>
-          <option value="auto">{t('settings.translate.provider.auto')}</option>
-          <option value="google-free">{t('settings.translate.provider.google-free')}</option>
-          <option value="bing-free">{t('settings.translate.provider.bing-free')}</option>
-          <option value="deepl">{t('settings.translate.provider.deepl')}</option>
-          <option value="dsh-llm">{t('settings.translate.provider.dsh-llm')}</option>
+          <option value="auto" title={t('settings.translate.provider.auto')}>{t('settings.translate.provider.auto.short')}</option>
+          <option value="google-free" title={t('settings.translate.provider.google-free')}>{t('settings.translate.provider.google-free.short')}</option>
+          <option value="bing-free" title={t('settings.translate.provider.bing-free')}>{t('settings.translate.provider.bing-free.short')}</option>
+          <option value="deepl" title={t('settings.translate.provider.deepl')}>{t('settings.translate.provider.deepl.short')}</option>
+          <option value="dsh-llm" title={t('settings.translate.provider.dsh-llm')}>{t('settings.translate.provider.dsh-llm.short')}</option>
         </select>
       </div>
     </section>
@@ -129,7 +129,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           value={translate?.llmModel ?? ''} disabled={!snapshot.writable || models === undefined || models.length === 0}
           onChange={(event) => { setTranslateField(form, 'llmModel', event.currentTarget.value) }}>
           <option value="">{t('settings.translate.model.unset')}</option>
-          {(models ?? []).map(model => <option key={model.value} value={model.value}>{model.label}</option>)}
+          {(models ?? []).map(model => <option key={model.value} value={model.value} title={model.label}>{model.label}</option>)}
         </select>
       </div>
     </section> : null}

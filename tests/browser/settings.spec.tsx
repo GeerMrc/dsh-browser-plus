@@ -531,3 +531,42 @@ describe('official select chrome + segmented mode control (T44)', () => {
     void cssText
   })
 })
+
+describe('dropdown width strategy (T45: short labels, full text on hover)', () => {
+  it('provider options render short labels with the full copy in title', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
+    const options = [...provider.querySelectorAll('option')]
+    // Under the key-mock, every option pairs its short-key text with the
+    // full-key title; the literal-key pairs below pin the strategy.
+    const auto = options.find(option => option.value === 'auto')!
+    expect(auto.textContent).toBe('settings.translate.provider.auto.short')
+    expect(auto.title).toBe('settings.translate.provider.auto')
+    const google = options.find(option => option.value === 'google-free')!
+    expect(google.textContent).toBe('settings.translate.provider.google-free.short')
+    expect(google.title).toBe('settings.translate.provider.google-free')
+    const dsh = options.find(option => option.value === 'dsh-llm')!
+    expect(dsh.textContent).toBe('settings.translate.provider.dsh-llm.short')
+    expect(dsh.title).toBe('settings.translate.provider.dsh-llm')
+  })
+
+  it('model options carry the full label in title', async () => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'dsh-llm' } })
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat (reasoning)' }],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    const model = screen.getByLabelText('settings.translate.model.title') as HTMLSelectElement
+    const option = [...model.querySelectorAll('option')].find(option => option.value === 'deepseek-official/deepseek-chat')!
+    expect(option.title).toBe('DeepSeek · deepseek-chat (reasoning)')
+  })
+})
