@@ -50,7 +50,7 @@ describe('T25 style-parity token whitelist', () => {
     '--dsw-alias-interactive-bg-hover',
     '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-label-quaternary',
     '--dsw-alias-scrollbar-bg-l2', '--dsw-alias-scrollbar-hover-l2',
-    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-tertiary', '--dsw-alias-border-l4',
+    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-primary', '--dsw-alias-border-l4',
     // settings surface (official ui-settings css)
     '--dsw-alias-bg-mask-1', '--dsw-alias-bg-module-platform',
     '--dsw-alias-brand-primary-new-colorprimary-new-color',
@@ -60,7 +60,7 @@ describe('T25 style-parity token whitelist', () => {
   it('T40 hotfix: the running translate icon is color-only — no spinner animation, icon never hidden', () => {
     // Compound selector: the running button is disabled, and .bp-tool:disabled
     // (0,2,0) would out-rank a bare .bp-toolBusy (0,1,0) — color must win.
-    expect(browserPlusCssText).toContain('.bp-tool.bp-toolBusy{color:var(--dsw-alias-state-warn-tertiary)}')
+    expect(browserPlusCssText).toContain('.bp-tool.bp-toolBusy{color:var(--dsw-alias-state-warn-primary)}')
     expect(browserPlusCssText).not.toContain('bp-busy-spin')
     expect(browserPlusCssText).not.toContain('.bp-toolBusy svg{display:none}')
   })

@@ -6,7 +6,7 @@
 
 | 面 | token |
 |---|---|
-| browser（Browser.module.css） | bg-base、bg-layer-1、bg-layer-2、border-l2、border-l3、interactive-bg-hover、label-primary、label-secondary、label-tertiary、label-quaternary、scrollbar-bg-l2、scrollbar-hover-l2、state-business-primary、state-error-primary、state-warn-tertiary |
+| browser（Browser.module.css） | bg-base、bg-layer-1、bg-layer-2、border-l2、border-l3、interactive-bg-hover、label-primary、label-secondary、label-tertiary、label-quaternary、scrollbar-bg-l2、scrollbar-hover-l2、state-business-primary、state-error-primary、state-warn-primary |
 | settings（ui-settings 系 css） | bg-layer-2、bg-mask-1、bg-module-platform、border-l2、border-l4（settings-card-stroke）、brand-primary-new-colorprimary-new-color、interactive-bg-hover、label-primary、label-secondary、scrollbar-bg-l2、scrollbar-hover-l2、state-error-primary、settings-card-fill（bg-layer-2 别名） |
 | 本棒新增消费 | T21 菜单=Menu 原语自带样式（零新增类名）；T23 设置行=setting/settingTitle/settingDesc/settingControl（label-primary/secondary + border-l2，全在清单内） |
 
