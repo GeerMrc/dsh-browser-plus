@@ -3,13 +3,15 @@
 // submit wiring, mount-effect dependencies, T20 focus, and the T21 menu.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 // The npm ui-primitives build targets bundlers (bare imports + css modules);
 // mock the consumed faces for node-resolved component specs.
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: unknown }) => props.children,
-  Tooltip: (props: { children?: unknown }) => props.children,
+  Tooltip: (props: { children?: unknown; label?: unknown; shortcutKeys?: readonly string[] }) => (
+    <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
+  ),
   Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; shortcut?: { keys: readonly string[] } }[]; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
     props.open
       ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) =>
@@ -361,15 +363,22 @@ describe('translate toolbar icon (T35 three states + convergence)', () => {
     expect(injected.toggleTranslate).toHaveBeenCalledWith('tab-1')
   })
 
-  it('running state: busy and disabled', () => {
+  it('running state: busy spinner class and a bare running tooltip without shortcut keys (T40)', () => {
     const { props } = makeProps({
       frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
       translation: { status: 'running', mode: 'fulltext', target: 'zh-CN', progress: { done: 3, total: undefined }, error: undefined },
     })
+    ;(props as { navShortcut?: (id: string) => { keys: readonly string[] } | undefined }).navShortcut = (id) =>
+      id === 'browserPlus.translate.toggle' ? { keys: ['⌘', '⌥', 'T'] } : undefined
     render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     const icon = screen.getByRole('button', { name: 'toolbar.translate.running' }) as HTMLButtonElement
     expect(icon.disabled).toBe(true)
     expect(icon.getAttribute('aria-busy')).toBe('true')
+    expect(icon.className).toContain('bp-toolBusy')
+    // the tooltip mock renders label + shortcut text into the wrapper's title
+    const tooltip = icon.closest('[data-tooltip-wrapper]') ?? icon.parentElement
+    expect((tooltip as HTMLElement).getAttribute('data-tooltip-label')).toBe('toolbar.translate.running')
+    expect((tooltip as HTMLElement).getAttribute('data-tooltip-shortcut')).toBeNull()
   })
 
   it('done state: pressed with the mode badge; click restores through the dedicated command', () => {

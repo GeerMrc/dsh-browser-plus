@@ -194,9 +194,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
-        <Tooltip label={translateLabel} shortcutKeys={navShortcut?.('browserPlus.translate.toggle')?.keys} side="bottom" delayMs={500}>
+        <Tooltip label={translateLabel}
+          shortcutKeys={translation?.status === 'running' ? undefined : navShortcut?.('browserPlus.translate.toggle')?.keys}
+          side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
-            <button type="button" className={css.tool} aria-label={translateLabel}
+            <button type="button" className={[css.tool, translation?.status === 'running' ? css.toolBusy : ''].join(' ')} aria-label={translateLabel}
               aria-busy={translation?.status === 'running' ? true : undefined}
               data-pressed={translation?.status === 'done' ? 'true' : undefined}
               disabled={translation === undefined || translation.status === 'running' || (translation.status === 'off' && target === undefined)}
