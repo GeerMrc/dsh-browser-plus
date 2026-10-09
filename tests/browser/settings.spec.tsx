@@ -184,9 +184,9 @@ describe('settings section registration (T23, ADR-009)', () => {
     lab.effects.forEach(run => run())
     expect(lab.whileServedCalls).toHaveLength(1)
     expect(lab.whileServedCalls[0].namespaces).toEqual(['dsh-browser-plus'])
-    expect(lab.slotInjects).toHaveLength(0) // gated until served — and no overlay seat anymore
+    expect(lab.slotInjects).toHaveLength(0) // gated until served — and no overlay seat anywhere
     lab.whileServedCalls[0].register()
-    expect(lab.slotInjects[0].name).toBe('settings.section')
+    expect(lab.slotInjects.map(inject => inject.name)).toEqual(['settings.section']) // still zero overlay seats, even inside whileServed
     lab.slotInjects[0].register()
     // the inject face fetches the form for the patch-row-id namespace
     const face = (lab.slotRegistrations[0].inject as () => unknown)()
@@ -531,18 +531,21 @@ describe('inline save feedback (R7, websearch paradigm: hint after the changed r
 
   it('an accepted write shows the saved hint after that row title and auto-clears after 1.5s', async () => {
     vi.useFakeTimers()
-    const { form, settle } = pendingForm()
-    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
-    expect(screen.queryByRole('status')).toBeNull() // pending: no premature hint
-    await act(async () => { settle(true) })
-    const hint = screen.getByRole('status')
-    expect(hint.textContent).toBe('settings.feedback.saved')
-    expect(hint.className).toContain('bp-saveSaved')
-    expect(hint.closest('h3')?.textContent).toContain('settings.translate.title')
-    await act(async () => { vi.advanceTimersByTime(1500) })
-    expect(screen.queryByRole('status')).toBeNull()
-    vi.useRealTimers()
+    try {
+      const { form, settle } = pendingForm()
+      render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+      fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+      expect(screen.queryByRole('status')).toBeNull() // pending: no premature hint
+      await act(async () => { settle(true) })
+      const hint = screen.getByRole('status')
+      expect(hint.textContent).toBe('settings.feedback.saved')
+      expect(hint.className).toContain('bp-saveSaved')
+      expect(hint.closest('h3')?.textContent).toContain('settings.translate.title')
+      await act(async () => { vi.advanceTimersByTime(1500) })
+      expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      vi.useRealTimers() // a mid-test failure must not leak fake timers to the file
+    }
   })
 
   it('a Host refusal shows the failed hint with the failed tone on the same row', async () => {
@@ -570,11 +573,11 @@ describe('inline save feedback (R7, websearch paradigm: hint after the changed r
     const { form, settle } = pendingForm()
     render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+    // PENDING window: the write is in flight and no control disables (websearch paradigm)
+    expect((screen.getByRole('switch', { name: 'settings.translate.title' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByLabelText('settings.translate.target.title') as HTMLSelectElement).disabled).toBe(false)
     await act(async () => { settle(true) })
     expect(screen.getByRole('status').closest('h3')?.textContent).toContain('settings.translate.title')
-    // controls never disable for a pending write (websearch paradigm: no busy state)
-    const control = screen.getByRole('switch', { name: 'settings.translate.title' }) as HTMLButtonElement
-    expect(control.disabled).toBe(false)
     fireEvent.change(screen.getByLabelText('settings.translate.target.title'), { target: { value: 'ja' } })
     await act(async () => { settle(true) })
     expect(screen.getByRole('status').closest('h3')?.textContent).toContain('settings.translate.target.title')
@@ -626,6 +629,16 @@ describe('inline save feedback (R7, websearch paradigm: hint after the changed r
       .flatMap(call => call[0] as { op: string; path: string[]; value?: unknown }[])
       .filter(op => op.path.join('.') === 'translate.deeplKey')
     expect(keyOps).toEqual([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-9' }])
+  })
+
+  it('an unchanged blur commits nothing — no redundant write, no spurious hint', () => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
+    fireEvent.change(key, { target: { value: '' } }) // served value is '' — unchanged
+    fireEvent.blur(key)
+    expect(form.mutate).not.toHaveBeenCalled()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('the reset row reports its atomic unset on its own title', async () => {

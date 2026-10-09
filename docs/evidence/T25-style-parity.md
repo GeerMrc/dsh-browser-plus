@@ -8,7 +8,7 @@
 |---|---|
 | browser（Browser.module.css） | bg-base、bg-layer-1、bg-layer-2、border-l2、border-l3、interactive-bg-hover、label-primary、label-secondary、label-tertiary、label-quaternary、scrollbar-bg-l2、scrollbar-hover-l2、state-business-primary、state-error-primary、state-warn-primary |
 | settings（ui-settings 系 css） | bg-layer-2、bg-mask-1、bg-module-platform、border-l2、border-l4（settings-card-stroke）、brand-primary-new-colorprimary-new-color、interactive-bg-hover、label-primary、label-secondary、scrollbar-bg-l2、scrollbar-hover-l2、state-error-primary、settings-card-fill（bg-layer-2 别名） |
-| 本棒新增消费 | T21 菜单=Menu 原语自带样式（零新增类名）；T23 设置行=setting/settingTitle/settingDesc/settingControl（label-primary/secondary + border-l2，全在清单内） |
+| 本棒新增消费 | T21 菜单=Menu 原语自带样式（零新增类名）；T23 设置行=setting/settingTitle/settingDesc/settingControl（label-primary/secondary + border-l2，全在清单内）；R7 保存反馈=bp-saveSaved/bp-saveFailed（**state-success-primary 新入 spec 白名单**——本仓官方 browser/settings 两源 css 均未引用，依据=dsh-websearch 生产设置面 feedbackColor 同 token〔section-styles.ts:99〕；state-error-primary 清单内复用） |
 
 ### 尺寸刻度表（对照官方逐项）
 
