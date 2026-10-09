@@ -128,7 +128,31 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
       ok: true as const, value: { translations: request.segments.map(() => '好'), provider: 'google-free' as const },
     })))
     const result = await engine.run('fulltext', settings, {}, controller.signal)
-    expect(result).toEqual({ ok: false, error: { code: 'gateway/cancelled', message: expect.any(String) } })
+    expect(result).toEqual({ ok: false, error: { code: 'gateway/cancelled', message: expect.any(String) }, applied: 0 })
+  })
+
+  it('a mid-run cancel reports how many segments were already applied', async () => {
+    document.body.innerHTML = ''
+    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+    fill(ENGINE_PAGE_SEGMENTS + 2)
+    const controller = new AbortController()
+    let calls = 0
+    const engine = new BrowserPlusTranslateEngine(channel(), () => ({
+      translate: (request, signal) => {
+        calls += 1
+        if (calls === 1) {
+          return Promise.resolve({ ok: true as const, value: { translations: request.segments.map(() => '译'), provider: 'google-free' as const } })
+        }
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+        }) as never
+      },
+    }) as BrowserPlusTranslateFaceLike)
+    const pending = engine.run('fulltext', settings, {}, controller.signal)
+    await new Promise(resolve => setTimeout(resolve, 0)) // page 1 applied; the run parks on face call 2
+    controller.abort()
+    const result = await pending
+    expect(result).toEqual({ ok: false, error: { code: 'gateway/cancelled', message: expect.any(String) }, applied: ENGINE_PAGE_SEGMENTS })
   })
 
   it('restores originals through the page api', async () => {

@@ -264,8 +264,14 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       // async so no later frame edge resurrects the run, and never retrigger.
       this.translateFlag = { enabled: false, mode }
       this.translateUrl = undefined
-      this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: undefined })
       this.persistFlag()
+      if (result.applied !== undefined && result.applied > 0) {
+        // Pages already written into the document get reverted (T50): the
+        // user's stop means "back to the original page", not a half-translated freeze.
+        void this.restoreOriginal()
+        return
+      }
+      this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: undefined })
       return
     }
     this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: cancelled ? undefined : result.error })

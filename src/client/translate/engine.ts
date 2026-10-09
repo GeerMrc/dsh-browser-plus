@@ -36,9 +36,10 @@ export interface BrowserPlusTranslateEngineError {
 }
 
 /** A full run's outcome. */
+/** Cancelled runs carry `applied` — how many segments already reached the document. */
 export type BrowserPlusTranslateRunResult =
   | { readonly ok: true; readonly segments: number }
-  | { readonly ok: false; readonly error: BrowserPlusTranslateEngineError }
+  | { readonly ok: false; readonly error: BrowserPlusTranslateEngineError; readonly applied?: number }
 
 /** Engine page size; strictly below the host batch cap of 200 segments. */
 export const ENGINE_PAGE_SEGMENTS = 60
@@ -95,10 +96,12 @@ export class BrowserPlusTranslateEngine {
       return { ok: false, error: { code: 'browserPlusTranslate/engine-unavailable', message: 'the translation service is unavailable' } }
     }
     this.running = true
+    // Applied count lives outside the try so a cancel settle can report how
+    // many segments were already written into the document (plan-009 T50).
+    let done = 0
     try {
       if (mode === 'bilingual') await this.channel.insertCss(BROWSER_PLUS_BILINGUAL_CSS)
       await this.channel.runInPage(BROWSER_PLUS_PAGE_SCRIPT)
-      let done = 0
       for (;;) {
         signal?.throwIfAborted()
         const pageSize = settings.provider === 'dsh-llm' ? LLM_ENGINE_PAGE_SEGMENTS : ENGINE_PAGE_SEGMENTS
@@ -128,7 +131,7 @@ export class BrowserPlusTranslateEngine {
       }
     } catch (error) {
       if (signal?.aborted === true) {
-        return { ok: false, error: { code: 'gateway/cancelled', message: 'translation cancelled' } }
+        return { ok: false, error: { code: 'gateway/cancelled', message: 'translation cancelled' }, applied: done }
       }
       return { ok: false, error: { code: 'browserPlusTranslate/engine-page', message: error instanceof Error ? error.message : String(error) } }
     } finally {

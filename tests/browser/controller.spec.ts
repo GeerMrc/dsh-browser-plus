@@ -170,20 +170,21 @@ interface TranslateLab {
   setSettings(settings: Record<string, unknown>): void
 }
 
-function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState } = {}): TranslateLab {
+function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; readonly pages?: number } = {}): TranslateLab {
   const calls: string[] = []
-  let extractedOnce = false
+  const pages = overrides.pages ?? 1
+  let extractCalls = 0
   const channel: BrowserPlusPageChannel = {
     runInPage: async (code: string): Promise<unknown> => {
       calls.push(code)
       if (code === BROWSER_PLUS_PAGE_SCRIPT) {
-        extractedOnce = false
+        extractCalls = 0
         return undefined
       }
       if (code.includes('.extract(')) {
-        if (extractedOnce) return { nodes: [], done: true }
-        extractedOnce = true
-        return { nodes: [{ id: 1, text: 'hello' }], done: true }
+        extractCalls += 1
+        if (extractCalls > pages) return { nodes: [], done: true }
+        return { nodes: [{ id: extractCalls, text: `hello-${String(extractCalls)}` }], done: extractCalls === pages }
       }
       if (code.includes('.apply(')) return { applied: 1 }
       if (code.includes('.restore()')) return { restored: 1 }
@@ -411,7 +412,7 @@ describe('translation run stability (plan-009 T49: navigation cancels in-flight 
     lab.frame.observe('https://a.example/')
     let calls = 0
     let rejectFace!: (error: Error) => void
-    let releaseFace!: (value: { ok: true; value: { translations: string[]; provider: string } }) => void
+    let releaseFace!: (value: { ok: true; value: { translations: string[]; provider: 'google-free' } }) => void
     lab.setFace({
       translate: () => {
         calls += 1
@@ -432,7 +433,7 @@ describe('translation run stability (plan-009 T49: navigation cancels in-flight 
     // The error settle carries the navigation marker: one settle-time
     // retrigger starts a fresh run against the new document.
     expect(calls).toBe(2)
-    releaseFace({ ok: true, value: { translations: ['你好'], provider: 'google-free' } })
+    releaseFace({ ok: true, value: { translations: ['你好'], provider: 'google-free' as const } })
     await settleAll()
     expect(state(lab).translation.status).toBe('done')
   })
@@ -523,5 +524,53 @@ describe('translation run stability (plan-009 T49: navigation cancels in-flight 
     const translation = state(lab).translation
     expect(translation.status).toBe('off')
     expect(translation.error?.code).toBe('browserPlusTranslate/rate-limited')
+  })
+})
+
+describe('manual cancel restores applied pages (plan-009 T50)', () => {
+  const state = (lab: TranslateLab) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+  const settleAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+  it('cancelling after pages were applied reverts them and keeps the tab stopped', async () => {
+    const lab = makeTranslateLab({ pages: 2 })
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    let rejectSecond!: (error: Error) => void
+    lab.setFace({
+      translate: () => {
+        calls += 1
+        if (calls === 1) return Promise.resolve({ ok: true, value: { translations: ['你好-1'], provider: 'google-free' } })
+        return new Promise((_resolve, reject) => { rejectSecond = reject })
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll() // page 1 applied; the run parks on the second face call
+    lab.injected.toggleTranslate(TAB) // the user stops mid-run
+    rejectSecond(new Error('aborted'))
+    await settleAll()
+    expect(lab.channel.calls.some(code => code.includes('.restore()'))).toBe(true)
+    const translation = state(lab).translation
+    expect(translation.status).toBe('off')
+    lab.frame.beginNavigation()
+    lab.frame.finishNavigation('https://a.example/')
+    await settleAll()
+    expect(calls).toBe(2) // restored and stopped: no third run
+    expect(state(lab).translation.status).toBe('off')
+  })
+
+  it('cancelling before anything applied never calls restore', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    let rejectFirst!: (error: Error) => void
+    lab.setFace({
+      translate: () => new Promise((_resolve, reject) => { rejectFirst = reject }),
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    lab.injected.toggleTranslate(TAB)
+    rejectFirst(new Error('aborted'))
+    await settleAll()
+    expect(lab.channel.calls.some(code => code.includes('.restore()'))).toBe(false)
+    expect(state(lab).translation.status).toBe('off')
   })
 })
