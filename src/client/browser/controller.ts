@@ -15,7 +15,7 @@ export interface BrowserPlusTranslateClientSettings {
   readonly enabled: boolean
   readonly mode: 'fulltext' | 'bilingual'
   readonly target: string
-  readonly provider: 'google-free' | 'deepl'
+  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'auto'
   readonly deeplKey?: string
 }
 

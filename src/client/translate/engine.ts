@@ -15,7 +15,7 @@ export interface BrowserPlusTranslateRequestLike {
   readonly segments: readonly string[]
   readonly target: string
   readonly source?: string
-  readonly provider: 'google-free' | 'deepl'
+  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'auto'
   readonly deeplKey?: string
 }
 
@@ -23,7 +23,7 @@ export interface BrowserPlusTranslateRequestLike {
 export interface BrowserPlusTranslateSettings {
   readonly target: string
   readonly source?: string
-  readonly provider: 'google-free' | 'deepl'
+  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'auto'
   readonly deeplKey?: string
 }
 

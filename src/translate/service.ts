@@ -4,7 +4,7 @@
  * descriptors in src/client/remote-translate.ts must stay in lockstep). */
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import { createDeeplProvider, createGoogleFreeProvider, type TranslateProviderId } from './providers.ts'
+import { createAutoRouter, createDeeplProvider, createEdgeProvider, createGoogleFreeProvider, type TranslateProviderId } from './providers.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -22,14 +22,15 @@ export interface BrowserPlusTranslateRequest {
   readonly segments: readonly string[]
   readonly target: string
   readonly source?: string
-  readonly provider: TranslateProviderId
+  /** A concrete source, or 'auto' for the reachability router (T37). */
+  readonly provider: TranslateProviderId | 'auto'
   readonly deeplKey?: string
 }
 
 /** Index-aligned translations echoing the provider that produced them. */
 export interface BrowserPlusTranslateResult {
   readonly translations: readonly string[]
-  readonly provider: TranslateProviderId
+  readonly provider: TranslateProviderId | 'auto'
 }
 
 /** Fixed v1 batch caps (plan-005 T30); the client engine paginates below them. */
@@ -63,6 +64,13 @@ function validateBatch(request: BrowserPlusTranslateRequest): void {
  * claims `browserPlusTranslate/translate` through the SRC binding.
  */
 export class BrowserPlusTranslateService extends TypertRemoteService {
+  /** Reachability router for provider='auto' (probe cache: 5 minutes, harmless target en). */
+  private readonly auto = createAutoRouter({
+    providers: [createGoogleFreeProvider(), createEdgeProvider()],
+    probeTarget: 'en',
+    cacheMs: 5 * 60_000,
+  })
+
   /** @param ctx - owning host fiber Context. */
   constructor(ctx: Context) {
     super(ctx, 'browserPlusTranslate')
@@ -80,7 +88,11 @@ export class BrowserPlusTranslateService extends TypertRemoteService {
     validateBatch(request)
     const provider = request.provider === 'deepl'
       ? createDeeplProvider(request.deeplKey ?? '')
-      : createGoogleFreeProvider()
+      : request.provider === 'auto'
+        ? this.auto
+        : request.provider === 'bing-free'
+          ? createEdgeProvider()
+          : createGoogleFreeProvider()
     const translations = await provider.translate({
       segments: request.segments,
       target: request.target,

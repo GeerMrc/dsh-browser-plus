@@ -336,3 +336,17 @@ describe('settings onForm seam (T34/S6: live settings view handoff)', () => {
     expect(forms).toEqual([form])
   })
 })
+
+describe('provider options (T37)', () => {
+  it('offers auto and bing-free alongside the existing options', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
+    const values = [...provider.querySelectorAll('option')].map(option => option.value)
+    expect(values).toEqual(['auto', 'google-free', 'bing-free', 'deepl'])
+  })
+})

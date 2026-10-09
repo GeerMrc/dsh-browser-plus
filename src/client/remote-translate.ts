@@ -47,7 +47,9 @@ function parseRequest(value: unknown): BrowserPlusTranslateRequest {
   }
   if (typeof request.target !== 'string' || request.target === '') throw new Error('translate request target must be a non-empty string')
   if (request.source !== undefined && typeof request.source !== 'string') throw new Error('translate request source must be a string')
-  if (request.provider !== 'google-free' && request.provider !== 'deepl') throw new Error('translate request provider must be google-free or deepl')
+  if (request.provider !== 'google-free' && request.provider !== 'deepl' && request.provider !== 'bing-free' && request.provider !== 'auto') {
+    throw new Error('translate request provider must be google-free, bing-free, deepl, or auto')
+  }
   if (request.deeplKey !== undefined && typeof request.deeplKey !== 'string') throw new Error('translate request deeplKey must be a string')
   return value as BrowserPlusTranslateRequest
 }
@@ -64,7 +66,7 @@ function parseResult(value: unknown): BrowserPlusTranslateResult {
   if (!Array.isArray(result.translations) || result.translations.some(text => typeof text !== 'string')) {
     throw new Error('translate result translations must be strings')
   }
-  if (result.provider !== 'google-free' && result.provider !== 'deepl') throw new Error('translate result provider is unknown')
+  if (result.provider !== 'google-free' && result.provider !== 'deepl' && result.provider !== 'bing-free' && result.provider !== 'auto') throw new Error('translate result provider is unknown')
   return value as BrowserPlusTranslateResult
 }
 

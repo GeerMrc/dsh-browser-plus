@@ -3,7 +3,7 @@
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 
 /** Selectable provider ids; google-free needs no key, deepl uses a user key. */
-export type TranslateProviderId = 'google-free' | 'deepl'
+export type TranslateProviderId = 'google-free' | 'deepl' | 'bing-free'
 
 /** One classified translation request for a provider. */
 export interface BrowserPlusTranslateCall {
@@ -27,6 +27,10 @@ export const REQUEST_TIMEOUT_MS = 20000
 export const GOOGLE_FREE_ENDPOINT = 'https://translate.googleapis.com/translate_a/t'
 /** The DeepL free API endpoint used with a user-supplied key. */
 export const DEEPL_ENDPOINT = 'https://api-free.deepl.com/v2/translate'
+/** The Edge authless translate endpoint (T37; live-probed: JSON array in, ordered translations out). */
+export const EDGE_TRANSLATE_ENDPOINT = 'https://edge.microsoft.com/translate/translatetext'
+/** Browser User-Agent the Edge endpoint expects (it rejects obvious non-browser clients). */
+export const EDGE_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0'
 /** Concurrent gtx requests per batch; keeps burst sizes polite. */
 const GOOGLE_CONCURRENCY = 5
 
@@ -105,6 +109,11 @@ async function classifyFailure(provider: TranslateProviderId, status: number, re
   if (provider === 'google-free') {
     if (status === 400) throw failure('language-unsupported', `google-free rejected the language pair (${body.slice(0, 120)})`)
     throw failure('provider-failed', `google-free responded ${status} (${body.slice(0, 120)})`)
+  }
+  if (provider === 'bing-free') {
+    if (status === 400) throw failure('language-unsupported', `edge rejected the language pair (${body.slice(0, 120)})`)
+    if (status === 403) throw failure('provider-failed', `edge refused the client (${body.slice(0, 120)})`)
+    throw failure('provider-failed', `edge responded ${status} (${body.slice(0, 120)})`)
   }
   if (status === 401 || status === 403) throw failure('invalid-key', `deepl rejected the key (${status})`)
   if (status === 400 && /lang|target|source|value/ui.test(body)) {
@@ -261,6 +270,117 @@ export function createDeeplProvider(key: string, fetchImpl: typeof fetch = globa
       } catch (error) {
         throw classifyTransport(error)
       }
+    },
+  }
+}
+
+/**
+ * The Edge authless provider (T37): POST the segment array to the Edge
+ * translate endpoint — no token, no key, native batch, answers ordered
+ * `[{translations:[{text}]}]` (live-probed shape). Batches cap at 50
+ * segments per request; a misaligned answer is provider-failed without
+ * folding (structured JSON answers do not half-align).
+ * @param fetchImpl - transport, overridable for tests.
+ */
+export function createEdgeProvider(fetchImpl: typeof fetch = globalThis.fetch): BrowserPlusTranslateProvider {
+  return {
+    id: 'bing-free',
+    async translate(call, signal) {
+      signal.throwIfAborted()
+      const batches: (readonly string[])[] = []
+      for (let index = 0; index < call.segments.length; index += 50) {
+        batches.push(call.segments.slice(index, index + 50))
+      }
+      const translateBatch = async (batch: readonly string[]): Promise<string[]> => {
+        try {
+          return await withBackoff(async () => {
+            const url = `${EDGE_TRANSLATE_ENDPOINT}?isEnterpriseClient=false&to=${encodeURIComponent(call.target)}`
+              + (call.source === undefined ? '' : `&from=${encodeURIComponent(call.source)}`)
+            const response = await fetchImpl(url, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', 'user-agent': EDGE_USER_AGENT },
+              body: JSON.stringify(batch),
+              signal,
+            })
+            if (!response.ok) await classifyFailure('bing-free', response.status, response)
+            let data: unknown
+            try { data = await response.json() } catch (error) { throw classifyTransport(error) }
+            const texts = Array.isArray(data) && data.length === batch.length
+              ? data.map(entry => {
+                  const text = (entry as { translations?: { text?: unknown }[] } | null)?.translations?.[0]?.text
+                  return typeof text === 'string' ? text : undefined
+                })
+              : undefined
+            if (texts === undefined || texts.some(text => text === undefined)) {
+              throw failure('provider-failed', 'edge batch answer misaligned')
+            }
+            return texts as string[]
+          }, signal)
+        } catch (error) {
+          throw classifyTransport(error)
+        }
+      }
+      const translated = await mapPool(batches, 5, translateBatch)
+      return translated.flat()
+    },
+  }
+}
+
+/** Failure codes that make a source worth rotating away from mid-translation. */
+const ROTATABLE_CODES = new Set(['browserPlusTranslate/rate-limited', 'browserPlusTranslate/network'])
+
+/** Options for the auto router. */
+export interface AutoRouterOptions {
+  /** Candidate sources in preference order. */
+  readonly providers: readonly BrowserPlusTranslateProvider[]
+  /** Target language for the harmless one-segment reachability probe. */
+  readonly probeTarget: string
+  /** How long a probe result stays cached. */
+  readonly cacheMs: number
+}
+
+/**
+ * Reachability-aware source routing (T37 `auto`): the first call probes each
+ * source with a harmless one-segment request (2.5s timeout each) and caches
+ * the reachable order; translations then use the first reachable source and
+ * rotate to the next on rate-limit/network failures. When every probe fails
+ * the sources are still tried in their original order so the real error
+ * surfaces.
+ */
+/** The service's 'auto' dispatch target: probe, cache, and rotate across sources. */
+export interface AutoTranslateRouter {
+  translate(call: BrowserPlusTranslateCall, signal: AbortSignal): Promise<readonly string[]>
+}
+
+export function createAutoRouter(options: AutoRouterOptions): AutoTranslateRouter {
+  let cache: { until: number; order: readonly BrowserPlusTranslateProvider[] } | undefined
+  return {
+    async translate(call, signal) {
+      signal.throwIfAborted()
+      if (cache === undefined || cache.until < Date.now()) {
+        const reachable: BrowserPlusTranslateProvider[] = []
+        for (const provider of options.providers) {
+          const probe = AbortSignal.any([signal, AbortSignal.timeout(2500)])
+          try {
+            await provider.translate({ segments: ['hi'], target: options.probeTarget }, probe)
+            reachable.push(provider)
+          } catch {
+            /* unreachable for now — try later sources */
+          }
+        }
+        cache = { until: Date.now() + options.cacheMs, order: reachable.length > 0 ? reachable : options.providers }
+      }
+      let lastError: unknown
+      for (const provider of cache.order) {
+        try {
+          return await provider.translate(call, signal)
+        } catch (error) {
+          lastError = error
+          const classified = remoteErrorOf(error)
+          if (classified === undefined || !ROTATABLE_CODES.has(classified.code)) throw classified ?? classifyTransport(error)
+        }
+      }
+      throw classifyTransport(lastError)
     },
   }
 }

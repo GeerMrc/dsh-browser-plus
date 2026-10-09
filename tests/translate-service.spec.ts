@@ -327,3 +327,180 @@ describe('BrowserPlusTranslateService', () => {
     await assertion
   })
 })
+
+// ---- T37: Edge authless provider + auto routing ----
+import { EDGE_TRANSLATE_ENDPOINT, createAutoRouter, createEdgeProvider, type BrowserPlusTranslateProvider } from '../src/translate/providers.ts'
+
+function edgeBody(translated: readonly string[]): unknown {
+  return translated.map(text => ({ detectedLanguage: { language: 'en', score: 1 }, translations: [{ text, to: 'zh-Hans' }] }))
+}
+
+describe('bing-free provider (Edge authless, T37)', () => {
+  it('POSTs the segment array with an Edge UA and maps translations[0].text by index', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ input, init })
+      return jsonResponse(200, edgeBody(['你好，世界', '非常感谢']))
+    }))
+    const result = await createEdgeProvider().translate({ segments: ['hello world', 'thank you very much'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['你好，世界', '非常感谢'])
+    expect(calls).toHaveLength(1)
+    expect(String(calls[0]!.input)).toBe(`${EDGE_TRANSLATE_ENDPOINT}?isEnterpriseClient=false&to=zh-CN`)
+    expect((calls[0]!.init!.headers as Record<string, string>)['user-agent']).toMatch(/Edg\//)
+    expect(JSON.parse(String(calls[0]!.init!.body))).toEqual(['hello world', 'thank you very much'])
+  })
+
+  it('passes an explicit source as from', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      return jsonResponse(200, edgeBody(['hi']))
+    }))
+    await createEdgeProvider().translate({ segments: ['hello'], target: 'fr', source: 'en' }, new AbortController().signal)
+    expect(String(calls[0]!.input)).toContain('from=en')
+  })
+
+  it('splits at 50 segments per request', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ input, init })
+      const body = JSON.parse(String(init!.body)) as string[]
+      return jsonResponse(200, edgeBody(body.map(segment => `译:${segment}`)))
+    }))
+    const segments = Array.from({ length: 120 }, () => 's')
+    const result = await createEdgeProvider().translate({ segments, target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(segments.map(() => '译:s'))
+    expect(calls).toHaveLength(3)
+    expect(calls.map(call => (JSON.parse(String(call.init!.body)) as string[]).length)).toEqual([50, 50, 20])
+  })
+
+  it('classifies 400 as language-unsupported and 403 as provider-failed without retry', async () => {
+    for (const [status, code] of [[400, 'language-unsupported'], [403, 'provider-failed']] as const) {
+      const fetchMock = vi.fn(async () => jsonResponse(status, {}))
+      vi.stubGlobal('fetch', fetchMock)
+      await expect(createEdgeProvider().translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal))
+        .rejects.toMatchObject({ code: `browserPlusTranslate/${code}` })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('classifies exhausted 429s as rate-limited (fake-timer ladder)', async () => {
+    vi.useFakeTimers()
+    let attempts = 0
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      attempts++
+      return jsonResponse(429, {})
+    }))
+    const pending = createEdgeProvider().translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal)
+    const assertion = expect(pending).rejects.toMatchObject({ code: 'browserPlusTranslate/rate-limited' })
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0] + RETRY_DELAYS_MS[1] + RETRY_DELAYS_MS[2])
+    await assertion
+    expect(attempts).toBe(4)
+  })
+
+  it('a misaligned answer is provider-failed (no folding)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, edgeBody(['only one']))))
+    const fetchMock = vi.fn(async () => jsonResponse(200, edgeBody(['only one'])))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(createEdgeProvider().translate({ segments: ['a', 'b'], target: 'zh-CN' }, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'browserPlusTranslate/provider-failed' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('auto router (T37: reachability probe + rotation)', () => {
+  const never = () => new AbortController().signal
+  it('probes sources in order on first use, caches the reachable order, and translates through the first', async () => {
+    const probeCalls: string[] = []
+    const google: BrowserPlusTranslateProvider = {
+      id: 'google-free',
+      translate: async call => {
+        probeCalls.push(`google:${call.segments[0]}`)
+        if (call.segments[0] === 'hi') return ['hi']
+        return call.segments.map(segment => `g(${segment})`)
+      },
+    }
+    const edge: BrowserPlusTranslateProvider = {
+      id: 'bing-free',
+      translate: async call => { probeCalls.push(`edge:${call.segments[0]}`); return call.segments.map(segment => `e(${segment})`) },
+    }
+    const router = createAutoRouter({ providers: [google, edge], probeTarget: 'en', cacheMs: 5 * 60_000 })
+    const result = await router.translate({ segments: ['hello'], target: 'zh-CN' }, never())
+    expect(result).toEqual(['g(hello)'])
+    // probe ran once per source with the harmless mini segment, then the real call
+    expect(probeCalls).toEqual(['google:hi', 'edge:hi', 'google:hello'])
+    // second call reuses the cached order (no further probes)
+    probeCalls.length = 0
+    await router.translate({ segments: ['again'], target: 'zh-CN' }, never())
+    expect(probeCalls).toEqual(['google:again'])
+  })
+
+  it('skips an unreachable first source (probe failure) and uses the next', async () => {
+    const google: BrowserPlusTranslateProvider = {
+      id: 'google-free',
+      translate: async () => { throw new Error('unreachable') },
+    }
+    const edge: BrowserPlusTranslateProvider = {
+      id: 'bing-free',
+      translate: async call => call.segments.map(segment => `e(${segment})`),
+    }
+    const router = createAutoRouter({ providers: [google, edge], probeTarget: 'en', cacheMs: 60_000 })
+    await expect(router.translate({ segments: ['hello'], target: 'zh-CN' }, never())).resolves.toEqual(['e(hello)'])
+  })
+
+  it('rotates to the next source when the active one fails with rate-limited/network mid-translation', async () => {
+    let failNext = true
+    const google: BrowserPlusTranslateProvider = {
+      id: 'google-free',
+      translate: async call => {
+        if (failNext) { failNext = false; throw Object.assign(new Error('429'), { __bp: true }) }
+        return call.segments.map(segment => `g(${segment})`)
+      },
+    }
+    const edge: BrowserPlusTranslateProvider = {
+      id: 'bing-free',
+      translate: async call => call.segments.map(segment => `e(${segment})`),
+    }
+    // classify via the same RemoteError code path the real providers use
+    const { RemoteError } = await import('@deepseek-ai/dsh-typert-protocol')
+    google.translate = async call => {
+      if (failNext) {
+        failNext = false
+        throw new RemoteError('browserPlusTranslate/rate-limited', 'rate limited', { reason: 'test' })
+      }
+      return call.segments.map(segment => `g(${segment})`)
+    }
+    const router = createAutoRouter({ providers: [google, edge], probeTarget: 'en', cacheMs: 60_000 })
+    await expect(router.translate({ segments: ['hello'], target: 'zh-CN' }, never())).resolves.toEqual(['e(hello)'])
+  })
+
+  it('rethrows the last error when every source fails', async () => {
+    const { RemoteError } = await import('@deepseek-ai/dsh-typert-protocol')
+    const sources: BrowserPlusTranslateProvider[] = [
+      { id: 'google-free', translate: async () => { throw new RemoteError('browserPlusTranslate/rate-limited', 'g', { reason: 'test' }) } },
+      { id: 'bing-free', translate: async () => { throw new RemoteError('browserPlusTranslate/network', 'e', { reason: 'test' }) } },
+    ]
+    const router = createAutoRouter({ providers: sources, probeTarget: 'en', cacheMs: 60_000 })
+    // probes fail for both -> falls back to trying in order -> both fail
+    await expect(router.translate({ segments: ['x'], target: 'zh-CN' }, never()))
+      .rejects.toMatchObject({ code: 'browserPlusTranslate/network' })
+  })
+})
+
+describe('service auto dispatch (T37)', () => {
+  it("provider 'auto' routes through the reachability router (google unreachable -> edge serves)", async () => {
+    const endpoints: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      endpoints.push(url.includes('translate_a/t') ? 'google' : 'edge')
+      if (url.includes('translate_a/t')) return jsonResponse(500, {})
+      const body = JSON.parse(String(init!.body)) as string[]
+      return jsonResponse(200, edgeBody(body.map(segment => `e(${segment})`)))
+    }))
+    const service = new BrowserPlusTranslateService({ reflect: { provide: () => {} } } as never)
+    const result = await service.translate(baseRequest({ provider: 'auto' as never }), new AbortController().signal)
+    expect(result).toEqual({ provider: 'auto', translations: ['e(hello)', 'e(world)'] })
+    expect(endpoints[0]).toBe('google') // probe order starts with google
+    expect(endpoints).toContain('edge')
+  })
+})

@@ -22,7 +22,9 @@ export interface BrowserPlusTranslateConfigView {
  */
 export function resolveTranslateSettings(activeLocale: string, config: Partial<BrowserPlusTranslateConfigView> | undefined): BrowserPlusTranslateClientSettings {
   const mode = config?.mode === 'bilingual' ? 'bilingual' : 'fulltext'
-  const provider = config?.provider === 'deepl' ? 'deepl' : 'google-free'
+  const provider = ['google-free', 'deepl', 'bing-free', 'auto'].includes(config?.provider ?? '')
+    ? (config?.provider as 'google-free' | 'deepl' | 'bing-free' | 'auto')
+    : 'auto'
   const targetLanguage = config?.targetLanguage ?? 'auto'
   const deeplKey = config?.deeplKey ?? ''
   return {

@@ -15,7 +15,7 @@ export interface BrowserPlusHostConfig {
     mode: string
     /** 'auto' follows the DSH locale (zh -> zh-CN, else en); otherwise a BCP 47 target. */
     targetLanguage: string
-    /** Translation provider: 'google-free' (default, zero key) or 'deepl' (user key). */
+    /** Translation source: 'auto' (default, reachability-routed), a free source, or 'deepl' (user key). */
     provider: string
     /** DeepL API key; plaintext in the profile patch — the settings row warns. */
     deeplKey: string
@@ -33,7 +33,7 @@ export const Config = z.object({
     autoTranslateOnLoad: z.boolean().default(false).volatile(),
     mode: z.string().default('fulltext').volatile(),
     targetLanguage: z.string().default('auto').volatile(),
-    provider: z.string().default('google-free').volatile(),
+    provider: z.string().default('auto').volatile(),
     deeplKey: z.string().default('').volatile(),
   }),
 })

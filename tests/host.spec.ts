@@ -26,7 +26,7 @@ describe('host entry (apply.host face)', () => {
     expect(translateDict.autoTranslateOnLoad.meta.default).toBe(false)
     expect(translateDict.mode.meta.default).toBe('fulltext')
     expect(translateDict.targetLanguage.meta.default).toBe('auto')
-    expect(translateDict.provider.meta.default).toBe('google-free')
+    expect(translateDict.provider.meta.default).toBe('auto')
     expect(translateDict.deeplKey.meta.default).toBe('')
   })
 

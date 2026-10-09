@@ -16,7 +16,7 @@ import { resolveTranslateSettings } from '../src/client/translate/settings.ts'
 
 describe('resolveTranslateSettings (T34 live settings view)', () => {
   it('falls back to every frozen default when the view is absent', () => {
-    expect(resolveTranslateSettings('zh', undefined)).toEqual({ enabled: true, mode: 'fulltext', provider: 'google-free', target: 'zh-CN' })
+    expect(resolveTranslateSettings('zh', undefined)).toEqual({ enabled: true, mode: 'fulltext', provider: 'auto', target: 'zh-CN' })
     expect(resolveTranslateSettings('fr', undefined).target).toBe('en')
   })
 
@@ -24,8 +24,18 @@ describe('resolveTranslateSettings (T34 live settings view)', () => {
     expect(resolveTranslateSettings('zh', { enabled: false, mode: 'bilingual', targetLanguage: 'auto', provider: 'deepl', deeplKey: 'k' }))
       .toEqual({ enabled: false, mode: 'bilingual', provider: 'deepl', deeplKey: 'k', target: 'zh-CN' })
     expect(resolveTranslateSettings('en', { enabled: true, mode: 'odd', targetLanguage: 'ja', provider: 'odd', deeplKey: '' }))
-      .toEqual({ enabled: true, mode: 'fulltext', provider: 'google-free', target: 'ja' })
+      .toEqual({ enabled: true, mode: 'fulltext', provider: 'auto', target: 'ja' })
     // deepl without a key keeps google-free semantics for the key field (host refuses empty keys)
     expect(resolveTranslateSettings('zh', { mode: 'fulltext', targetLanguage: 'auto', provider: 'deepl', deeplKey: '' }).deeplKey).toBeUndefined()
+  })
+})
+
+// ---- T37: provider whitelist (auto becomes the fallback default) ----
+describe('resolveTranslateSettings provider whitelist (T37)', () => {
+  it('passes the free sources and auto through unchanged; anything else falls back to auto', () => {
+    for (const provider of ['google-free', 'deepl', 'bing-free', 'auto'] as const) {
+      expect(resolveTranslateSettings('en', { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider, deeplKey: '' }).provider).toBe(provider)
+    }
+    expect(resolveTranslateSettings('en', { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider: 'nonsense', deeplKey: '' }).provider).toBe('auto')
   })
 })
