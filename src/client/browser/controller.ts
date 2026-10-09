@@ -125,6 +125,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
         addressFailure: changed ? undefined : current.addressFailure,
         addressRevision: current.addressRevision + Number(changed),
         translation: current.translation })
+      this.invalidateTranslationOnNavigationStart(current.frame.loading, frame.loading)
       this.maybeAutoRetranslate()
     })
     options.signal.addEventListener('abort', this.abort, { once: true })
@@ -257,11 +258,29 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     }
   }
 
+  /**
+   * T39: a navigation that just started destroys the guest document, so any
+   * finished translation is stale the moment loading leaves false — drop the
+   * freshness marker and the done badge (and cancel an in-flight run). The
+   * address often stays 'observed' across this edge, so this must run BEFORE
+   * maybeAutoRetranslate, which separately refuses to fire while loading.
+   */
+  private invalidateTranslationOnNavigationStart(wasLoading: boolean, loading: boolean): void {
+    if (wasLoading || !loading || this.translateUrl === undefined) return
+    this.translateUrl = undefined
+    const translation = this.store.getSnapshot().translation
+    if (translation.status === 'running') this.translateCancel?.abort()
+    if (translation.status === 'done' || translation.status === 'running') {
+      this.setTranslation({ ...translation, status: 'off', progress: undefined, error: undefined })
+    }
+  }
+
   private maybeAutoRetranslate(): void {
     if (this.translateFlag?.enabled !== true) return
     if (this.store.getSnapshot().translation.status === 'running') return
     if (this.translateEngine === undefined) return
     const frame = this.store.getSnapshot().frame
+    if (frame.loading) return
     if (frame.target === undefined || frame.address !== 'observed') return
     if (frame.target.url === this.translateUrl) return
     void this.startTranslation(this.translateFlag.mode)

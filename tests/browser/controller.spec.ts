@@ -164,7 +164,7 @@ type TranslateLabStore = ReturnType<ReturnType<typeof createBrowserPlusStore>['c
 interface TranslateLab {
   readonly injected: ReturnType<typeof createBrowserPlusControllers>
   readonly channel: { calls: string[] }
-  readonly frame: ReturnType<typeof makeFrame> & { observe(url: string): void }
+  readonly frame: ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void }
   readonly store: TranslateLabStore
   setFace(face: BrowserPlusTranslateFaceLike | undefined): void
   setSettings(settings: Record<string, unknown>): void
@@ -192,7 +192,7 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState } 
     },
     insertCss: async () => 'k',
   }
-  const frame = makeFrame() as ReturnType<typeof makeFrame> & { observe(url: string): void; emitChange(): void }
+  const frame = makeFrame() as ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void; emitChange(): void }
   const listeners = new Set<() => void>()
   let snapshot = emptyBrowserPlusFrame()
   Object.assign(frame, {
@@ -200,6 +200,16 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState } 
     getSnapshot: () => snapshot,
     subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
     observe: (url: string) => {
+      snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+      persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
+      for (const listener of [...listeners]) listener()
+    },
+    beginNavigation: () => {
+      // A reload keeps the same URL and address: only loading leaves false.
+      snapshot = { ...snapshot, loading: true }
+      for (const listener of [...listeners]) listener()
+    },
+    finishNavigation: (url: string) => {
       snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
       persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
       for (const listener of [...listeners]) listener()
@@ -343,5 +353,51 @@ describe('D-5 clearance (stage-5): persisted mode is clamped before it can reach
     // the tainted flag never auto-triggers a run
     lab.frame.observe('https://saved.example/')
     expect(lab.channel.calls).toHaveLength(0)
+  })
+})
+
+describe('reload freshness invalidation (T39: same-URL reload re-syncs state)', () => {
+  it('a same-URL reload invalidates done state and auto-retranslates on the new document', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://page.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    lab.injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('done')
+    const runsAfterFirst = lab.channel.calls.filter(code => code.includes('.extract(')).length
+    expect(runsAfterFirst).toBe(1)
+    // Reload: the loading edge alone must NOT trigger extract on the old document…
+    lab.frame.beginNavigation()
+    const statusDuringLoading = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status
+    const extractAfterEdge = lab.channel.calls.filter(code => code.includes('.extract(')).length
+    expect(statusDuringLoading).toBe('off')
+    expect(extractAfterEdge).toBe(1)
+    // …and the fresh document retranslates through the auto path
+    lab.frame.finishNavigation('https://page.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(statusDuringLoading).toBe('off')
+    expect(extractAfterEdge).toBe(1)
+    expect(lab.channel.calls.filter(code => code.includes('.extract(')).length).toBe(2)
+    expect(state.translation.status).toBe('done')
+  })
+
+  it('a persisted-enabled tab with the setting disabled resets to off without auto-rerunning on reload', async () => {
+    const initial: BrowserPlusTabState = {
+      ...browserPlusAddressCheckpoint({ kind: 'https', url: 'https://saved.example/', title: 'saved.example' }, 1),
+      translate: { enabled: true, mode: 'fulltext' },
+    }
+    const lab = makeTranslateLab({ initial })
+    lab.frame.observe('https://saved.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('done')
+    // The user disables translation in settings after the page was translated.
+    lab.setSettings({ enabled: false, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' })
+    lab.frame.beginNavigation()
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('off')
+    lab.frame.finishNavigation('https://saved.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('off')
+    expect(lab.channel.calls.filter(code => code.includes('.extract(')).length).toBe(1)
   })
 })
