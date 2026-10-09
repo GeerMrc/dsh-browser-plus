@@ -38,7 +38,7 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     }))
     const engine = new BrowserPlusTranslateEngine(channel(), () => faceWith(translate))
     const progress: { done: number; total: number | undefined }[] = []
-    const result = await engine.runFulltext(settings, { onProgress: value => { progress.push(value) } })
+    const result = await engine.run('fulltext', settings, { onProgress: value => { progress.push(value) } })
     expect(result).toEqual({ ok: true, segments: 3 })
     expect(translate).toHaveBeenCalledTimes(1)
     expect(document.body.children[0]!.textContent).toBe('zh(segment 0)')
@@ -54,7 +54,7 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
       value: { translations: request.segments.map(segment => `t:${segment}`), provider: 'google-free' as const },
     }))
     const engine = new BrowserPlusTranslateEngine(channel(), () => faceWith(translate))
-    const result = await engine.runFulltext(settings)
+    const result = await engine.run('fulltext', settings)
     expect(result).toEqual({ ok: true, segments: ENGINE_PAGE_SEGMENTS + 5 })
     expect(translate).toHaveBeenCalledTimes(2)
     expect(translate.mock.calls[0]![0].segments).toHaveLength(ENGINE_PAGE_SEGMENTS)
@@ -70,8 +70,8 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
       value: { translations: request.segments.map(() => 'X'), provider: 'google-free' as const },
     }))
     const engine = new BrowserPlusTranslateEngine(channel(), () => faceWith(translate))
-    await engine.runFulltext(settings)
-    const result = await engine.runFulltext(settings)
+    await engine.run('fulltext', settings)
+    const result = await engine.run('fulltext', settings)
     expect(result).toEqual({ ok: true, segments: 2 })
     expect(document.body.children[0]!.textContent).toBe('X')
   })
@@ -87,9 +87,9 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
         return { ok: true as const, value: { translations: ['好'], provider: 'google-free' as const } }
       },
     }))
-    const failed = await engine.runFulltext(settings)
+    const failed = await engine.run('fulltext', settings)
     expect(failed).toEqual({ ok: false, error: { code: 'browserPlusTranslate/rate-limited', message: '429' } })
-    const recovered = await engine.runFulltext(settings)
+    const recovered = await engine.run('fulltext', settings)
     expect(recovered.ok).toBe(true)
   })
 
@@ -102,8 +102,8 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     const engine = new BrowserPlusTranslateEngine(channel(), () => ({
       translate: async () => { await gate; return { ok: true as const, value: { translations: ['好'], provider: 'google-free' as const } } },
     }))
-    const first = engine.runFulltext(settings)
-    const second = await engine.runFulltext(settings)
+    const first = engine.run('fulltext', settings)
+    const second = await engine.run('fulltext', settings)
     expect(second).toEqual({ ok: false, error: { code: 'browserPlusTranslate/engine-busy', message: expect.any(String) } })
     release!()
     expect((await first).ok).toBe(true)
@@ -114,7 +114,7 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
     fill(1)
     const engine = new BrowserPlusTranslateEngine(channel(), () => undefined)
-    const result = await engine.runFulltext(settings)
+    const result = await engine.run('fulltext', settings)
     expect(result).toEqual({ ok: false, error: { code: 'browserPlusTranslate/engine-unavailable', message: expect.any(String) } })
   })
 
@@ -127,7 +127,7 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     const engine = new BrowserPlusTranslateEngine(channel(), () => faceWith(async request => ({
       ok: true as const, value: { translations: request.segments.map(() => '好'), provider: 'google-free' as const },
     })))
-    const result = await engine.runFulltext(settings, {}, controller.signal)
+    const result = await engine.run('fulltext', settings, {}, controller.signal)
     expect(result).toEqual({ ok: false, error: { code: 'gateway/cancelled', message: expect.any(String) } })
   })
 
@@ -138,7 +138,7 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     const engine = new BrowserPlusTranslateEngine(channel(), () => faceWith(async request => ({
       ok: true as const, value: { translations: request.segments.map(() => '译'), provider: 'google-free' as const },
     })))
-    await engine.runFulltext(settings)
+    await engine.run('fulltext', settings)
     expect(document.body.children[0]!.textContent).toBe('译')
     const restored = await engine.restore()
     expect(restored.restored).toBe(2)
@@ -157,5 +157,47 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     expect(windowApi().extract(10).done).toBe(true)
     ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
     expect(windowApi().extract(10).done).toBe(true)
+  })
+})
+
+describe('bilingual mode + migration (T32, X2-D1)', () => {
+  it('runs bilingual: stylesheet injected, spans inserted, originals intact', async () => {
+    document.body.innerHTML = ''
+    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+    fill(2)
+    const ch = channel()
+    const engine = new BrowserPlusTranslateEngine(ch, () => faceWith(async request => ({
+      ok: true as const, value: { translations: request.segments.map(segment => `zh(${segment})`), provider: 'google-free' as const },
+    })))
+    const result = await engine.run('bilingual', settings)
+    expect(result).toEqual({ ok: true, segments: 2 })
+    expect(ch.insertCss).toHaveBeenCalledWith(expect.stringContaining('[data-bp-tr]'))
+    expect(ch.insertCss).toHaveBeenCalledWith(expect.stringContaining('data-bp-tr-collapsed'))
+    const paragraph = document.body.children[0] as HTMLParagraphElement
+    expect(paragraph.childNodes[0]!.nodeValue).toBe('segment 0')
+    expect(document.querySelectorAll('[data-bp-tr]').length).toBe(2)
+  })
+
+  it('migrate reuses cached translations without calling the face again', async () => {
+    document.body.innerHTML = ''
+    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+    fill(2)
+    const translate = vi.fn(async (request: { segments: readonly string[] }) => ({
+      ok: true as const,
+      value: { translations: request.segments.map(segment => `t:${segment}`), provider: 'google-free' as const },
+    }))
+    const ch = channel()
+    const engine = new BrowserPlusTranslateEngine(ch, () => faceWith(translate))
+    await engine.run('fulltext', settings)
+    expect(translate).toHaveBeenCalledTimes(1)
+    const migrated = await engine.migrate('bilingual')
+    expect(migrated).toEqual({ migrated: 2, mode: 'bilingual' })
+    expect(translate).toHaveBeenCalledTimes(1)
+    expect(document.querySelectorAll('[data-bp-tr]').length).toBe(2)
+    expect((document.body.children[0] as HTMLParagraphElement).childNodes[0]!.nodeValue).toBe('segment 0')
+    const back = await engine.migrate('fulltext')
+    expect(back).toEqual({ migrated: 2, mode: 'fulltext' })
+    expect(translate).toHaveBeenCalledTimes(1)
+    expect((document.body.children[0] as HTMLParagraphElement).textContent).toBe('t:segment 0')
   })
 })

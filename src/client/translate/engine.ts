@@ -41,6 +41,19 @@ export type BrowserPlusTranslateRunResult =
 /** Engine page size; strictly below the host batch cap of 200 segments. */
 export const ENGINE_PAGE_SEGMENTS = 60
 
+/** Translation layout modes the engine applies. */
+export type BrowserPlusTranslateMode = 'fulltext' | 'bilingual'
+
+/**
+ * Guest stylesheet for bilingual layout (T32): inline-block pairing next to
+ * the original plus the collapsible style hook (the hook ships; interactive
+ * collapsing arrives with a later phase).
+ */
+export const BROWSER_PLUS_BILINGUAL_CSS = [
+  '[data-bp-tr] { display: inline-block; margin-left: 4px; }',
+  '[data-bp-tr][data-bp-tr-collapsed] { display: none; }',
+].join(' ')
+
 /** Progress observations during a run. */
 export interface BrowserPlusTranslateEngineCallbacks {
   onProgress?(progress: { readonly done: number; readonly total: number | undefined }): void
@@ -61,13 +74,15 @@ export class BrowserPlusTranslateEngine {
     private readonly face: () => BrowserPlusTranslateFaceLike | undefined) {}
 
   /**
-   * Translate the whole document in fulltext mode.
+   * Translate the whole document in the requested layout mode.
+   * @param mode - fulltext replaces text in place; bilingual keeps originals
+   * and inserts paired translation spans (stylesheet injected first).
    * @param settings - language pair and provider selection for this run.
    * @param callbacks - progress observation.
    * @param signal - cancellation between pages and inside the remote call.
    * @returns the applied segment count, or the classified failure.
    */
-  async runFulltext(settings: BrowserPlusTranslateSettings, callbacks: BrowserPlusTranslateEngineCallbacks = {}, signal?: AbortSignal): Promise<BrowserPlusTranslateRunResult> {
+  async run(mode: BrowserPlusTranslateMode, settings: BrowserPlusTranslateSettings, callbacks: BrowserPlusTranslateEngineCallbacks = {}, signal?: AbortSignal): Promise<BrowserPlusTranslateRunResult> {
     if (this.running) {
       return { ok: false, error: { code: 'browserPlusTranslate/engine-busy', message: 'a translation run is already in progress' } }
     }
@@ -77,6 +92,7 @@ export class BrowserPlusTranslateEngine {
     }
     this.running = true
     try {
+      if (mode === 'bilingual') await this.channel.insertCss(BROWSER_PLUS_BILINGUAL_CSS)
       await this.channel.runInPage(BROWSER_PLUS_PAGE_SCRIPT)
       let done = 0
       for (;;) {
@@ -95,7 +111,7 @@ export class BrowserPlusTranslateEngine {
           }, signal)
           if (!outcome.ok) return { ok: false, error: { code: outcome.error.code, message: outcome.error.message } }
           const entries = page.nodes.map((node, index) => ({ id: node.id, text: outcome.value.translations[index] ?? node.text }))
-          await this.channel.runInPage(`window.__browserPlusTr.apply('fulltext', ${JSON.stringify(entries)})`)
+          await this.channel.runInPage(`window.__browserPlusTr.apply('${mode}', ${JSON.stringify(entries)})`)
           done += page.nodes.length
           callbacks.onProgress?.({ done, total: undefined })
         }
@@ -112,6 +128,17 @@ export class BrowserPlusTranslateEngine {
     } finally {
       this.running = false
     }
+  }
+
+  /**
+   * Switch the translated document between layout modes with zero translation
+   * round trips: the page re-applies its cached translations.
+   * @param mode - target layout.
+   * @returns how many cached segments were re-applied.
+   */
+  async migrate(mode: BrowserPlusTranslateMode): Promise<{ migrated: number; mode: string }> {
+    if (mode === 'bilingual') await this.channel.insertCss(BROWSER_PLUS_BILINGUAL_CSS)
+    return await this.channel.runInPage(`window.__browserPlusTr.migrate('${mode}')`) as { migrated: number; mode: string }
   }
 
   /**

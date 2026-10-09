@@ -1,4 +1,4 @@
-/** The guest-side translation script (T31 fulltext engine, T32 bilingual
+/** The guest-side translation script (T31 fulltext engine + T32 bilingual
  * extension). Executed through webview executeJavaScript; it installs a small
  * idempotent API on the page and keeps its registries in page memory — nothing
  * crosses the boundary except plain JSON between calls. */
@@ -15,7 +15,9 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
   var SKIP = { SCRIPT: 1, STYLE: 1, CODE: 1, NOSCRIPT: 1, TEXTAREA: 1, TEMPLATE: 1 }
   var registry = new Map()
   var originals = new Map()
+  var translations = new Map()
   var applied = new Map()
+  var spans = new Map()
   var walker = null
   var finished = false
   var nextId = 1
@@ -29,6 +31,27 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
         return NodeFilter.FILTER_ACCEPT
       },
     })
+  }
+  function insertSpan(node, id, text) {
+    var existing = spans.get(id)
+    if (existing !== undefined) {
+      existing.textContent = text
+      return
+    }
+    var span = document.createElement('span')
+    span.setAttribute('data-bp-tr', '')
+    span.setAttribute('data-bp-tr-seg', String(id))
+    span.textContent = text
+    node.parentNode.insertBefore(span, node.nextSibling)
+    spans.set(id, span)
+  }
+  function applyTo(id, node, text, mode) {
+    if (mode === 'fulltext') {
+      node.nodeValue = text
+    } else {
+      insertSpan(node, id, text)
+    }
+    applied.set(id, mode)
   }
   window.${BROWSER_PLUS_TR_GLOBAL} = {
     extract: function (limit) {
@@ -57,15 +80,28 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
         var node = registry.get(entry.id)
         if (node === null || node === undefined || typeof entry.text !== 'string') continue
         if (!originals.has(entry.id)) originals.set(entry.id, node.nodeValue)
-        if (mode === 'fulltext') {
-          node.nodeValue = entry.text
-        } else {
-          continue
-        }
-        applied.set(entry.id, mode)
+        translations.set(entry.id, entry.text)
+        applyTo(entry.id, node, entry.text, mode)
         count++
       }
       return { applied: count }
+    },
+    migrate: function (targetMode) {
+      originals.forEach(function (original, id) {
+        var node = registry.get(id)
+        if (node !== null && node !== undefined) node.nodeValue = original
+      })
+      spans.forEach(function (span) { span.remove() })
+      spans.clear()
+      applied.clear()
+      var count = 0
+      translations.forEach(function (text, id) {
+        var node = registry.get(id)
+        if (node === null || node === undefined) return
+        applyTo(id, node, text, targetMode)
+        count++
+      })
+      return { migrated: count, mode: targetMode }
     },
     restore: function () {
       var count = 0
@@ -76,7 +112,10 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
           count++
         }
       })
+      spans.forEach(function (span) { span.remove() })
+      spans.clear()
       originals.clear()
+      translations.clear()
       applied.clear()
       return { restored: count }
     },
@@ -86,7 +125,9 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
     reset: function () {
       registry.clear()
       originals.clear()
+      translations.clear()
       applied.clear()
+      spans.clear()
       walker = null
       finished = false
       nextId = 1

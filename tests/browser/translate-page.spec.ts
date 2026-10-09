@@ -6,8 +6,9 @@ import { BROWSER_PLUS_PAGE_SCRIPT, BROWSER_PLUS_TR_GLOBAL } from '../../src/clie
 
 interface PageApi {
   extract(limit: number): { nodes: readonly { readonly id: number; readonly text: string }[]; done: boolean }
-  apply(mode: 'fulltext', entries: readonly { readonly id: number; readonly text: string }[]): { applied: number }
+  apply(mode: 'fulltext' | 'bilingual', entries: readonly { readonly id: number; readonly text: string }[]): { applied: number }
   restore(): { restored: number }
+  migrate(targetMode: 'fulltext' | 'bilingual'): { migrated: number; mode: string }
   stats(): { registered: number; translated: number }
   reset(): void
 }
@@ -117,6 +118,71 @@ describe('apply fulltext + restore (T31: replacement, originals, idempotence)', 
     api.apply('fulltext', page.nodes.map(node => ({ id: node.id, text: 'A' })))
     api.apply('fulltext', page.nodes.map(node => ({ id: node.id, text: 'B' })))
     expect(document.body.querySelector('p')!.textContent).toBe('B')
+    api.restore()
+    expect(document.body.querySelector('p')!.textContent).toBe('first paragraph')
+  })
+})
+
+describe('bilingual apply + mode migration (T32, X2-D1 independent acceptance)', () => {
+  const setup = (): { api: PageApi; ids: readonly number[] } => {
+    install()
+    sampleDom()
+    const api = (window as unknown as Record<string, PageApi>)[BROWSER_PLUS_TR_GLOBAL]
+    const page = api.extract(10)
+    return { api, ids: page.nodes.map(node => node.id) }
+  }
+  const spanOf = (id: number): Element | null => document.body.querySelector(`[data-bp-tr-seg="${String(id)}"]`)
+
+  it('inserts span[data-bp-tr] after each node leaving originals untouched', () => {
+    const { api, ids } = setup()
+    api.apply('bilingual', ids.map(id => ({ id, text: `zh:${String(id)}` })))
+    const paragraph = document.body.querySelector('p')!
+    expect(paragraph.childNodes[0]!.nodeValue).toBe('first paragraph')
+    const span = spanOf(ids[0]!)
+    expect(span).not.toBeNull()
+    expect(span!.getAttribute('data-bp-tr')).toBe('')
+    expect(span!.textContent).toBe(`zh:${String(ids[0])}`)
+    expect(span!.previousSibling).toBe(paragraph.childNodes[0])
+  })
+
+  it('restore removes spans and reverts fulltext replacements (mixed state)', () => {
+    const { api, ids } = setup()
+    api.apply('fulltext', ids.slice(0, 1).map(id => ({ id, text: 'FULL' })))
+    api.apply('bilingual', ids.slice(1).map(id => ({ id, text: 'BI' })))
+    const restored = api.restore()
+    expect(restored.restored).toBe(ids.length)
+    expect(document.body.querySelector('p')!.textContent).toBe('first paragraph')
+    expect(document.body.querySelectorAll('[data-bp-tr]').length).toBe(0)
+  })
+
+  it('migrate fulltext->bilingual restores originals and reuses cached translations', () => {
+    const { api, ids } = setup()
+    api.apply('fulltext', ids.map(id => ({ id, text: `t${String(id)}` })))
+    const result = api.migrate('bilingual')
+    expect(result).toEqual({ migrated: ids.length, mode: 'bilingual' })
+    expect(document.body.querySelector('p')!.childNodes[0]!.nodeValue).toBe('first paragraph')
+    expect(spanOf(ids[0]!)!.textContent).toBe(`t${String(ids[0])}`)
+  })
+
+  it('migrate bilingual->fulltext removes spans and replaces the text', () => {
+    const { api, ids } = setup()
+    api.apply('bilingual', ids.map(id => ({ id, text: 'BI' })))
+    api.migrate('fulltext')
+    expect(document.body.querySelectorAll('[data-bp-tr]').length).toBe(0)
+    expect(document.body.querySelector('p')!.textContent).toBe('BI')
+  })
+
+  it('roundtrip migration N times stays DOM-stable', () => {
+    const { api, ids } = setup()
+    api.apply('fulltext', ids.map(id => ({ id, text: 'X' })))
+    for (let round = 0; round < 3; round++) {
+      api.migrate('bilingual')
+      expect(document.body.querySelector('p')!.childNodes[0]!.nodeValue).toBe('first paragraph')
+      expect(spanOf(ids[0]!)!.textContent).toBe('X')
+      api.migrate('fulltext')
+      expect(document.body.querySelector('p')!.textContent).toBe('X')
+      expect(document.body.querySelectorAll('[data-bp-tr]').length).toBe(0)
+    }
     api.restore()
     expect(document.body.querySelector('p')!.textContent).toBe('first paragraph')
   })
