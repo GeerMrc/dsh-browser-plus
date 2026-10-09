@@ -3,7 +3,7 @@
 > 验收契约。T39-T45 对应用户反馈 ①-⑦ 逐项。
 > 前序：Session 04.5 收官（alpha.15，阶段 4/5 各两轮 COMPLETE）。
 > 2.5：用户反馈消息本身即本轮工单（含完整执行规范与汇报格式）——计划模式批准（2026-10-09）。
-> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 1：T39 需抑制条款——navigate() 在 loading=true 边沿**保留 address='observed'**〔electron/frame.ts:141-148 spread current〕，失效钩子与 maybeAutoRetranslate 同回调触发会在**旧文档**上过早重译，run 完成写回 translateUrl 后缺陷①经此路径复活，且 fake 通道 observe() 恒落 loading:false 使 R2 spec 无法拦截；修法：maybeAutoRetranslate 增 `frame.loading===true` 早退 + R2 增「extract 不在 loading=true 回调触发」断言）；建议 2 项吸收（settings.spec 破坏面清点入 T42/T43/T44 各行；T45 明确模型行 option 也带 title 全文）。→ 复审（结论随补）。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 1：T39 需抑制条款——navigate() 在 loading=true 边沿**保留 address='observed'**〔electron/frame.ts:141-148 spread current〕，失效钩子与 maybeAutoRetranslate 同回调触发会在**旧文档**上过早重译，run 完成写回 translateUrl 后缺陷①经此路径复活，且 fake 通道 observe() 恒落 loading:false 使 R2 spec 无法拦截；修法：maybeAutoRetranslate 增 `frame.loading===true` 早退 + R2 增「extract 不在 loading=true 回调触发」断言）；建议 2 项吸收（settings.spec 破坏面清点入 T42/T43/T44 各行；T45 明确模型行 option 也带 title 全文）。→ 复审 **APPROVED**（2026-10-09，独立 Agent 第二轮：必改 1 与建议 2 逐点核验吸收到位、无失真；两条非阻塞备注——running 跨 reload 窄窗口自愈路径与 R1 措辞陈旧——后者即 M-1 于阶段 4 处置）。
 
 ## 根因结论（三路摸底，证据已核）
 
@@ -25,7 +25,7 @@
 
 ## 验收条目（R1-R9）
 
-- R1 计划独立审核 APPROVED（一轮）。
+- R1 计划独立审核两轮：NEEDS REVISION（必改 1）→ 修订 → 复审 APPROVED（2026-10-09，结论已补记 header）。
 - R2 T39 spec：done→同 URL 导航（loading→observed）→自动重译二次发生（extract 二次调用），状态经历 done→off→running→done；未启用 flag 的 done 状态归 off 不自动重译；**extract 不在 loading=true 的回调里触发**（审核必改断言：失效边沿回调只失效不触发，触发仅在 observed 且 loading=false 的回调）。
 - R3 T40 spec：running 按钮带 bp-toolBusy/aria-busy；Tooltip label=running 文案且无 shortcutKeys；styles.spec 新类名入白名单。
 - R4 T41 spec：apply 惰性注入含 ['remote','remote.session']。
