@@ -96,26 +96,32 @@ describe('settings section component (T23)', () => {
   })
 
   it('re-renders when the served form publishes a new snapshot', () => {
-    let value: unknown = defaults
-    let cached = snapshotOf(value)
-    const listeners: Array<() => void> = []
-    const form: FormLike = {
-      getSnapshot: () => cached,
-      subscribe: (listener: () => void) => { listeners.push(listener); return () => {} },
-      set: vi.fn(),
-      unset: vi.fn(),
-      mutate: vi.fn((ops: readonly { op: string; path: string[]; value?: unknown }[]) => {
+    // Class shape mirrors the real controller's prototype methods (E-8
+    // prevention clause: closure fakes hide this-binding defects).
+    class ReRenderForm {
+      private cached = snapshotOf(defaults)
+      private readonly listeners = new Set<() => void>()
+      readonly set = vi.fn()
+      readonly unset = vi.fn()
+      readonly mutate = vi.fn((ops: readonly { op: string; path: string[]; value?: unknown }[]) => {
         const op = ops[0]
         if (op?.op === 'set' && op.path.join('.') === 'translate.enabled') {
-          value = { translate: { ...defaults.translate, enabled: op.value as boolean } }
-          cached = snapshotOf(value)
+          this.cached = snapshotOf({ translate: { ...defaults.translate, enabled: op.value as boolean } })
         }
-      }),
+      })
+      getSnapshot(): unknown { return this.cached }
+      subscribe(listener: () => void): () => void {
+        this.listeners.add(listener)
+        return () => { this.listeners.delete(listener) }
+      }
+      publish(): void { for (const listener of [...this.listeners]) listener() }
     }
+    const form = new ReRenderForm()
+    const listeners: Array<() => void> = []
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const control = screen.getByRole('switch', { name: 'settings.translate.title' })
     fireEvent.click(control)
-    act(() => { for (const listener of listeners) listener() })
+    act(() => { form.publish() })
     expect(screen.getByRole('switch', { name: 'settings.translate.title' }).getAttribute('aria-checked')).toBe('false')
   })
 })
