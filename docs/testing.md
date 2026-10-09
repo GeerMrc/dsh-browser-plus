@@ -88,6 +88,20 @@ node -e "global.window={__ModuleLoader__:{load(m){global.__m=m}}}; eval(require(
 
 见 docs/evidence/ 对应任务节与 Session 03 收尾清单（本文件为协议正本，逐条勾选留证）。
 
+### P3 翻译链用户冒烟协议（Session 04 起；装版 alpha.11+）
+
+前置：合并复测清单（evidence/smoke-03-hotfix.md「alpha.10 正式复测合并清单」节 C1-C16）与本节翻译链项一并执行。
+
+1. **全文翻译**：Browser tab 打开一个英文站点（如 example.com 以外的真实内容页）→ 工具栏翻译图标点击 → 三态观察（busy→已译+「文」角标）→ 右键菜单「翻译为简体中文」等价触发 → 快捷键 ⌘⌥T 等价触发（三路径收敛，同一 tab 一次只译一次）。
+2. **还原**：已译态点图标或菜单「还原原文」→ 原文恢复。
+3. **双语模式**：设置 section 翻译模式切「双语」→ 新开 tab 或重新翻译 → 原文+译文并列（span 注入）；模式切换往返（已译页在两种模式间迁移，无二次翻译等待）。
+4. **自动重译**：已开启翻译的 tab 导航新页面 → 自动重新翻译（无需再点）。
+5. **目标语言**：设置切目标语言（auto/显式）→ 新翻译即生效；「随系统语言」跟随 DSH 语言设置。
+6. **供应商**：默认 google-free 免 key 可用；切 deepl 无 key → 错误分类提示（invalid-key 面）；有 key → 真实翻译。
+7. **重启保留**：改设置（模式/语言/供应商）→ 重启应用 → 设置保留（profile cordis.patch.yml diff 留证）；已开启翻译的 tab 重启后恢复加载并自动重译。
+8. **真实站点矩阵**：5 个站点（含 2 个 SPA，如 news/social/docs 类）全文前后截图 + 双语截图 + 模式切换录屏（R4 偏差口径：用户侧执行，入 evidence/T31-T32.md 或新建节）。
+9. **可选 dev-profile**：C16 项（第二 profile 建制实测，非阻塞）。
+
 ## 纪律
 
 每条勾选留证；命令原文 + 实测输出入 evidence；失败按 error-log 四段式登记。

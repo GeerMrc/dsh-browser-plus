@@ -71,6 +71,24 @@
 - **正确**：存在性核验一律 `git ls-tree --name-only HEAD <path>`（或重复 ls 交叉确认）；"缺失"结论必须过 git 树核对才能落盘。
 - **来源**：Session 03 阶段 0（审核 🟡7 误报更正；ls 与 git 树不一致实证）。
 
+### ❌ 不要把五串角色字符串混用（P3 起为五串）
+
+- **错误**：把 wire namespace 写成包名、或把 settings namespace 当 wire namespace 传入 remote 代码。
+- **正确**：五串纪律——npm 包名 `dsh-browser-plus` / patch 行 id（=settings namespace）`dsh-browser-plus` / settings section id `browser-plus` / locale namespace `browserPlus` / **wire namespace（=TypertRemoteService service key）`browserPlusTranslate`**（Session 04 T30 新增角色；wire 契约由 tests/remote-descriptors.spec.ts 机械钉住）。
+- **来源**：Session 04 T35 收尾登记（plan-005 WBS 承诺）。
+
+### ❌ 不要只验本地磁盘产物而漏验 tarball 装运清单
+
+- **错误**：host 半新增本地模块（lib/translate/*.js）后只跑本地 gate（磁盘存在性）就声称可装版——package.json files 白名单未收录，npm pack 装出的副本 MODULE_NOT_FOUND、插件 host 半 inert，且所有本地门禁对它全盲（Session 04 阶段 4 审核 P1 拦截）。
+- **正确**：files 白名单变更与新增产物同 PR；装运面过 npm pack --dry-run 级检查（gate-bundle 已内建 pack 自包含断言：每个 packed host JS 的相对 import 必在装运清单内）。
+- **来源**：Session 04 阶段 4 审核（P1）+ 复审负向判别力实证。
+
+### ❌ 执行者不要跑全量测试（全量唯一责任点=阶段 4 独立 Agent）
+
+- **错误**：执行期任务收尾/修复验证时顺手 `pnpm test` 全量——违反「全量测试唯一责任点=阶段 4，每 session ≤1 次」（Session 03 一发 87/87；Session 04 两发 210/216，同类三连发）。
+- **正确**：执行期验证一律定向子集（`pnpm vitest run <改动 spec 文件>`）；全量只在阶段 4 由独立审核 Agent 亲跑；误跑须 session 记录自曝且不得冒充正式基线。
+- **来源**：Session 04「做了什么」纪律披露节（二连发）。
+
 ### ❌ 不要把未发生的验证写成已完成证据（证据时序纪律）
 
 - **错误**：在文档/注释/提交信息里把"待复测/待跑"的验证预写成已确立的证据（Session 03 hotfix R2：六处把"alpha.9 复测"写成"双证确立"，而落笔时 alpha.9 尚未安装；同轮此前 fc73ae7 计数 8→实 7、c328b3b 计数 4→实 5——同类第三发）。

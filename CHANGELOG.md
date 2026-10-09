@@ -4,6 +4,38 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — P3 翻译子系统（Session 04，M-P3 收官[用户冒烟移交] + 债务 L-8 清偿 + 阶段 4 拦截 P1 装版阻断 + D-5 当场清偿）
+
+**新增**
+- host 翻译 Remote 服务：BrowserPlusTranslateService extends TypertRemoteService（wire namespace `browserPlusTranslate`，SRC Gateway 自动发现），@Remote translate(request, signal)——六错误码分类（rate-limited/network/invalid-key/language-unsupported/batch-invalid/provider-failed）、1s/2s/4s 退避（仅 429/网络）、20s 超时、批量三上限（200 段/2000 字/16000 总）；供应商 google-free（gtx 零 key 逐段并发 5）/deepl（用户 key 整批 POST）（e7c2c21）
+- client 手写 Typert descriptors（零依赖 strict codec + cancellation signal）经 ctx.remote.$mount 惰性挂载；wire 契约 spec 用与官方 Gateway 同源的 Function.toString 解析逐字钉住（e7c2c21）
+- 全文注入引擎：guest 内 IIFE API（TreeWalker 六类子树跳过+空白过滤、Map 注册表稳定标记、分页游标、幂等还原）+ client 编排（60 段/批、进度、中止、防重入）+ webview executeJavaScript/insertCSS 载体通道（182884e）
+- 双语引擎（X2-D1 独立验收）：span[data-bp-tr] 并列插入原文零改动、模式迁移零翻译往返（缓存重应用）、折叠样式钩子交付；guest CSS 自包含常量（382b188）
+- 每 tab 翻译状态与触发链：持久化旗标（enabled+mode，旧快照容忍）、单命令 toggleTranslate 三面收敛（图标/菜单/快捷键）、did-navigate 自动重译（per-tab mode 复用）、重启恢复、禁用设置 no-op（373844c）
+- 翻译设置四行：模式/目标语言（auto 随系统+十语种自述标签）/供应商/DeepL key（脱敏+明文风险文案）；Config 增 provider/deeplKey（volatile，2.5 随批）；即时生效（served form → 逐调用解析）（aefe525）
+- 翻译 UI：工具栏三态图标+模式角标（locale 键）、右键菜单两态条目（目标语言动态注入）、translate.toggle 严格焦点接线（与 nav 共享 helper；X2-D6 清偿）、键位发布泛化（d15be19）
+
+**清偿（2 笔）**
+- L-8🟢 持久化 restoreTarget.url 直达 window.open 不复验 → T34 同 PR 清偿（消费点 parseBrowserAddress 复验；篡改 javascript:/凭据 → 外部钮禁用）（aefe525）
+- D-5（阶段 5 新发现，当场清偿未入账）：持久化 translate.mode 裸插值进 executeJavaScript 串 → 三层修复（engine JSON.stringify 转义 + controller 枚举钳制丢弃 + page-script mode 白名单）（cf8e103）
+
+**治理**
+- 阶段 0：前序审核 PASS 附条件（🟡×4 文档对齐类全处置）；R3 正式复测合并清单 C1-C16 建立（evidence/smoke-03-hotfix.md 单一权威）+ dev-profile 评估落档（机制可行、双实例未验→可选冒烟）
+- 阶段 2 两轮（必改 3：typert-protocol 依赖归属 dependencies 钉 0.2.0-rc.2 等 → APPROVED）；2.5 用户批准 2026-10-09（三点默认决策）
+- **阶段 4 首轮 NEEDS FIX——P1 装版阻断**：tarball files 白名单缺 lib/translate/*.js（本地门禁全盲、装版即 MODULE_NOT_FOUND）→ 修复 d9e5383：白名单增补 + manifest 断言 + gate-bundle pack 自包含检查（npm pack 清单 vs 每个 packed host JS 相对 import；负向判别力经复审者亲验）→ 复审 COMPLETE
+- 阶段 5 交叉验证 COMPLETE（安全 4/5+D-5、契约 4/4、前瞻 3/3、安装态 4/4 副本 cmp ×4 逐字节一致）；dont-do +3（五串纪律/tarball 白名单/执行者禁跑全量）
+
+**诚实标注（遗留项）**
+- 用户冒烟移交（单一权威清单）：evidence/smoke-03-hotfix.md 合并清单 C1-C16（R3 正式复测剩余面+10 项主清单未消化项）+ testing.md「P3 翻译链用户冒烟协议」9 项（三触发等价/还原/双语迁移/自动重译/目标语言/供应商含 DeepL 有无 key/重启保留 profile diff/5 真实站点含 2 SPA 截图录屏/可选 dev-profile）
+- v1 已知限制：SPA 动态插入节点不追译（导航自动重译覆盖）；双语折叠交互 v2（钩子已交付）；navShortcut 键位非响应式/键盘聚焦禁用钮无 tooltip（官方同款，沿 Session 03）；migrate() 仅测试调用（v2 接线）
+- 执行者两次误跑全量 vitest（210/216）——自曝登记，正式基线仍为阶段 4 独立亲跑 210/210；dont-do 根治条目随本棒
+
+**跟踪（观察期）**
+- 测试基线链：127/127 → 218/218（22 文件；阶段 4 正式基线 210/210 + P1 任务绿证 216/216 + D-5 后 218/218）；typecheck/lint/build/gate exit 0（gate 新增 pack 自包含检查）
+- gate pack 检查两条边界观察（副作用 import 形态/'../' 归一）——当前产物形态安全，未来加固点
+- P4 输入：T40 载体 seam 按 SandboxControl 模式加法；L-3 清偿（T40）；T43 viewport.mode 接线时 PUBLISHED_COMMAND_IDS 扩录
+
+---
 ## 2026-10-09 — Session 03 hotfix 第三轮（alpha.9 → alpha.10 [+ 菜单坐标语义四否证定版 + nav 快捷键全链]）
 
 **新增**
