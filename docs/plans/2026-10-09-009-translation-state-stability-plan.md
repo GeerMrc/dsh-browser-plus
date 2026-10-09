@@ -3,7 +3,7 @@
 > 验收契约。本轮为缺陷修复轮（用户报障驱动），不做新功能。
 > 前序：Session 04.7 + hotfix R7（alpha.19）。
 > 2.5：用户报障消息即工单（含治理规范）；计划模式批准待记。
-> 计划审核（阶段 2，独立 Agent）：待跑。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 5：①RC-1 机制归因错误——controller.ts:272 的 abort 是死代码：invalidate 整体被 :269 的 translateUrl!==undefined 守卫先返回，而 translateUrl 在 running 期间恒为 undefined（仅 :253 于 done 时写入，done→off 路径先清），故导航开始时在飞 run **从未被 abort**；真实机制=孤儿 run 打在被销毁文档上，以 engine-page 错误（executeJavaScript reject）或偶发对新文档完成 settle，之后无人再触发。修法=T49 必须显式补「invalidate 无条件 abort 在飞 run（拆开 translateUrl 新鲜度守卫）」+ settle 补触发覆盖 cancelled 与导航后 error 两类 settle；②T49×T50 settle 分流：手动 → 先置 flag off（任何 await 之前）且**不**补触发；导航 → 仅补触发——否则手动取消瞬间 flag 仍 true 会自行触发新 run 与 restoreOriginal 竞态；③userCancelled 必须 per-run（随 translateCancel 重建复位）且双标记（用户 abort 后导航又至）用户优先；④T39 用例描述勘正：其起点是 done、全程无 cancel——真缺口是「导航开始时存在在飞 run」零覆盖；T49 spec① 红构造需 fake 实验室模拟文档销毁（beginNavigation 时 reject 在飞 runInPage/face），且标题保持常量（page-title-updated 是不可靠的晚恢复路径，否则假绿）；⑤T50 破坏面显式化：translate-engine.spec.ts:131 精确 toEqual 因 cancelled 形状加 applied 而破——applied 仅加在 cancelled 形状（其他 error 形状不动，:91/:107/:118 不破）；done 计数从 try 内提出至 run 作用域（engine.ts:101→:129 可见）；手动门是承重墙（导航 cancel 后 restore 会打到新文档必抛）必须有 spec）→ 修订后待复审。
 
 ## 症状（用户原话归纳）
 
@@ -12,9 +12,9 @@
 
 ## 深度审核结论（全部 file:line 在案，代码为 alpha.19 当前态）
 
-### RC-1【S1 主因·确定性竞态】刷新取消在飞 run 后，自动重译错过唯一触发窗
-`maybeAutoRetranslate`（controller.ts:278-287）在 `translation.status === 'running'` 时直接 return。刷新链路：导航开始 → `invalidateTranslationOnNavigationStart` abort 在飞 run（:272）→ **cancel 的 settle 是异步的**（provider 内部多层 await 后才 resolve 为 gateway/cancelled）→ 若新文档 load 完成边沿（did-navigate/did-stop-loading → subscribe 回调）**先于** cancel settle 到达，maybeAutoRetranslate 因 status 仍 'running' 早退；cancel 随后 settle → status off。**此后若无新的 frame 快照变化（标题不变、无进一步事件），重译永不发生** → 用户看到「已翻译状态丢失」。反之旧 run 已 done（无在飞）或 cancel 先 settle → 正常重译 → 「有时能保持」。在飞与否 × 页面加载速度 = 时序彩票，与症状精确吻合。
-**spec 盲区**：T39 用例（controller.spec.ts:360「same-URL reload … auto-retranslates」）的 fake 时序里 cancel settle 先于 load 完成——竞态顺序未被覆盖。
+### RC-1【S1 主因·确定性竞态·审核后重推导】导航从不取消在飞 run；孤儿 run 以错误 settle 后无人再触发
+**原稿归因错误已勘正（审核必改①）**：`invalidateTranslationOnNavigationStart` 的 abort（controller.ts:272）是**死代码**——整个函数被 `:269` 的 `translateUrl !== undefined` 守卫先返回，而 `translateUrl` 仅在 run 完成时写入（:253，同步置 done :254），一切 done→off 路径先清它（:220/:270），且 startTranslation 仅可自 off 进入 ⇒ **status=running 期间 translateUrl 恒为 undefined ⇒ 导航开始时在飞 run 从未被 abort**。真实时序：run 在飞 → 导航开始（旧文档销毁，invalidate 早退、status 仍 running、flag 仍 enabled）→ 新文档 load 完成边沿 → `maybeAutoRetranslate`（:280）因 status=running 早退 → 孤儿 run 随后 settle：**典型**为 engine-page 错误（runInPage/executeJavaScript 对已销毁文档 reject，engine.ts:133——signal 从未 abort，故非 cancelled），status→off；**偶发**为 executeJavaScript 落入新文档上下文而「幸运完成」（=「有时能保持」的另一半）。settle 后若无新 frame 事件（标题不变），**重译永不发生**（page-title-updated 是仅标题变化才有的不可靠晚恢复路径，electron/frame.ts:191-194）。在飞与否 × 文档销毁时机 × 页面速度 = 时序彩票，与症状吻合。
+**spec 盲区（勘正后）**：T39 用例（controller.spec.ts:360）起点为 done、全程无 cancel——「**导航开始时存在在飞 run**」的用例在全套件中零覆盖。
 
 ### RC-2【S2 主因】running 中手动取消：已应用的渐进译文留在页面，且下一次 toggle 变成「重新翻译」而非「还原」
 `toggleTranslate`（controller.ts:200-211）：running → 仅 `translateCancel.abort()`；engine.run 不回滚已 apply 的译文（engine.ts:120 每页 apply 后无 undo）→ settle cancelled → status off。页面停留在半译状态；用户再点图标 → off → `startTranslation`（重新翻译）。用户预期「再按一次=还原原文」落空。T47 渐进上屏（LLM 10 段/批即时上屏；google-free 60 段/页多页）显著放大 running 窗口与半译可见性。
@@ -34,20 +34,21 @@ RC-7 address 门：`maybeAutoRetranslate` 要求 `frame.address === 'observed'`�
 
 ## 任务清单（逐一 TDD，T49→T50→T51→T52→T53）
 
-### T49 settle 补触发 + 手动取消收敛 flag（RC-1 + RC-6 核心）
-- `startTranslation` settle 为 cancelled 时区分取消来源：导航 invalidate（环境变化，flag 保持 enabled）vs 用户手动 toggle（意图停止）。
-- cancelled settle 后**同步补调一次 `maybeAutoRetranslate()`**（此刻 status 已 off；load 已完成则立即重译，未完成则后续边沿自然触发）——单点修复 RC-1 的错过窗。
-- 手动取消：`toggleTranslate` running 分支置 `userCancelled` 标记；settle 时该标记 → flag.enabled=false + persistFlag（与 restoreOriginal 同语义）——修「关不掉的翻译」。
-- 验收 spec（先红）：①两步模拟器——导航开始→load 完成**早于** cancel settle→最终重译成功（现行为红：永不重译）；②手动取消后触发导航完成→不再自动重译（现行为红：自动重译）；③导航取消（非手动）→ settle 后 load 已完成→立即重译。
+### T49 导航取消在飞 run + settle 补触发 + 手动取消收敛 flag（RC-1 + RC-6 核心，审核必改①②③吸收）
+- **显式补缺失的 abort**（审核必改①）：`invalidateTranslationOnNavigationStart` 拆分两个关注点——translateUrl 新鲜度失效（原 :269 守卫内）与**在飞 run 的无条件取消**（status=running 即 `translateCancel.abort()`，不依赖 translateUrl）。此后导航取消真实存在并以 gateway/cancelled settle。
+- settle 分流（审核必改②）：`startTranslation` settle 时按来源分流——**手动**（userCancelled 标记）→ 先置 flag.enabled=false + persistFlag（任何 await 之前），**不**补触发，再走 T50 还原；**导航/其他**（cancelled 或导航后到达的 engine-page 错误）→ 状态收敛为 off 后**同步补调一次 `maybeAutoRetranslate()`**（此刻 flag 仍 enabled；load 已完成则立即重译，未完成则后续边沿自然触发）。
+- userCancelled **per-run**（随 translateCancel 实例重建复位）；双标记（用户 abort 后导航又至、settle 前）**用户优先**（审核必改③）。
+- 验收 spec（先红）：①两步模拟器 + **文档销毁模拟**（beginNavigation 时 reject 在飞 runInPage/face；标题保持常量防 page-title-updated 假绿）——导航开始→load 完成→孤儿 run 以错误 settle→**最终重译成功**（现行为红：永不重译）；②手动取消后触发导航完成→不再自动重译（现行为红）；③（补 abort 后可构造）导航取消 settle 时 load 已完成→settle 补触发立即重译；④双标记用户优先。
 
-### T50 running 中取消 → 还原已应用译文（RC-2）
-- `engine.run` 返回 cancelled 时附带已应用段数（`applied`，done 计数随每页 apply 累积）。
-- `toggleTranslate` running 分支改为：置标记 + abort；settle cancelled 且 `applied > 0` 且来源为手动 → 调 `restoreOriginal()`（还原已应用部分，flag/状态一并收敛）；`applied === 0` → 仅收敛 flag/status。
-- 验收 spec（先红）：running 中（已有 ≥1 页应用）toggle → 页面收到 restore() 且状态 off/flag off；running 早期（未应用）toggle → 无 restore 调用、状态 off。
+### T50 running 中取消 → 还原已应用译文（RC-2，审核必改⑤吸收）
+- `engine.run` 的 done 计数从 try 内提升至 run 作用域（engine.ts:101）；**仅 cancelled 形状**附带 `applied`（其他 error 形状 :91/:107/:118 不动）——translate-engine.spec.ts:131 的精确 toEqual 同步更新（显式破坏面）。
+- `toggleTranslate` running 分支置 userCancelled + abort；settle cancelled 且 `applied > 0` 且**来源为手动** → 调 `restoreOriginal()`（还原已应用部分）；`applied === 0` → 仅收敛 flag/status。**手动门是承重墙**：导航 cancel 后对新文档 restore 必抛（无 __browserPlusTr）且经 T51 会把全新页面置成 done+error——必须有 spec 钉死导航取消绝不走 restore。
+- 语义衔接（审核认可）：手动取消后若 restore 失败（T51 路径）→ done+error——页面确实仍是译文，诚实态；重试入口保留（done 态按钮/菜单可用）。
+- 验收 spec（先红）：running 中（≥1 页已应用）toggle → 页面收到 restore() 且 off/flag off；running 早期（applied=0）toggle → 无 restore、off；导航取消 settle → **无** restore 调用且补触发重译；bilingual 模式取消还原同路径。
 
 ### T51 restore 失败显性化（RC-3）
-- `restoreOriginal`：不再吞错——`engine.restore()` 抛错时 console.warn + 状态**保持 done** 并置 `translation.error`（页面仍是译文的真相，用户可重试或刷新）；成功（含 restored=0）→ off。
-- 验收 spec（先红）：restore reject → 状态仍 done + error 可见；成功 → off；restored 计数进 error 之外的行为断言（不做 UI 面）。
+- `restoreOriginal`：不再吞错——`engine.restore()` 抛错时 console.warn + 状态**保持 done** 并置 `translation.error`；成功（含 restored=0）→ off。**诚实边界（审核补充）**：`translation.error` 当前无 UI 渲染面（仅 frame.error/addressFailure 有）——用户可见信号=角标保持已译态；UI 呈现不在本轮。
+- 验收 spec（先红）：restore reject → 状态仍 done + error 置位；成功 → off。
 
 ### T52 多 tab 隔离契约 spec 组（RC-5 防回归）
 - 同一 `createBrowserPlusControllers` 实例下双 tab fake：A 翻译后 B 的 translation/flag/checkpoint 不受影响；B 无 flag 导航完成不自动翻；A 手动取消后 B 导航完成不触发任何翻译。
