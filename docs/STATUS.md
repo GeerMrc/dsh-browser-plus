@@ -23,12 +23,13 @@
 | 02-a | 2026-10-08 | P1 逻辑与载体层：地址校验/TabState+store/控制器+lease/Electron 载体/占位 body 接线 | ✅ | docs/sessions/2026-10-08-session-02a.md（12 commits；R1-R5 过，R4 交互面待用户冒烟+偏差确认） | 🟢+2（L-5/L-6） |
 | 02-b | 2026-10-08 | P1 UI 与联动：styles ADR-011/官方 parity 工具栏+Title/T15 联动取证/T16 13 面对标 | ✅ | docs/sessions/2026-10-08-session-02b.md（真收官 6d0954c；R1-R5 全 PASS；冒烟 4 项并入 03） | 🟢+1（L-7）🟢−2（L-5 收口/L-6 清偿） |
 | 03 | 2026-10-08 | P2 UX 基础：T20 地址栏聚焦/T21 右键菜单/T22 快捷键框架+冲突矩阵/T23 设置 section/T24 i18n 验收+死键清理/T25 样式 parity 规程 | ✅ | docs/sessions/2026-10-08-session-03.md（10 commits；plan-004 R1-R7 全 PASS；109/109；冒烟 10 项待用户） | 🟢+1（L-8）🟢−1（L-4 T22 清偿） |
+| 04 | 2026-10-09 | P3 翻译子系统：T30 host 服务+供应商/T31 全文引擎/T32 双语引擎（独立验收）/T33 状态三触发/T34 设置行+L-8 清偿/T35 UI 接线+快捷键；吸收 R3 复测剩余面与 🟡×4 | 🚧 | docs/plans/2026-10-09-005-p3-translation-plan.md（阶段 0 处置完成，T30 执行中） | — |
 
 ## 当前位置块
 
-- **当前 session**: 03（✅ 已收官；**hotfix 三轮**：R1→F1-F5；R2→F6；R3 alpha.9 复测→F7 菜单坐标定版〔E-7 四否证判别〕+F8a Tooltip disabled 修复+F8b nav 快捷键全链〔5a47b3c/523c3c3/9df4e03，计划独立审核两轮 APPROVED〕→ alpha.10 用户复测：菜单随鼠标/前进后退提示/快捷键链**用户回报基本符合预期（2026-10-09，非正式接受）**，正式 6 项剩余面（多点位/改键持久化/聊天内不动作等）并入 Session 04 阶段 0 核对——Session 04 启动）
-- **所处里程碑**: M-P3 翻译子系统（下一棒；M-P2 已于 2026-10-08 收官）
-- **上一棒**: Session 03（P2 UX 基础，plan-004 R1-R7 全 PASS）— 记录：docs/sessions/2026-10-08-session-03.md
-- **下一棒**: roadmap 第一个 ⏳ 行 = Session 04（P3 翻译子系统；开工输入 = 用户冒烟结果〔R3 后清单见 evidence/smoke-03-hotfix.md〕+ D-1/L-8 复验债〔D-2 已于 R3-F8b 提升，不再是前置〕〔session 03 记录「未完成/遗留」节〕）
-- **活跃债务**: 🔴×0 🟡×0 🟢×4（L-1/L-3/L-7/L-8）—— 正本：docs/progress/progress-P2.md
-- **更新时间**: 2026-10-08（阶段 6 收尾，三件套原子完成）
+- **当前 session**: 04（🚧 进行中：阶段 0 前序审核 PASS 附条件〔🔴×0 🟡×4 全处置〕→ plan-005 阶段 2 两轮 APPROVED → 2.5 用户批准 2026-10-09〔三点默认决策随批〕→ 阶段 0 处置落地〔合并复测清单 C1-C16 建立 + dev-profile 评估落档 + hotfix 锚点入台账 + L-8 锚点更正〕→ T30-T35 逐一 TDD 执行中）
+- **所处里程碑**: M-P3 翻译子系统（进行中）
+- **上一棒**: Session 03（P2 UX 基础 + hotfix 三轮收官）— 记录：docs/sessions/2026-10-08-session-03.md
+- **下一棒**: 本棒执行中；用户冒烟单一权威清单 = evidence/smoke-03-hotfix.md「alpha.10 正式复测合并清单」节（C1-C16，含翻译链新项收尾时并入）
+- **活跃债务**: 🔴×0 🟡×0 🟢×4（L-1/L-3/L-7/L-8——L-8 本棒 T34 清偿）—— 正本：docs/progress/progress-P3.md
+- **更新时间**: 2026-10-09（Session 04 阶段 0 处置提交；台账行 🚧 启动刷新）

@@ -59,3 +59,30 @@ sync attempt（flushSync 内，瞬时成功必被抢）不闭锁 landed；仅异
 ## 流程改进登记（用户关切）
 
 生产 profile 直装直测的替代方案：独立 dev profile 装版冒烟（dsh CLI 支持 `--profile <name>`；需验证第二 profile 的桌面应用启动路径）——登记为 Session 04 计划期评估项。
+
+**dev-profile 隔离评估结论（Session 04 阶段 0 落档，2026-10-09）**：CLI 机制实证可行——`dsh <name> --from-default-profile desktop` 建制（dsh --help 0.2.0-rc.2：--from-default-profile 从 shipped 模板初始化新 profile）、`dsh plugin --profile <name> add <tarball>` 装版（写入 $DSH_HOME/profiles/<name>/package.json + bundles 列表，与生产 desktop 同机制）、`dsh <name>` 启动。**双实例共存未验**（Electron 单实例锁风险——两 DeepSeek Harness 实例同机并行的数据目录/实例锁行为需实机验证）。处置：Session 04 装版仍走生产 desktop profile（先例已批）；「第二 profile 启动路径实测」列入 Session 04 用户冒烟可选项（非阻塞）。
+
+## alpha.10 正式复测合并清单（Session 04 阶段 0 建立——用户冒烟单一权威载体）
+
+> 口径对齐（Session 04 阶段 0 审核 🟡1 处置）：本节合并 CHANGELOG R3 条目 6 项 + STATUS 位置块口径项（聊天内不动作）+ session-03 记录「未完成/遗留」节 10 项主清单中未被三轮复测消化项，逐条标注覆盖状态；此前 STATUS:29「R3 后清单见本文件」指针落空，本节即为该指针目标。Session 04 收尾冒烟按本清单执行。
+
+| # | 项目 | 来源 | 状态 |
+|---|---|---|---|
+| C1 | 窗口化右键菜单位置随鼠标 | R3 六项① | 口头覆盖（2026-10-09「基本符合预期」，非正式）——待正式留证（截图/勾选）；证伪路径 bp-debug-menu=1 |
+| C2 | 全屏菜单位置 | R3 六项② | 部分（alpha.9 已观察正确）——待正式留证 |
+| C3 | 禁用态四钮悬停 Tooltip（back/forward/空白 reload/禁用 external） | R3 六项③ | 口头覆盖仅 back/forward 面——四钮全态待补 |
+| C4 | Cmd+/ 面板五命令可见、label 本地化、可编辑 | R3 六项④ | 未覆盖（五命令=browserPlus.new/.translate.toggle/.viewport.mode/.nav.back/.nav.forward） |
+| C5 | 页面内/地址栏焦点实按 ⌘[/⌘]（win Alt+←/→、linux Ctrl+[/]）导航生效 | R3 六项⑤ | 未覆盖（端到端实按） |
+| C6 | 改键后新键生效（keybindings 持久化，含重启复验） | R3 六项⑥ | 未覆盖 |
+| C7 | 聊天输入框内打字按导航键不动作（严格焦点负面用例） | STATUS:29 口径（CHANGELOG 六项缺——本节对齐补入） | 未覆盖 |
+| C8 | 02-b 主清单①：工具栏样式视觉对照（官方侧截图并排） | session-03:50 | 未覆盖 |
+| C9 | 02-b 主清单②：页内 _blank 链接转新 tab | session-03:50 | 未覆盖 |
+| C10 | 02-b 主清单③：重开应用恢复卡（上次页面标题+恢复按钮） | session-03:50 | 未覆盖 |
+| C11 | 02-b 主清单④：Cmd+R 重载 + Tooltip | session-03:50 | 未覆盖 |
+| C12 | 03 主清单⑧：设置 section 展示 + enabled 改动 profile cordis.patch.yml diff | session-03:50 | 未覆盖 |
+| C13 | 03 主清单⑨：zh↔en 语言切换全 UI 即时生效 + 双语截图 | session-03:50 | 未覆盖 |
+| C14 | 03 主清单⑩：T21 菜单/T23 设置对照截图（T25 规程） | session-03:50 | 未覆盖 |
+| C15 | E-7 坐标语义第二证正式留证（用户口头已记，2026-10-09） | session-03:84 挂账 | 口头覆盖——正式留证随 C1 勾选 |
+| C16 | dev-profile 第二 profile 启动路径实测（可选，非阻塞） | 本文件流程改进登记 | 未覆盖（可选） |
+
+勘误登记（Session 04 阶段 0，🟡2 处置）：session-03 记录「下一 Session 启动指令」节（:64）载荷为旧口径（「用户冒烟 10 项结果 + D-1/L-8 复验债 + D-2 P4 前置注记」）——其中 D-2 已于 R3-F8b 提升清偿（同记录 :52 删除线；STATUS 侧 205d3d3 已更正）、冒烟口径已演进为本节合并清单；历史记录不改原文，实际启动指令以用户粘贴的当期版本（含「R3 正式复测 6 项剩余面 + L-8 复验债 + dev-profile 隔离评估」）为准。

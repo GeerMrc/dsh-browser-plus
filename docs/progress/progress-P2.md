@@ -1,6 +1,6 @@
 # Progress — M-P2 UX 基础
 
-> 2026-10-08 新开（Session 03）。前序文件：`docs/progress/progress-P1.md`（M-P1 已收官冻结只读；未清偿债务 L-1/L-3/L-4/L-7 迁移至本台账）。
+> 2026-10-08 新开（Session 03）；2026-10-09 冻结只读（Session 04 阶段 0）——未清偿债务 L-1/L-3/L-7/L-8 迁移至 `docs/progress/progress-P3.md`（L-8 锚点随迁更正为消费点 external.ts:7-9 + BrowserPlusBody.tsx:142/:179）；hotfix 三轮验证锚点补行于 P3 台账（阶段 0 审核 🟡3 处置）。前序文件：`docs/progress/progress-P1.md`（M-P1 已收官冻结只读）。
 > 验收契约：03 = `docs/plans/2026-10-08-004-p2-ux-basics-plan.md` R1-R7。
 
 ## 里程碑
