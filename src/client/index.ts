@@ -17,9 +17,10 @@ import { en, zh } from './locales.ts'
 import { registerBrowserPlusSettings } from './settings.ts'
 import { registerBrowserPlusShortcuts, type BrowserPlusShortcutLabel } from './shortcuts.ts'
 import { createTranslateGate, mountBrowserPlusTranslate } from './remote-translate.ts'
-import { createBrowserPlusControllers, type BrowserPlusInjected } from './browser/controller.ts'
+import { createBrowserPlusControllers, type BrowserPlusInjected, type BrowserPlusTranslateDeps } from './browser/controller.ts'
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
+import { resolveTranslateSettings } from './translate/settings.ts'
 import { createElectronPlusPage } from './electron/pages.ts'
 import { browserPlusWorkspace } from './electron/workspace.ts'
 
@@ -52,6 +53,12 @@ export function apply(ctx: Context): void {
   const desktop = carrier?.protocolVersion === 1 && carrier.browser !== undefined ? carrier.browser : undefined
   const store = createBrowserPlusStore()
   const openTabs = ctx.sidebarRight.openTabs
+  // T33: every controller occurrence reads the face and settings live; T34
+  // swaps the defaults-only config view for the configForm snapshot.
+  const translateDeps: BrowserPlusTranslateDeps = {
+    face: translate.gate.face,
+    settings: () => resolveTranslateSettings(ctx.locale.getLocale().active, undefined),
+  }
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-browser-plus.copy')
   ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserPlusDefinition(t), keepMounted: desktop !== undefined }), 'dsh-browser-plus.type')
   const installFrames = (scope: Context, factory: (sessionId: string) => BrowserPlusPageFactory): void => {
@@ -69,7 +76,7 @@ export function apply(ctx: Context): void {
           return existing
         }
         const controller = Object.assign(createBrowserPlusControllers(actions as BoundActions<BrowserPlusStore>, factory(sessionId),
-          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId)),
+          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId), translateDeps),
         { navShortcut: (id: string) => navShortcutStore.getSnapshot()[id] })
         navRegistry.set(sessionId, controller)
         return controller

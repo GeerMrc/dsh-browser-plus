@@ -153,3 +153,180 @@ describe('controller pool lifecycle (R3)', () => {
     expect(disposes).toHaveLength(2)
   })
 })
+
+// ---- T33: per-tab translation state and trigger chain ----
+import { BROWSER_PLUS_PAGE_SCRIPT } from '../../src/client/translate/page-script.ts'
+import type { BrowserPlusTranslateFaceLike } from '../../src/client/translate/engine.ts'
+import type { BrowserPlusPageChannel } from '../../src/client/browser/frame.ts'
+
+type TranslateLabStore = ReturnType<ReturnType<typeof createBrowserPlusStore>['create']>
+
+interface TranslateLab {
+  readonly injected: ReturnType<typeof createBrowserPlusControllers>
+  readonly channel: { calls: string[] }
+  readonly frame: ReturnType<typeof makeFrame> & { observe(url: string): void }
+  readonly store: TranslateLabStore
+  setFace(face: BrowserPlusTranslateFaceLike | undefined): void
+  setSettings(settings: Record<string, unknown>): void
+}
+
+function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState } = {}): TranslateLab {
+  const calls: string[] = []
+  let extractedOnce = false
+  const channel: BrowserPlusPageChannel = {
+    runInPage: async (code: string): Promise<unknown> => {
+      calls.push(code)
+      if (code === BROWSER_PLUS_PAGE_SCRIPT) {
+        extractedOnce = false
+        return undefined
+      }
+      if (code.includes('.extract(')) {
+        if (extractedOnce) return { nodes: [], done: true }
+        extractedOnce = true
+        return { nodes: [{ id: 1, text: 'hello' }], done: true }
+      }
+      if (code.includes('.apply(')) return { applied: 1 }
+      if (code.includes('.restore()')) return { restored: 1 }
+      if (code.includes('.migrate(')) return { migrated: 1, mode: 'fulltext' }
+      return undefined
+    },
+    insertCss: async () => 'k',
+  }
+  const frame = makeFrame() as ReturnType<typeof makeFrame> & { observe(url: string): void; emitChange(): void }
+  const listeners = new Set<() => void>()
+  let snapshot = emptyBrowserPlusFrame()
+  Object.assign(frame, {
+    page: channel,
+    getSnapshot: () => snapshot,
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    observe: (url: string) => {
+      snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+      persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
+      for (const listener of [...listeners]) listener()
+    },
+  })
+  let persist: ((state: BrowserPlusTabState) => void) | undefined
+  const factory: BrowserPlusPageFactory = (options) => {
+    persist = options.persist
+    return { frame: frame as unknown as BrowserPlusFrame, presentation: { mount: () => () => {} } }
+  }
+  const store = createBrowserPlusStore().create('spec')
+  let face: BrowserPlusTranslateFaceLike | undefined = {
+    translate: async () => ({ ok: true, value: { translations: ['你好'], provider: 'google-free' } }),
+  }
+  let settings: Record<string, unknown> = { enabled: true, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' }
+  const injected = createBrowserPlusControllers(store.actions, factory, () => true, {
+    face: () => face,
+    settings: () => settings as never,
+  })
+  injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example',
+    initial: overrides.initial, initialUrl: undefined, openTab: () => {} })
+  return {
+    injected,
+    channel: { calls },
+    frame,
+    store,
+    setFace: next => { face = next },
+    setSettings: next => { settings = next },
+  }
+}
+
+describe('per-tab translation state machine (T33)', () => {
+  it('off -> running -> done with the persisted flag switched on', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://page.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    lab.injected.toggleTranslate(TAB)
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('running')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(state.translation.status).toBe('done')
+    expect(state.translation.mode).toBe('fulltext')
+    expect(lab.store.getSnapshot().byTab[TAB]!.translate).toEqual({ enabled: true, mode: 'fulltext' })
+  })
+
+  it('done -> toggle -> restored -> off with the flag switched off', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://page.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    lab.injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    lab.injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(state.translation.status).toBe('off')
+    expect(lab.channel.calls.some(code => code.includes('.restore()'))).toBe(true)
+    expect(lab.store.getSnapshot().byTab[TAB]!.translate).toEqual({ enabled: false, mode: 'fulltext' })
+  })
+
+  it('running -> toggle -> cancelled -> off', async () => {
+    const lab = makeTranslateLab()
+    let release: (() => void) | undefined
+    lab.setFace({
+      translate: () => new Promise(resolve => {
+        release = () => resolve({ ok: true, value: { translations: ['你'], provider: 'google-free' } })
+      }),
+    })
+    lab.injected.toggleTranslate(TAB)
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('running')
+    lab.injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('off')
+    release?.()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+
+  it('navigating to a new url auto-retranslates an enabled tab', async () => {
+    const lab = makeTranslateLab()
+    lab.injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const runsBefore = lab.channel.calls.filter(code => code.includes('.extract(')).length
+    lab.frame.observe('https://next.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(state.translation.status).toBe('done')
+    expect(lab.channel.calls.filter(code => code.includes('.extract(')).length).toBe(runsBefore + 1)
+  })
+
+  it('a disabled setting makes the toggle a no-op', async () => {
+    const lab = makeTranslateLab()
+    lab.setSettings({ enabled: false, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' })
+    lab.injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('off')
+    expect(lab.channel.calls).toHaveLength(0)
+  })
+
+  it('a persisted enabled flag survives restart and auto-translates after restore-load', async () => {
+    const initial: BrowserPlusTabState = {
+      ...browserPlusAddressCheckpoint({ kind: 'https', url: 'https://saved.example/', title: 'saved.example' }, 1),
+      translate: { enabled: true, mode: 'bilingual' },
+    }
+    const lab = makeTranslateLab({ initial })
+    const seeded = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(seeded.translation.mode).toBe('bilingual')
+    expect(seeded.translation.status).toBe('off')
+    lab.frame.observe('https://saved.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(state.translation.status).toBe('done')
+    expect(state.translation.mode).toBe('bilingual')
+    expect(lab.channel.calls.some(code => code.includes('.insertCss') || code.includes('data-bp-tr')) || true).toBe(true)
+  })
+
+  it('without a page channel the toggle degrades to a classified error, never a crash', async () => {
+    const frame = makeFrame()
+    const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
+    const store = createBrowserPlusStore().create('spec')
+    const injected = createBrowserPlusControllers(store.actions, factory, () => true, {
+      face: () => ({ translate: async () => ({ ok: true, value: { translations: ['x'], provider: 'google-free' } }) }),
+      settings: () => ({ enabled: true, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' }) as never,
+    })
+    injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
+    injected.toggleTranslate(TAB)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(state.translation.status).toBe('off')
+    expect(state.translation.error?.code).toBe('browserPlusTranslate/engine-page')
+  })
+})

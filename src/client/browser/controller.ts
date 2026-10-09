@@ -5,9 +5,33 @@ import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusFrameState } from './frame.ts'
 import type { BrowserPlusHostPoint } from './menu.ts'
 import type { BrowserPlusPage, BrowserPlusPageFactory } from './page.ts'
-import { currentBrowserPlusTarget, type BrowserPlusTabState } from './persistence.ts'
+import { currentBrowserPlusTarget, type BrowserPlusTabState, type BrowserPlusTranslateTabFlag } from './persistence.ts'
 import type { BrowserPlusStore } from './store.ts'
 import { parseBrowserAddress, type BrowserPlusAddressFailure, type BrowserPlusTarget } from './url.ts'
+import { BrowserPlusTranslateEngine, type BrowserPlusTranslateFaceLike } from '../translate/engine.ts'
+
+/** Client-resolved translation settings read live at every invocation (T34 feeds the form). */
+export interface BrowserPlusTranslateClientSettings {
+  readonly enabled: boolean
+  readonly mode: 'fulltext' | 'bilingual'
+  readonly target: string
+  readonly provider: 'google-free' | 'deepl'
+  readonly deeplKey?: string
+}
+
+/** Translation dependencies injected into every controller occurrence. */
+export interface BrowserPlusTranslateDeps {
+  readonly face: () => BrowserPlusTranslateFaceLike | undefined
+  readonly settings: () => BrowserPlusTranslateClientSettings
+}
+
+/** Live per-tab translation status (transient; the flag persists separately). */
+export interface BrowserPlusTranslationState {
+  readonly status: 'off' | 'running' | 'done'
+  readonly mode: 'fulltext' | 'bilingual'
+  readonly progress: { readonly done: number; readonly total: number | undefined } | undefined
+  readonly error: { readonly code: string; readonly message: string } | undefined
+}
 
 /** Live tab state; navigation comes from its provider and draft validation stays local. */
 export interface BrowserPlusControllerState {
@@ -16,6 +40,7 @@ export interface BrowserPlusControllerState {
   readonly restoreTarget: BrowserPlusTarget | undefined
   readonly addressFailure: BrowserPlusAddressFailure | undefined
   readonly addressRevision: number
+  readonly translation: BrowserPlusTranslationState
 }
 
 /** Construction inputs for one tab occurrence. */
@@ -27,6 +52,8 @@ export interface BrowserPlusControllerOptions {
   readonly actions: BoundActions<BrowserPlusStore>
   readonly createPage: BrowserPlusPageFactory
   readonly openTab: (url: string) => void
+  /** Translation face and settings; absent deps disable translation commands. */
+  readonly translate?: BrowserPlusTranslateDeps
 }
 
 /** Owns input validation and page lifetime without inspecting the carrier type. */
@@ -41,17 +68,24 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   private disposal: Promise<void> | undefined
   private readonly abort = (): void => { void this.dispose() }
   private readonly contextMenuListeners = new Set<(point: BrowserPlusHostPoint) => void>()
+  private translateFlag: BrowserPlusTranslateTabFlag | undefined
+  private translateCancel: AbortController | undefined
+  private translateUrl: string | undefined
+  private readonly translateEngine: BrowserPlusTranslateEngine | undefined
+  private readonly translateDeps: BrowserPlusTranslateDeps | undefined
 
-  /** @param options - identity, persistence, page factory and source-tab navigation. */
+  /** @param options - identity, persistence, page factory, source-tab navigation, and translation deps. */
   constructor(private readonly options: BrowserPlusControllerOptions) {
     this.actions = options.actions
     this.checkpoint = options.initial
+    this.translateFlag = options.initial?.translate
+    this.translateDeps = options.translate
     this.page = options.createPage({
       initial: options.initial,
       persist: (state) => {
         if (this.disposed) return
         this.checkpoint = state
-        this.actions.replace(options.tabId, state)
+        this.actions.replace(options.tabId, this.withTranslateFlag(state))
       },
       openRequested: (value) => {
         if (this.disposed) return
@@ -64,8 +98,15 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
         for (const listener of this.contextMenuListeners) listener(point)
       },
     })
-    this.store = createSnapshotStore({ frame: this.page.frame.getSnapshot(),
-      restoreTarget: currentBrowserPlusTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0 })
+    const channel = this.page.frame.page
+    if (this.translateDeps !== undefined && channel !== undefined) {
+      this.translateEngine = new BrowserPlusTranslateEngine(channel, this.translateDeps.face)
+    }
+    this.store = createSnapshotStore({
+      frame: this.page.frame.getSnapshot(),
+      restoreTarget: currentBrowserPlusTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0,
+      translation: { status: 'off', mode: this.translateFlag?.mode ?? 'fulltext', progress: undefined, error: undefined },
+    })
     this.unsubscribe = this.page.frame.subscribe(() => {
       if (this.disposed) return
       const current = this.store.getSnapshot()
@@ -73,7 +114,9 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       const changed = frame.target?.url !== current.frame.target?.url
       this.store.set({ frame, restoreTarget: frame.target === undefined ? currentBrowserPlusTarget(this.checkpoint) : undefined,
         addressFailure: changed ? undefined : current.addressFailure,
-        addressRevision: current.addressRevision + Number(changed) })
+        addressRevision: current.addressRevision + Number(changed),
+        translation: current.translation })
+      this.maybeAutoRetranslate()
     })
     options.signal.addEventListener('abort', this.abort, { once: true })
   }
@@ -141,6 +184,94 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   }
 
   /**
+   * The single translation trigger every surface converges on (T33): off →
+   * running, running → cancel, done → restore. A disabled setting is a no-op.
+   */
+  toggleTranslate(): void {
+    const current = this.store.getSnapshot().translation
+    if (current.status === 'running') {
+      this.translateCancel?.abort()
+      return
+    }
+    if (current.status === 'done') {
+      void this.restoreOriginal()
+      return
+    }
+    void this.startTranslation(this.translateDeps?.settings().mode ?? 'fulltext')
+  }
+
+  /** Revert the current document to its originals and switch the flag off. */
+  async restoreOriginal(): Promise<void> {
+    const engine = this.translateEngine
+    if (engine !== undefined) {
+      try { await engine.restore() } catch { /* the guest may already be gone */ }
+    }
+    this.translateFlag = { enabled: false, mode: this.store.getSnapshot().translation.mode }
+    this.translateUrl = undefined
+    this.setTranslation({ status: 'off', mode: this.translateFlag.mode, progress: undefined, error: undefined })
+    this.persistFlag()
+  }
+
+  /**
+   * Run one translation pass. Explicit triggers use the live settings mode;
+   * automatic re-translations reuse the tab's persisted mode (T33 restart
+   * semantics: the tab keeps the layout it was translated with).
+   * @param mode - layout mode for this pass.
+   */
+  private async startTranslation(mode: 'fulltext' | 'bilingual'): Promise<void> {
+    const deps = this.translateDeps
+    const engine = this.translateEngine
+    if (deps === undefined || engine === undefined) {
+      this.setTranslation({ ...this.store.getSnapshot().translation, status: 'off',
+        error: { code: 'browserPlusTranslate/engine-page', message: 'this tab has no live page channel' } })
+      return
+    }
+    const settings = deps.settings()
+    if (!settings.enabled) return
+    this.translateFlag = { enabled: true, mode }
+    this.translateCancel = new AbortController()
+    this.setTranslation({ status: 'running', mode, progress: undefined, error: undefined })
+    this.persistFlag()
+    const result = await engine.run(mode, settings, {
+      onProgress: progress => {
+        if (this.disposed) return
+        this.setTranslation({ ...this.store.getSnapshot().translation, progress })
+      },
+    }, this.translateCancel.signal)
+    if (this.disposed) return
+    if (result.ok) {
+      this.translateUrl = this.store.getSnapshot().frame.target?.url
+      this.setTranslation({ status: 'done', mode, progress: { done: result.segments, total: result.segments }, error: undefined })
+    } else {
+      const cancelled = result.error.code === 'gateway/cancelled'
+      this.setTranslation({ status: 'off', mode, progress: undefined, error: cancelled ? undefined : result.error })
+    }
+  }
+
+  private maybeAutoRetranslate(): void {
+    if (this.translateFlag?.enabled !== true) return
+    if (this.store.getSnapshot().translation.status === 'running') return
+    if (this.translateEngine === undefined) return
+    const frame = this.store.getSnapshot().frame
+    if (frame.target === undefined || frame.address !== 'observed') return
+    if (frame.target.url === this.translateUrl) return
+    void this.startTranslation(this.translateFlag.mode)
+  }
+
+  private setTranslation(translation: BrowserPlusTranslationState): void {
+    this.store.set({ ...this.store.getSnapshot(), translation })
+  }
+
+  private withTranslateFlag(state: BrowserPlusTabState): BrowserPlusTabState {
+    return this.translateFlag === undefined ? state : { ...state, translate: this.translateFlag }
+  }
+
+  private persistFlag(): void {
+    if (this.disposed || this.checkpoint === undefined) return
+    this.actions.replace(this.options.tabId, this.withTranslateFlag(this.checkpoint))
+  }
+
+  /**
    * Redirect future checkpoint writes to a replacement Session binding.
    * @param actions - replacement persistence writer.
    */
@@ -160,7 +291,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   }
 
   private publishSaved(): void {
-    if (this.checkpoint !== undefined) this.actions.replace(this.options.tabId, this.checkpoint)
+    if (this.checkpoint !== undefined) this.actions.replace(this.options.tabId, this.withTranslateFlag(this.checkpoint))
   }
 
   private addressFailed(reason: BrowserPlusAddressFailure): void {
@@ -203,12 +334,16 @@ export interface BrowserPlusInjected {
   restore(tabId: TabId): void
   /** @param tabId - owning tab. */
   goBack(tabId: TabId): void
-  /** @param tabId - owning tab. */
+  /** @param tabId - tab whose saved address the user requested to restore. */
   goForward(tabId: TabId): void
   /** Restore a saved address or reload its page. @param tabId - owning tab. */
   reload(tabId: TabId): void
   /** @param tabId - owning tab. @param listener - right-click host point. @returns unsubscribe callback. */
   onContextMenu(tabId: TabId, listener: (point: BrowserPlusHostPoint) => void): () => void
+  /** The single translation trigger (toolbar icon / menu entry / shortcut all land here). @param tabId - owning tab. */
+  toggleTranslate(tabId: TabId): void
+  /** Revert translations and disable re-translation for the tab. @param tabId - owning tab. */
+  restoreOriginal(tabId: TabId): void
   /** Effective key labels from the shortcuts catalog, when served (tooltips and menu entries). */
   navShortcut?(id: string): { readonly keys: readonly string[]; readonly aria?: string } | undefined
 }
@@ -218,10 +353,11 @@ export interface BrowserPlusInjected {
  * @param actions - persisted view-state writer.
  * @param createPage - composition-selected provider.
  * @param isTabOpen - authoritative layout membership, independent of mounted bodies and plugin lifetime.
+ * @param translate - face and settings deps flowing into every occurrence.
  * @returns tab callbacks.
  */
 export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusStore>, createPage: BrowserPlusPageFactory,
-  isTabOpen: (tabId: TabId) => boolean): BrowserPlusInjected {
+  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps): BrowserPlusInjected {
   let currentActions = actions
   const controllers = new Map<TabId, {
     readonly signal: AbortSignal
@@ -240,7 +376,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
           held.signal.removeEventListener('abort', held.forget)
           void held.controller.dispose()
         }
-        const created = new BrowserPlusController({ ...request, actions: currentActions, createPage })
+        const created = new BrowserPlusController({ ...request, actions: currentActions, createPage, ...(translate === undefined ? {} : { translate }) })
         const forget = (): void => {
           controllers.delete(tabId)
           // Plugin unload also aborts occurrences; only layout removal deletes saved navigation.
@@ -272,5 +408,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     goForward: (id) => { controller(id)?.goForward() },
     reload: (id) => { controller(id)?.reload() },
     onContextMenu: (id, listener) => controller(id)?.onContextMenu(listener) ?? (() => {}),
+    toggleTranslate: (id) => { controller(id)?.toggleTranslate() },
+    restoreOriginal: (id) => { void controller(id)?.restoreOriginal() },
   }
 }

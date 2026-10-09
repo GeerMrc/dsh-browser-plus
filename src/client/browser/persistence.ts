@@ -21,6 +21,14 @@ export interface BrowserPlusTabState {
   readonly request: { readonly revision: number; readonly target: BrowserPlusTarget } | undefined
   readonly navigation: BrowserPlusNavigationStatus
   readonly failure: BrowserPlusFailure | undefined
+  /** Per-tab translation preference (T33); absent in pre-P3 snapshots. */
+  readonly translate?: BrowserPlusTranslateTabFlag
+}
+
+/** Per-tab translation preference: once enabled, navigations re-translate. */
+export interface BrowserPlusTranslateTabFlag {
+  readonly enabled: boolean
+  readonly mode: 'fulltext' | 'bilingual'
 }
 
 /**
