@@ -107,10 +107,10 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         </select>
       </div>
     </section>
-    <section className={css.setting}>
+    {translate?.provider === 'dsh-llm' ? <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.translate.model.title')}</h3>
-        <p className={css.settingDesc}>{translate?.provider === 'dsh-llm' ? t('settings.translate.model.cost') : t('settings.translate.model.hint')}</p>
+        <p className={css.settingDesc}>{models !== undefined && models.length === 0 ? t('settings.translate.model.hint') : t('settings.translate.model.cost')}</p>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.model.title')}
@@ -120,8 +120,8 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           {(models ?? []).map(model => <option key={model.value} value={model.value}>{model.label}</option>)}
         </select>
       </div>
-    </section>
-    <section className={css.setting}>
+    </section> : null}
+    {translate?.provider === 'deepl' ? <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.translate.key.title')}</h3>
         <p className={css.settingDesc}>{t('settings.translate.key.warning')}</p>
@@ -131,7 +131,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           disabled={!snapshot.writable}
           onChange={(value) => { setTranslateField(form, 'deeplKey', value) }} />
       </div>
-    </section>
+    </section> : null}
     <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.reset.title')}</h3>

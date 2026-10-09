@@ -202,15 +202,15 @@ describe('settings section component (T34 rows)', () => {
     }
   }
 
-  it('renders the four new rows: mode, target language, provider, deepl key', () => {
+  it('renders the always-on rows; the key row appears only under deepl (T42)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     expect(screen.getByText('settings.translate.mode.title')).not.toBeNull()
     expect(screen.getByText('settings.translate.target.title')).not.toBeNull()
     expect(screen.getByText('settings.translate.provider.title')).not.toBeNull()
-    expect(screen.getByText('settings.translate.key.title')).not.toBeNull()
-    // plaintext risk warning ships beside the key input
-    expect(screen.getByText('settings.translate.key.warning')).not.toBeNull()
+    // default provider (google-free) hides both conditional rows
+    expect(screen.queryByText('settings.translate.key.title')).toBeNull()
+    expect(screen.queryByText('settings.translate.model.title')).toBeNull()
   })
 
   it('the mode switcher reflects the snapshot and writes translate.mode', () => {
@@ -232,7 +232,7 @@ describe('settings section component (T34 rows)', () => {
   })
 
   it('the provider select writes translate.provider and the key input writes translate.deeplKey', () => {
-    const form = makeForm()
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
     fireEvent.change(provider, { target: { value: 'deepl' } })
@@ -268,7 +268,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
   } } } }
 
   it('every control write is a mutate op with a multi-segment volatile path', () => {
-    const form = makeForm()
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
     render(<BrowserPlusSettingsSection {...({
       close: vi.fn(),
       loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
@@ -357,9 +357,45 @@ describe('provider options (T37+T38)', () => {
   })
 })
 
+describe('conditional provider config rows (T42: gated by provider selection)', () => {
+  const renderWith = async (provider: string) => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider } })
+    const output = render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    return output
+  }
+
+  it('deepl shows the key row and hides the model row', async () => {
+    await renderWith('deepl')
+    expect(screen.queryByLabelText('settings.translate.key.title')).not.toBeNull()
+    expect(screen.queryByLabelText('settings.translate.model.title')).toBeNull()
+  })
+
+  it('dsh-llm shows the model row and hides the key row', async () => {
+    await renderWith('dsh-llm')
+    expect(screen.queryByLabelText('settings.translate.model.title')).not.toBeNull()
+    expect(screen.queryByLabelText('settings.translate.key.title')).toBeNull()
+  })
+
+  it('auto, google-free, and bing-free show neither row', async () => {
+    for (const provider of ['auto', 'google-free', 'bing-free']) {
+      const output = await renderWith(provider)
+      expect(screen.queryByLabelText('settings.translate.key.title')).toBeNull()
+      expect(screen.queryByLabelText('settings.translate.model.title')).toBeNull()
+      cleanup()
+      void output
+    }
+  })
+})
+
 describe('model row (T38: dsh-llm model picker)', () => {
   const renderSection = (props: { loadModels: () => Promise<readonly { value: string; label: string }[]>; provider?: string; llmModel?: string }) => {
-    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: props.provider ?? defaults.translate.provider, llmModel: props.llmModel ?? '' } })
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: props.provider ?? 'dsh-llm', llmModel: props.llmModel ?? '' } })
     const output = render(<BrowserPlusSettingsSection {...({
       close: vi.fn(),
       loadModels: props.loadModels,
@@ -395,7 +431,7 @@ describe('model row (T38: dsh-llm model picker)', () => {
   })
 
   it('a model selection writes translate.llmModel through a multi-segment mutate op', async () => {
-    const form = makeForm()
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'dsh-llm' } })
     render(<BrowserPlusSettingsSection {...({
       close: vi.fn(),
       loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
