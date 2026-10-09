@@ -19,10 +19,13 @@ function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-/** gtx dt=t body: the first element is a list of [translated, original, ...] pairs. */
+/** translate_a/t body: a flat string array, one translation per q, index-aligned. */
 function gtxBody(translated: readonly string[]): unknown {
-  return [translated.map(text => [text, 'src', null, null, 1])]
+  return [...translated]
 }
+
+/** Count q= parameters in one issued request URL. */
+const qCount = (url: string): number => (url.match(/[?&]q=/g) ?? []).length
 
 function deeplBody(translated: readonly string[]): unknown {
   return { translations: translated.map(text => ({ detected_source_language: 'EN', text })) }
@@ -47,22 +50,36 @@ describe('protocol constants (plan-005 T30)', () => {
   })
 })
 
-describe('google-free provider (mock HTTP)', () => {
-  it('sends one gtx request per segment and joins the translated pairs', async () => {
+describe('google-free provider (mock HTTP, T36 batching)', () => {
+  it('batches segments as repeated q params on the /t endpoint and maps the flat array by index', async () => {
     const calls: FetchCall[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-      calls.push({ input, init })
-      return jsonResponse(200, gtxBody(['你好']))
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      const url = String(input)
+      const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+      return jsonResponse(200, gtxBody(segments.map(segment => `zh(${segment})`)))
     }))
     const provider = createGoogleFreeProvider()
-    const result = await provider.translate({ segments: ['hello', 'world'], target: 'zh-CN' }, new AbortController().signal)
-    expect(result).toEqual(['你好', '你好'])
-    expect(calls).toHaveLength(2)
+    const result = await provider.translate({ segments: ['hello', 'world', 'again'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['zh(hello)', 'zh(world)', 'zh(again)'])
+    expect(calls).toHaveLength(1)
     const url = String(calls[0]!.input)
     expect(url.startsWith(GOOGLE_FREE_ENDPOINT)).toBe(true)
+    expect(url).toContain('translate_a/t')
     expect(url).toContain('client=gtx')
     expect(url).toContain('tl=zh-CN')
-    expect(url).toContain(`q=${encodeURIComponent('hello')}`)
+    expect(qCount(url)).toBe(3)
+  })
+
+  it('parses the live gtx pair shape ([translation, detectedLang]) — observed against the real endpoint', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      return jsonResponse(200, [['你好', 'en'], ['非常感谢', 'en']])
+    }))
+    const result = await createGoogleFreeProvider().translate({ segments: ['hello', 'thank you'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['你好', '非常感谢'])
+    expect(calls).toHaveLength(1)
   })
 
   it('honors an explicit source language as sl', async () => {
@@ -75,16 +92,82 @@ describe('google-free provider (mock HTTP)', () => {
     expect(String(calls[0]!.input)).toContain('sl=en')
   })
 
-  it('retries a 429 once and succeeds after the first backoff delay', async () => {
+  it('caps batches at 25 segments: 60 short segments issue at most 3 requests', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      const url = String(input)
+      const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+      return jsonResponse(200, gtxBody(segments.map(segment => `t-${segment}`)))
+    }))
+    const segments = Array.from({ length: 60 }, (_, index) => `segment ${String(index)}`)
+    const result = await createGoogleFreeProvider().translate({ segments, target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(segments.map(segment => `t-${segment}`))
+    expect(calls.length).toBeLessThanOrEqual(3)
+    expect(calls.every(call => qCount(String(call.input)) <= 25)).toBe(true)
+  })
+
+  it('splits batches by the post-encoding URL budget (CJK expansion)', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      const url = String(input)
+      const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+      return jsonResponse(200, gtxBody(segments.map(segment => `译${segment.slice(0, 2)}`)))
+    }))
+    // 10 CJK segments x 120 chars: encoded each ~1080 chars; a 7000-char budget forces ~5 per batch -> >=2 requests
+    const segments = Array.from({ length: 10 }, () => '内容'.repeat(60))
+    await createGoogleFreeProvider().translate({ segments, target: 'zh-CN' }, new AbortController().signal)
+    expect(calls.length).toBeGreaterThanOrEqual(2)
+    expect(calls.every(call => String(call.input).length <= 7000)).toBe(true)
+    expect(calls.every(call => qCount(String(call.input)) <= 25)).toBe(true)
+  })
+
+  it('folds a misaligned batch by splitting it and keeps index alignment', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      const url = String(input)
+      const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+      // Misalign only the first multi-segment batch (4 q -> 3 results); single-q and later halves align.
+      if (segments.length === 4) return jsonResponse(200, gtxBody(['a', 'b', 'c']))
+      return jsonResponse(200, gtxBody(segments.map(segment => `zh(${segment})`)))
+    }))
+    const result = await createGoogleFreeProvider().translate({ segments: ['s1', 's2', 's3', 's4'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['zh(s1)', 'zh(s2)', 'zh(s3)', 'zh(s4)'])
+    expect(calls.length).toBeGreaterThan(1)
+  })
+
+  it('a multi-segment 400 folds instead of surfacing language-unsupported; a single-segment 400 classifies language-unsupported without retry', async () => {
+    const calls: FetchCall[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      calls.push({ input })
+      const url = String(input)
+      const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+      if (segments.length > 1) return jsonResponse(400, {})
+      if (segments[0] === 'x') return jsonResponse(400, {})
+      return jsonResponse(200, gtxBody(['好']))
+    }))
+    const provider = createGoogleFreeProvider()
+    // multi-segment 400 folds down to singles which succeed
+    await expect(provider.translate({ segments: ['a', 'b'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['好', '好'])
+    const callsBefore = calls.length
+    // single-segment 400 is a language-pair refusal: no retry, no fold
+    await expect(provider.translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'browserPlusTranslate/language-unsupported' })
+    expect(calls.length).toBe(callsBefore + 1)
+  })
+
+  it('retries a batch 429 once and succeeds after the first backoff delay', async () => {
     vi.useFakeTimers()
     let attempts = 0
     vi.stubGlobal('fetch', vi.fn(async () => {
       attempts++
-      return attempts === 1 ? jsonResponse(429, {}) : jsonResponse(200, gtxBody(['你好']))
+      return attempts === 1 ? jsonResponse(429, {}) : jsonResponse(200, gtxBody(['你好', '世界']))
     }))
-    const pending = createGoogleFreeProvider().translate({ segments: ['hello'], target: 'zh-CN' }, new AbortController().signal)
+    const pending = createGoogleFreeProvider().translate({ segments: ['hello', 'world'], target: 'zh-CN' }, new AbortController().signal)
     await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
-    await expect(pending).resolves.toEqual(['你好'])
+    await expect(pending).resolves.toEqual(['你好', '世界'])
     expect(attempts).toBe(2)
   })
 
@@ -100,14 +183,6 @@ describe('google-free provider (mock HTTP)', () => {
     await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0] + RETRY_DELAYS_MS[1] + RETRY_DELAYS_MS[2])
     await assertion
     expect(attempts).toBe(4)
-  })
-
-  it('classifies a 400 as language-unsupported without retrying', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse(400, {}))
-    vi.stubGlobal('fetch', fetchMock)
-    await expect(createGoogleFreeProvider().translate({ segments: ['x'], target: 'zz-ZZ' }, new AbortController().signal))
-      .rejects.toMatchObject({ code: 'browserPlusTranslate/language-unsupported' })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('classifies other statuses as provider-failed without retrying', async () => {
@@ -213,8 +288,8 @@ describe('BrowserPlusTranslateService', () => {
   it('translates through the selected provider and echoes it back', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const url = String(input)
-      const translated = url.includes(encodeURIComponent('hello')) ? '你好' : '世界'
-      return jsonResponse(200, gtxBody([translated]))
+      const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+      return jsonResponse(200, gtxBody(segments.map(segment => (segment === 'hello' ? '你好' : '世界'))))
     }))
     const lab = makeCtx()
     const service = new BrowserPlusTranslateService(lab.ctx as never)

@@ -24,7 +24,7 @@ export const RETRY_DELAYS_MS: readonly [number, number, number] = [1000, 2000, 4
 /** Fixed v1 per-request timeout folded into every outbound fetch. */
 export const REQUEST_TIMEOUT_MS = 20000
 /** The free Google endpoint used without a key (client=gtx). */
-export const GOOGLE_FREE_ENDPOINT = 'https://translate.googleapis.com/translate_a/single'
+export const GOOGLE_FREE_ENDPOINT = 'https://translate.googleapis.com/translate_a/t'
 /** The DeepL free API endpoint used with a user-supplied key. */
 export const DEEPL_ENDPOINT = 'https://api-free.deepl.com/v2/translate'
 /** Concurrent gtx requests per batch; keeps burst sizes polite. */
@@ -144,9 +144,14 @@ async function mapPool<T, R>(items: readonly T[], limit: number, worker: (item: 
 }
 
 /**
- * The free Google provider: one gtx request per segment (deterministic
- * segment↔translation alignment), five concurrent requests at a time, each
- * with its own retry ladder and timeout.
+ * The free Google provider (T36 batching): segments travel as repeated `q`
+ * parameters on the `translate_a/t` endpoint, which answers a flat string
+ * array aligned by index. Batches cap at 25 segments and at a POST-ENCODING
+ * URL budget — CJK expands ~9x under encodeURIComponent and an overlong URL
+ * would die as an unrerunnable 4xx before any alignment check. A misaligned
+ * answer (or a multi-segment 400) folds the batch by halving down to single
+ * segments; a single-segment 400 is a genuine language-pair refusal. Batches
+ * run five at a time, each with its own retry ladder and timeout.
  * @param fetchImpl - transport, overridable for tests.
  */
 export function createGoogleFreeProvider(fetchImpl: typeof fetch = globalThis.fetch): BrowserPlusTranslateProvider {
@@ -154,24 +159,67 @@ export function createGoogleFreeProvider(fetchImpl: typeof fetch = globalThis.fe
     id: 'google-free',
     async translate(call, signal) {
       signal.throwIfAborted()
-      const translateOne = async (segment: string): Promise<string> => {
+
+      /** Split segments into batches under both caps (25 segments, encoded URL length). */
+      const splitBatches = (segments: readonly string[]): readonly (readonly string[])[] => {
+        const batches: (readonly string[])[] = []
+        let current: string[] = []
+        let length = (`${GOOGLE_FREE_ENDPOINT}?client=gtx&dt=t&sl=${encodeURIComponent(call.source ?? 'auto')}`
+          + `&tl=${encodeURIComponent(call.target)}`).length
+        for (const segment of segments) {
+          const encoded = `&q=${encodeURIComponent(segment)}`.length
+          if (current.length > 0 && (current.length >= 25 || length + encoded > 7000)) {
+            batches.push(current)
+            current = []
+          }
+          current.push(segment)
+          length += encoded
+        }
+        if (current.length > 0) batches.push(current)
+        return batches
+      }
+
+      /**
+       * Request one batch; throws foldable `provider-failed` on a misaligned
+       * answer or a multi-segment 400 so the group translator can halve it.
+       */
+      const requestBatch = async (batch: readonly string[]): Promise<string[]> => {
+        const url = `${GOOGLE_FREE_ENDPOINT}?client=gtx&dt=t&sl=${encodeURIComponent(call.source ?? 'auto')}`
+          + `&tl=${encodeURIComponent(call.target)}${batch.map(segment => `&q=${encodeURIComponent(segment)}`).join('')}`
+        const response = await fetchImpl(url, { signal })
+        if (!response.ok) {
+          if (response.status === 400 && batch.length > 1) throw failure('provider-failed', 'google-free rejected a batch (folding)')
+          await classifyFailure('google-free', response.status, response)
+        }
+        let data: unknown
+        try { data = await response.json() } catch (error) { throw classifyTransport(error) }
+        // Live shapes: client=gtx answers [translation, detectedLang] pairs;
+        // dict-chrome-ex clients answer flat strings. Accept both, index-aligned.
+        const entries = Array.isArray(data) && data.length === batch.length
+          ? data.map(entry => typeof entry === 'string' ? entry : Array.isArray(entry) && typeof entry[0] === 'string' ? entry[0] : undefined)
+          : undefined
+        if (entries === undefined || entries.some(entry => entry === undefined)) {
+          throw failure('provider-failed', 'google-free batch answer misaligned (folding)')
+        }
+        return entries as string[]
+      }
+
+      /** Try one group; fold a misaligned or rejected multi-segment group by halving. */
+      const translateGroup = async (group: readonly string[]): Promise<string[]> => {
         try {
-          return await withBackoff(async () => {
-            const url = `${GOOGLE_FREE_ENDPOINT}?client=gtx&dt=t&sl=${encodeURIComponent(call.source ?? 'auto')}`
-              + `&tl=${encodeURIComponent(call.target)}&q=${encodeURIComponent(segment)}`
-            const response = await fetchImpl(url, { signal })
-            if (!response.ok) await classifyFailure('google-free', response.status, response)
-            let data: unknown
-            try { data = await response.json() } catch (error) { throw classifyTransport(error) }
-            const pairs = Array.isArray(data) ? data[0] : undefined
-            if (!Array.isArray(pairs)) throw failure('provider-failed', 'unexpected gtx response shape')
-            return pairs.map(pair => Array.isArray(pair) && typeof pair[0] === 'string' ? pair[0] : '').join('')
-          }, signal)
+          return await withBackoff(() => requestBatch(group), signal)
         } catch (error) {
-          throw classifyTransport(error)
+          const classified = remoteErrorOf(error)
+          const foldable = classified !== undefined && classified.code === 'browserPlusTranslate/provider-failed' && group.length > 1
+          if (!foldable) throw classified ?? classifyTransport(error)
+          const mid = Math.ceil(group.length / 2)
+          return [...await translateGroup(group.slice(0, mid)), ...await translateGroup(group.slice(mid))]
         }
       }
-      return await mapPool(call.segments, GOOGLE_CONCURRENCY, translateOne)
+
+      const batches = splitBatches(call.segments)
+      const translated = await mapPool(batches, GOOGLE_CONCURRENCY, translateGroup)
+      return translated.flat()
     },
   }
 }
