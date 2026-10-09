@@ -4,6 +4,25 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — 用户 7 项反馈闭环（Session 04.6，alpha.16 [状态同步缺陷+模型通道缺陷+五项 UX 对齐]）
+
+**新增**
+- T39 刷新状态同步：导航开始（loading false→true 边沿）即失效翻译新鲜度（丢 translateUrl/中止在飞 run/角标归位），加载完成后自动重译——同 URL 刷新/重定向不再残留「已译」角标；in-page 导航同失效（T33 语义一致化）。计划审核必改吸收：maybeAutoRetranslate 增 loading 门（阻止旧文档过早触发→run 写回 translateUrl→缺陷复活的第二路径）
+- T40 翻译中图标：橙色环 spinner（bp-toolBusy，border-l2 轨道+warn 弧+1s 旋转）；悬停仅「翻译中…」不再显示快捷键提示
+- T41 模型选择通道修复：remote.session 是独立服务键——注入改 ['remote','remote.session']（官方 ui-settings-models 同构）；alpha.14/15 的 C-1 只修了响应信封，调用通道从未打通
+- T42 供应商条件配置区：DeepL key 行仅选 DeepL 时渲染、模型行仅选 DSH 模型时渲染（websearch dns-card 先例）
+- T43 行内 ⓘ 悬停提示：五标题挂 ⓘ（问号圆图标+Tooltip），独立描述行删除（About/Reset 保留常驻）
+- T44 官方样式对齐：select 重写为官方形态（appearance:none+12px 细箭头 chevron+border-l4+radius-md+max-width 240+focus 态）；「双语/全文」双按钮 → 官方 SegmentedControl（2px 间隙轨道）
+- T45 下拉宽度收缩：供应商短标签（自动/Google/Bing·Edge/DeepL/DSH 模型）+title 悬停全文；模型/目标语言 option 同带 title
+
+**治理**
+- plan-007 独立审核两轮（NEEDS REVISION 必改 1：T39 复活路径——单步 fake 测不出的时序缺陷，两步模拟器钉死 → 复审 APPROVED）；阶段 4 两轮（首轮 NEEDS FIX：R1 复审留痕缺失 M-1 + S-1 规则重复 → 补记/去重 → COMPLETE，基线 23 文件 276/276）；阶段 5 COMPLETE（安全/契约 4/4、cmp 三态合一、六装运特征 grep 亲验）
+
+**诚实标注（遗留项）**
+- 用户复验 7 项移交：刷新同步/翻译中图标/模型下拉真实可用（通道首验）/条件区/ⓘ 悬停/样式观感/短标签悬停
+- 观察（非阻塞）：loadModels reject→空目录降级路径无 spec（兜底代码在位，择机补）
+
+---
 ## 2026-10-09 — P3.5 翻译增强（Session 04.5，M-P3.5 收官[用户冒烟移交] + 阶段 4/5 各两轮独立审核闭环）
 
 **新增**

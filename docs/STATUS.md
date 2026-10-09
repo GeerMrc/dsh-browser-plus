@@ -26,12 +26,13 @@
 | 03 | 2026-10-08 | P2 UX 基础：T20 地址栏聚焦/T21 右键菜单/T22 快捷键框架+冲突矩阵/T23 设置 section/T24 i18n 验收+死键清理/T25 样式 parity 规程 | ✅ | docs/sessions/2026-10-08-session-03.md（10 commits；plan-004 R1-R7 全 PASS；109/109；冒烟 10 项待用户） | 🟢+1（L-8）🟢−1（L-4 T22 清偿） |
 | 04 | 2026-10-09 | P3 翻译子系统：T30 host 服务+供应商/T31 全文引擎/T32 双语引擎（独立验收）/T33 状态三触发/T34 设置行+L-8 清偿/T35 UI 接线+快捷键；吸收 R3 复测剩余面与 🟡×4 | ✅ | docs/sessions/2026-10-09-session-04.md（10 commits；plan-005 R1-R8 全 PASS；210/210；D-5 当场清偿；冒烟移交用户；hotfix R4〔E-8 设置页空白〕+R5〔E-9 写入不落盘〕S 级审核 APPROVED→alpha.13） | 🟢−1（L-8 T34 清偿） |
 | 04.5 | 2026-10-09 | P3.5 翻译增强：T36 google 批量化提速/T37 Edge 免费源+auto 可达性感知+轮换/T38 DSH 模型 LLM（显式模型，opt-in）；用户需求驱动（加载慢+大陆可达性+DSH 模型复用） | ✅ | docs/sessions/2026-10-09-session-04.5.md（7 commits；plan-006 R1-R6 全 PASS；阶段4 基线 251/251+必改×2；阶段5 C-1 修复→264/264；alpha.15；冒烟移交用户） | 🟢+1（D-6） |
+| 04.6 | 2026-10-09 | P3.5 增量完善：用户 7 项反馈——T39 刷新状态同步/T40 翻译中 spinner/T41 模型通道修复/T42 条件配置区/T43 ⓘ 提示/T44 官方 select+SegmentedControl/T45 短标签 | ✅ | docs/sessions/2026-10-09-session-04.6.md（9 commits；plan-007 R1-R9 全 PASS；阶段4 基线 276/276+M-1；阶段5 COMPLETE cmp 三态合一；alpha.16；复验 7 项移交用户） | 无增减 |
 
 ## 当前位置块
 
-- **当前 session**: 04.5（✅ 已收官：阶段 0 PASS 附条件〔🟡×3 处置〕→ 计划审核三必改吸收+用户计划批准 → T36〔google /t 批量化，实测双形态〕→T37〔Edge authless+auto 可达性路由+轮换，默认 'auto'〕→T38〔DSH 模型 LLM，ctx.inject 接线+模型行+one-shot 登记〕→ 阶段 4 首轮 NEEDS FIX〔20s 超时未接线/LLM 单段对齐〕→修复→COMPLETE〔基线 251/251〕→ alpha.14 → 阶段 5 首轮 NEEDS FIX〔C-1 modelCatalog envelope 未解包——元类第三发〕→修复 410f7e5→COMPLETE→ alpha.15 装版）
+- **当前 session**: 04.6（✅ 已收官：用户 7 项反馈 → plan-007 独立审核两轮 APPROVED〔T39 复活路径必改吸收〕→ T39-T45 逐一 TDD〔7 commits〕→ 阶段 4 两轮 COMPLETE〔基线 276/276；M-1 复审留痕补记〕→ 阶段 5 COMPLETE〔安全/契约 4/4、cmp 三态合一、六特征 grep〕→ alpha.16 装版，复验 7 项移交用户。前棒 04.5 ✅ 含 C-1 envelope 修复）
 - **所处里程碑**: M-P4 尺寸模式（下一棒；M-P3.5 已于 2026-10-09 收官）
 - **上一棒**: Session 04.5（P3.5 翻译增强，plan-006 R1-R6 全 PASS）— 记录：docs/sessions/2026-10-09-session-04.5.md
-- **下一棒**: roadmap 第一个 ⏳ 行 = Session 05（P4 尺寸模式；开工输入 = 用户冒烟合并清单 C1-C16 + 翻译链 9 项 + P3.5 冒烟结果〔计时对比/大陆 auto/Edge 可用性/LLM 体感〕+ L-3 清偿〔T40〕）
+- **下一棒**: roadmap 第一个 ⏳ 行 = Session 05（P4 尺寸模式；开工输入 = 用户冒烟合并清单 C1-C16 + 翻译链 9 项 + P3.5/04.6 复验结果〔计时/auto/LLM 体感 + 7 项 UX〕+ L-3 清偿〔T40〕）
 - **活跃债务**: 🔴×0 🟡×0 🟢×4（L-1/L-3/L-7/D-6）—— 正本：docs/progress/progress-P3.5.md
-- **更新时间**: 2026-10-09（Session 04.5 阶段 6 原子收尾，三件套同 commit）
+- **更新时间**: 2026-10-09（Session 04.6 阶段 6 原子收尾，三件套同 commit）
