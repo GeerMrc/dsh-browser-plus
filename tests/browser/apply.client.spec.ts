@@ -76,6 +76,14 @@ describe('apply assembly (apply.client face)', () => {
     expect(lab.registerShortcut).toHaveBeenCalled()
   })
 
+  it('injects remote.session for the dsh-llm model catalog (T41)', () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    const sessionInjection = lab.lazyInjections.find(([names]) => names.includes('remote.session'))
+    expect(sessionInjection).toBeDefined()
+    expect(sessionInjection![0]).toEqual(['remote', 'remote.session'])
+  })
+
   it('registers body and title seats through slots.inject', () => {
     const lab = makeCtx()
     apply(lab.ctx as never)

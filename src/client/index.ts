@@ -53,9 +53,13 @@ export function apply(ctx: Context): void {
   // T38: model options for the dsh-llm row come from the session model catalog
   // (RemoteResult envelope unwrapped by flattenModelCatalogOptions — stage-5 C-1).
   let loadModelOptions: () => Promise<readonly { value: string; label: string }[]> = async () => []
-  ctx.inject(['remote'], (scope) => {
-    const remote = scope.remote as { session?: { modelCatalog(): Promise<unknown> } }
-    loadModelOptions = async () => flattenModelCatalogOptions(await remote.session?.modelCatalog() as ModelCatalogWire | undefined)
+  // remote.session is a separate cordis service key (official ui-settings-models
+  // injects it explicitly): without it in the inject list the .session read on
+  // the remote proxy throws — the alpha.14/15 model row was unreachable for
+  // exactly this reason (stage-5 C-1 fixed the envelope, not the channel).
+  ctx.inject(['remote', 'remote.session'], (scope) => {
+    const catalog: () => Promise<unknown> = (scope as Context & { remote: { session: { modelCatalog(): Promise<unknown> } } }).remote.session.modelCatalog
+    loadModelOptions = async () => flattenModelCatalogOptions(await catalog() as ModelCatalogWire | undefined)
   })
   registerBrowserPlusSettings(ctx, t, form => {
     servedConfig = () => form.getSnapshot().value?.translate
