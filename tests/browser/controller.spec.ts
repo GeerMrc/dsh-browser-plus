@@ -489,6 +489,9 @@ describe('translation run stability (plan-009 T49: navigation cancels in-flight 
     await settleAll()
     expect(calls).toBe(2) // cancelled settle + nav marker -> one immediate retrigger
     expect(state(lab).translation.status).toBe('running')
+    // the load-bearing manual gate: a NAVIGATION cancel never walks restore —
+    // the fresh document has no page script, a restore would throw (T50)
+    expect(lab.channel.calls.some(code => code.includes('.restore()'))).toBe(false)
   })
 
   it('a user cancel followed by a navigation before settle keeps user precedence (no retrigger)', async () => {
@@ -715,5 +718,38 @@ describe('multi-tab isolation contract (plan-009 T52: one tab\'s translation nev
     lab.frames[1]!.finishNavigation('https://b.example/next')
     await settleAll()
     expect(state(lab, 'tab-b').translation.status).toBe('done') // B retranslated on its own navigation
+  })
+})
+
+describe('an errored done clears on the next navigation (plan-009 stage-4 should-fix)', () => {
+  const state = (lab: TranslateLab) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+  const settleAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+  it('manual cancel -> failed restore -> navigation unwedges the done badge', async () => {
+    const lab = makeTranslateLab({ pages: 2 })
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    let rejectSecond!: (error: Error) => void
+    lab.setFace({
+      translate: () => {
+        calls += 1
+        if (calls === 1) return Promise.resolve({ ok: true, value: { translations: ['你好-1'], provider: 'google-free' } })
+        return new Promise((_resolve, reject) => { rejectSecond = reject })
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    lab.setRestoreFailure(new Error('script gone'))
+    lab.injected.toggleTranslate(TAB) // manual cancel mid-run, pages applied
+    rejectSecond(new Error('aborted'))
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done') // restore failed: the page truly still shows translations
+    expect(state(lab).translation.error?.code).toBe('browserPlusTranslate/restore-failed')
+    // the next navigation must clear the errored done — the fresh document has
+    // no page script, so leaving done wedged would trap the toggle forever
+    lab.frame.beginNavigation()
+    lab.frame.finishNavigation('https://a.example/')
+    await settleAll()
+    expect(state(lab).translation.status).toBe('off')
   })
 })

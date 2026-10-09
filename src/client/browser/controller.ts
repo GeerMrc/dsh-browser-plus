@@ -222,8 +222,13 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       } catch (error) {
         // The guest may resist restoration (script gone after a DOM rebuild,
         // CSP, webview gone): the page still shows translations, so the state
-        // must keep telling that truth instead of pretending off (T51).
+        // must keep telling that truth instead of pretending off (T51). The
+        // freshness marker still points at THIS document so the next
+        // navigation edge clears the errored done — otherwise the badge
+        // wedges (the fresh document has no page script, so every retry
+        // restore would throw and the toggle could never leave done).
         console.warn('browser-plus translation restore failed', error)
+        this.translateUrl = this.store.getSnapshot().frame.target?.url
         this.setTranslation({ ...this.store.getSnapshot().translation, status: 'done',
           error: { code: 'browserPlusTranslate/restore-failed', message: error instanceof Error ? error.message : String(error) } })
         return
