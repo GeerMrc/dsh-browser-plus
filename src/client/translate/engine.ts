@@ -111,7 +111,7 @@ export class BrowserPlusTranslateEngine {
           }, signal)
           if (!outcome.ok) return { ok: false, error: { code: outcome.error.code, message: outcome.error.message } }
           const entries = page.nodes.map((node, index) => ({ id: node.id, text: outcome.value.translations[index] ?? node.text }))
-          await this.channel.runInPage(`window.__browserPlusTr.apply('${mode}', ${JSON.stringify(entries)})`)
+          await this.channel.runInPage(`window.__browserPlusTr.apply(${JSON.stringify(mode)}, ${JSON.stringify(entries)})`)
           done += page.nodes.length
           callbacks.onProgress?.({ done, total: undefined })
         }
@@ -138,7 +138,7 @@ export class BrowserPlusTranslateEngine {
    */
   async migrate(mode: BrowserPlusTranslateMode): Promise<{ migrated: number; mode: string }> {
     if (mode === 'bilingual') await this.channel.insertCss(BROWSER_PLUS_BILINGUAL_CSS)
-    return await this.channel.runInPage(`window.__browserPlusTr.migrate('${mode}')`) as { migrated: number; mode: string }
+    return await this.channel.runInPage(`window.__browserPlusTr.migrate(${JSON.stringify(mode)})`) as { migrated: number; mode: string }
   }
 
   /**

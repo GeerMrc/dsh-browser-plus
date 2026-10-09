@@ -311,7 +311,7 @@ describe('per-tab translation state machine (T33)', () => {
     const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
     expect(state.translation.status).toBe('done')
     expect(state.translation.mode).toBe('bilingual')
-    expect(lab.channel.calls.some(code => code.includes("apply('bilingual'"))).toBe(true)
+    expect(lab.channel.calls.some(code => code.includes('apply("bilingual"'))).toBe(true)
   })
 
   it('without a page channel the toggle degrades to a classified error, never a crash', async () => {
@@ -328,5 +328,20 @@ describe('per-tab translation state machine (T33)', () => {
     const state = injected.keyedHooks.browserState(TAB)!.getSnapshot()
     expect(state.translation.status).toBe('off')
     expect(state.translation.error?.code).toBe('browserPlusTranslate/engine-page')
+  })
+})
+
+describe('D-5 clearance (stage-5): persisted mode is clamped before it can reach page code strings', () => {
+  it('a tampered persisted mode falls back to fulltext and drops the enable flag', () => {
+    const initial: BrowserPlusTabState = {
+      ...browserPlusAddressCheckpoint({ kind: 'https', url: 'https://saved.example/', title: 'saved.example' }, 1),
+      translate: { enabled: true, mode: "x'); evil(); ('" as never },
+    }
+    const lab = makeTranslateLab({ initial })
+    const seeded = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(seeded.translation.mode).toBe('fulltext')
+    // the tainted flag never auto-triggers a run
+    lab.frame.observe('https://saved.example/')
+    expect(lab.channel.calls).toHaveLength(0)
   })
 })

@@ -80,7 +80,13 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   constructor(private readonly options: BrowserPlusControllerOptions) {
     this.actions = options.actions
     this.checkpoint = options.initial
-    this.translateFlag = options.initial?.translate
+    // Durable data is untrusted: a tampered persisted mode is dropped whole
+    // rather than clamped half-way (an enabled flag we did not verify never
+    // auto-triggers a run).
+    this.translateFlag = options.initial?.translate !== undefined
+      && options.initial.translate.mode !== 'fulltext' && options.initial.translate.mode !== 'bilingual'
+      ? undefined
+      : options.initial?.translate
     this.translateDeps = options.translate
     this.page = options.createPage({
       initial: options.initial,

@@ -201,3 +201,22 @@ describe('bilingual mode + migration (T32, X2-D1)', () => {
     expect((document.body.children[0] as HTMLParagraphElement).textContent).toBe('t:segment 0')
   })
 })
+
+describe('D-5 (stage-5): mode crosses into page code strings only as an escaped literal', () => {
+  it('a hostile mode string never breaks out of the apply call', async () => {
+    document.body.innerHTML = ''
+    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+    fill(1)
+    const hostile = "x'); evil(); ('"
+    const ch = channel()
+    const engine = new BrowserPlusTranslateEngine(ch, () => faceWith(async request => ({
+      ok: true as const, value: { translations: request.segments.map(() => '好'), provider: 'google-free' as const },
+    })))
+    const result = await engine.run(hostile as never, settings)
+    expect(result.ok).toBe(true)
+    // the hostile mode crossed as an inert string literal: the page script's
+    // mode whitelist skipped it — no replacement, no injected span, no escape
+    expect(document.body.children[0]!.textContent).toBe('segment 0')
+    expect(document.querySelectorAll('[data-bp-tr]').length).toBe(0)
+  })
+})

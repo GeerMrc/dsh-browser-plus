@@ -48,8 +48,10 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
   function applyTo(id, node, text, mode) {
     if (mode === 'fulltext') {
       node.nodeValue = text
-    } else {
+    } else if (mode === 'bilingual') {
       insertSpan(node, id, text)
+    } else {
+      return
     }
     applied.set(id, mode)
   }
@@ -95,6 +97,7 @@ export const BROWSER_PLUS_PAGE_SCRIPT = `(function () {
       spans.clear()
       applied.clear()
       var count = 0
+      if (targetMode !== 'fulltext' && targetMode !== 'bilingual') return { migrated: 0, mode: targetMode }
       translations.forEach(function (text, id) {
         var node = registry.get(id)
         if (node === null || node === undefined) return
