@@ -603,3 +603,117 @@ describe('restore failure stays honest (plan-009 T51)', () => {
     expect(state(lab).translation.status).toBe('off')
   })
 })
+
+describe('multi-tab isolation contract (plan-009 T52: one tab\'s translation never touches another)', () => {
+  interface TabLab {
+    readonly injected: ReturnType<typeof createBrowserPlusControllers>
+    readonly frames: { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void }[]
+    readonly extracts: () => number[]
+  }
+
+  /** Two tabs on ONE injected registry, each with its own frame and channel. */
+  const makeTwoTabLab = (): TabLab => {
+    const frames: Array<ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void }> = []
+    const extractCounts: number[] = []
+    const factories: BrowserPlusPageFactory[] = []
+    for (let index = 0; index < 2; index++) {
+      const listeners = new Set<() => void>()
+      let snapshot = emptyBrowserPlusFrame()
+      let extracts = 0
+      let persist: ((state: BrowserPlusTabState) => void) | undefined
+      const base = makeFrame()
+      const frame = Object.assign(base, {
+        page: {
+          runInPage: async (code: string): Promise<unknown> => {
+            if (code === BROWSER_PLUS_PAGE_SCRIPT) { extracts = 0; return undefined }
+            if (code.includes('.extract(')) {
+              extracts += 1
+              extractCounts[index] = extracts
+              return { nodes: [{ id: extracts, text: 'hello' }], done: true }
+            }
+            if (code.includes('.apply(')) return { applied: 1 }
+            if (code.includes('.restore()')) return { restored: 1 }
+            return undefined
+          },
+          insertCss: async () => 'k',
+        },
+        getSnapshot: () => snapshot,
+        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+        observe: (url: string) => {
+          snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+          persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
+          for (const listener of [...listeners]) listener()
+        },
+        beginNavigation: () => {
+          snapshot = { ...snapshot, loading: true }
+          for (const listener of [...listeners]) listener()
+        },
+        finishNavigation: (url: string) => {
+          snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+          persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
+          for (const listener of [...listeners]) listener()
+        },
+      })
+      frames.push(frame)
+      factories.push(options => {
+        persist = options.persist
+        return { frame: frame as unknown as BrowserPlusFrame, presentation: { mount: () => () => {} } }
+      })
+    }
+    // One injected registry: every mount builds its page from ITS factory.
+    let factoryIndex = 0
+    const factory: BrowserPlusPageFactory = options => factories[factoryIndex++]!(options)
+    const store = createBrowserPlusStore().create('spec')
+    const face: BrowserPlusTranslateFaceLike = {
+      translate: async () => ({ ok: true, value: { translations: ['你好'], provider: 'google-free' } }),
+    }
+    const injected = createBrowserPlusControllers(store.actions, factory, () => true, {
+      face: () => face,
+      settings: () => ({ enabled: true, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' }) as never,
+    })
+    for (const [index, tabId] of ['tab-a', 'tab-b'].entries()) {
+      injected.mount({ tabId: tabId as TabId, signal: new AbortController().signal, viewportId: `v${String(index)}`, applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
+    }
+    return { injected, frames, extracts: () => [...extractCounts] }
+  }
+  const settleAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+  const state = (lab: TabLab, tab: string) => lab.injected.keyedHooks.browserState(tab as TabId)!.getSnapshot()
+
+  it("tab A's translation leaves tab B untouched, and B's navigation never auto-translates B", async () => {
+    const lab = makeTwoTabLab()
+    lab.frames[0]!.observe('https://a.example/')
+    lab.frames[1]!.observe('https://b.example/')
+    lab.injected.toggleTranslate('tab-a' as TabId)
+    await settleAll()
+    expect(state(lab, 'tab-a').translation.status).toBe('done')
+    expect(state(lab, 'tab-b').translation.status).toBe('off') // B never ran anything
+    expect(lab.extracts()[0]).toBeGreaterThan(0)
+    expect(lab.extracts()[1]).toBeUndefined()
+    // B navigates: no flag of its own, no auto-translation, no cross-bleed from A
+    lab.frames[1]!.beginNavigation()
+    lab.frames[1]!.finishNavigation('https://b.example/next')
+    await settleAll()
+    expect(state(lab, 'tab-b').translation.status).toBe('off')
+    expect(state(lab, 'tab-a').translation.status).toBe('done') // A's state survives B's navigation
+    expect(lab.extracts()[1]).toBeUndefined()
+  })
+
+  it("stopping tab A does not stop tab B's own enabled flag from retranslating", async () => {
+    const lab = makeTwoTabLab()
+    lab.frames[0]!.observe('https://a.example/')
+    lab.frames[1]!.observe('https://b.example/')
+    lab.injected.toggleTranslate('tab-a' as TabId)
+    lab.injected.toggleTranslate('tab-b' as TabId)
+    await settleAll()
+    expect(state(lab, 'tab-a').translation.status).toBe('done')
+    expect(state(lab, 'tab-b').translation.status).toBe('done')
+    // Stop A (done -> restore); B's enabled flag must survive A's stop
+    lab.injected.toggleTranslate('tab-a' as TabId)
+    await settleAll()
+    expect(state(lab, 'tab-a').translation.status).toBe('off')
+    lab.frames[1]!.beginNavigation()
+    lab.frames[1]!.finishNavigation('https://b.example/next')
+    await settleAll()
+    expect(state(lab, 'tab-b').translation.status).toBe('done') // B retranslated on its own navigation
+  })
+})

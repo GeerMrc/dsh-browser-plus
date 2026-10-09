@@ -108,7 +108,7 @@ describe('navigation flow and event projection', () => {
     await lab.frame.dispose()
   })
 
-  it('same-URL observed load short-circuits to reload', async () => {
+  it('same-URL observed load short-circuits to reload, and the reload path keeps address observed (plan-009 T53 gate audit)', async () => {
     const lab = makeLab()
     await lab.boot()
     lab.webview.setNative({ url: 'https://example.com/', loading: false })
@@ -117,6 +117,15 @@ describe('navigation flow and event projection', () => {
     lab.frame.loadUrl({ ...TARGET })
     expect(lab.webview.reload).toHaveBeenCalled()
     expect(lab.webview.loadURL).toHaveBeenCalledTimes(1)
+    // The reload leg only touches loading/error: address stays observed across
+    // the whole edge, so the controller's maybeAutoRetranslate address gate
+    // never blocks the address-bar same-URL path from retranslating.
+    lab.webview.setNative({ loading: true })
+    lab.webview.emit('did-start-loading')
+    expect(lab.frame.getSnapshot().address).toBe('observed')
+    lab.webview.setNative({ loading: false })
+    lab.webview.emit('did-stop-loading')
+    expect(lab.frame.getSnapshot().address).toBe('observed')
     await lab.frame.dispose()
   })
 
