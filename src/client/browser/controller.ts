@@ -73,6 +73,8 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   private readonly contextMenuListeners = new Set<(point: BrowserPlusHostPoint) => void>()
   private translateFlag: BrowserPlusTranslateTabFlag | undefined
   private translateCancel: AbortController | undefined
+  /** Why the current in-flight run was cancelled; per-run, reset with translateCancel. */
+  private runCancelReason: 'user' | 'navigation' | undefined
   private translateUrl: string | undefined
   private readonly translateEngine: BrowserPlusTranslateEngine | undefined
   private readonly translateDeps: BrowserPlusTranslateDeps | undefined
@@ -200,6 +202,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   toggleTranslate(): void {
     const current = this.store.getSnapshot().translation
     if (current.status === 'running') {
+      this.runCancelReason = 'user'
       this.translateCancel?.abort()
       return
     }
@@ -240,6 +243,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (!settings.enabled) return
     this.translateFlag = { enabled: true, mode }
     this.translateCancel = new AbortController()
+    this.runCancelReason = undefined
     this.setTranslation({ status: 'running', mode, target: settings.target, progress: undefined, error: undefined })
     this.persistFlag()
     const result = await engine.run(mode, settings, {
@@ -252,27 +256,49 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (result.ok) {
       this.translateUrl = this.store.getSnapshot().frame.target?.url
       this.setTranslation({ status: 'done', mode, target: settings.target, progress: { done: result.segments, total: result.segments }, error: undefined })
-    } else {
-      const cancelled = result.error.code === 'gateway/cancelled'
-      this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: cancelled ? undefined : result.error })
+      return
     }
+    const cancelled = result.error.code === 'gateway/cancelled'
+    if (this.runCancelReason === 'user') {
+      // The user stopped this tab (RC-6): converge the flag BEFORE anything
+      // async so no later frame edge resurrects the run, and never retrigger.
+      this.translateFlag = { enabled: false, mode }
+      this.translateUrl = undefined
+      this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: undefined })
+      this.persistFlag()
+      return
+    }
+    this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: cancelled ? undefined : result.error })
+    // A navigation-interrupted run settles after the fresh document's load
+    // edge has often already passed (blocked then on running) — one
+    // settle-time retrigger closes that missed window (RC-1). Non-navigation
+    // errors never retrigger: a persistent provider failure must not loop.
+    if (cancelled || this.runCancelReason === 'navigation') this.maybeAutoRetranslate()
   }
 
   /**
-   * T39: a navigation that just started destroys the guest document, so any
-   * finished translation is stale the moment loading leaves false — drop the
-   * freshness marker and the done badge (and cancel an in-flight run). The
-   * address often stays 'observed' across this edge, so this must run BEFORE
-   * maybeAutoRetranslate, which separately refuses to fire while loading.
+   * T39 + plan-009: a navigation that just started destroys the guest
+   * document, so any finished translation is stale the moment loading leaves
+   * false — drop the freshness marker and the done badge. An in-flight run
+   * cancels UNCONDITIONALLY (RC-1: this used to hide behind the translateUrl
+   * guard, which is provably undefined while running, so navigation never
+   * aborted anything and the orphaned run settled against the destroyed
+   * document); the navigation marker keeps its settle on the retrigger path.
+   * The address often stays 'observed' across this edge, so this must run
+   * BEFORE maybeAutoRetranslate, which separately refuses to fire while
+   * loading.
    */
   private invalidateTranslationOnNavigationStart(wasLoading: boolean, loading: boolean): void {
-    if (wasLoading || !loading || this.translateUrl === undefined) return
-    this.translateUrl = undefined
+    if (wasLoading || !loading) return
     const translation = this.store.getSnapshot().translation
-    if (translation.status === 'running') this.translateCancel?.abort()
-    if (translation.status === 'done' || translation.status === 'running') {
-      this.setTranslation({ ...translation, status: 'off', progress: undefined, error: undefined })
+    if (translation.status === 'running') {
+      this.runCancelReason ??= 'navigation'
+      this.translateCancel?.abort()
+      return // translateUrl is undefined while running; the settle converges
     }
+    if (this.translateUrl === undefined) return
+    this.translateUrl = undefined
+    this.setTranslation({ ...translation, status: 'off', progress: undefined, error: undefined })
   }
 
   private maybeAutoRetranslate(): void {

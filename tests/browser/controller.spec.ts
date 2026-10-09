@@ -401,3 +401,127 @@ describe('reload freshness invalidation (T39: same-URL reload re-syncs state)', 
     expect(lab.channel.calls.filter(code => code.includes('.extract(')).length).toBe(1)
   })
 })
+
+describe('translation run stability (plan-009 T49: navigation cancels in-flight runs; settles converge by source)', () => {
+  const state = (lab: TranslateLab) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+  const settleAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+  it('an orphaned run settling AFTER the fresh load edge still retranslates (document destroyed mid-run)', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    let rejectFace!: (error: Error) => void
+    let releaseFace!: (value: { ok: true; value: { translations: string[]; provider: string } }) => void
+    lab.setFace({
+      translate: () => {
+        calls += 1
+        return new Promise((resolve, reject) => { releaseFace = resolve; rejectFace = reject })
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll() // park the run AT the pending face call (past the loop-head abort check)
+    expect(state(lab).translation.status).toBe('running')
+    // Same-URL reload: the fresh document's load edge passes while the run is
+    // still in flight, then the orphaned run rejects against the destroyed
+    // guest (executeJavaScript on a dead document) — the RC-1 ordering.
+    lab.frame.beginNavigation()
+    lab.frame.finishNavigation('https://a.example/')
+    expect(state(lab).translation.status).toBe('running')
+    rejectFace(new Error('document destroyed'))
+    await settleAll()
+    // The error settle carries the navigation marker: one settle-time
+    // retrigger starts a fresh run against the new document.
+    expect(calls).toBe(2)
+    releaseFace({ ok: true, value: { translations: ['你好'], provider: 'google-free' } })
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done')
+  })
+
+  it('a manual cancel converges the flag: a later navigation never auto-retranslates the stopped tab', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    let rejectFace!: (error: Error) => void
+    lab.setFace({
+      translate: () => {
+        calls += 1
+        return new Promise((_resolve, reject) => { rejectFace = reject })
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    lab.injected.toggleTranslate(TAB) // ⌘⌥T while running: the user stops this tab
+    rejectFace(new Error('aborted'))
+    await settleAll()
+    expect(state(lab).translation.status).toBe('off')
+    lab.frame.beginNavigation()
+    lab.frame.finishNavigation('https://a.example/')
+    await settleAll()
+    expect(calls).toBe(1) // no second run: the tab the user stopped stays stopped
+    expect(state(lab).translation.status).toBe('off')
+  })
+
+  it('a navigation cancel settles as cancelled and the settle-time retrigger restarts the run on the new document', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    lab.setFace({
+      translate: (_request, signal) => {
+        calls += 1
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+        })
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll() // park at the pending (abort-honoring) face call
+    // beginNavigation aborts the in-flight run; the rejection settles after
+    // the load edge has already passed (blocked on running).
+    lab.frame.beginNavigation()
+    lab.frame.finishNavigation('https://a.example/')
+    await settleAll()
+    expect(calls).toBe(2) // cancelled settle + nav marker -> one immediate retrigger
+    expect(state(lab).translation.status).toBe('running')
+  })
+
+  it('a user cancel followed by a navigation before settle keeps user precedence (no retrigger)', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    let rejectFace!: (error: Error) => void
+    lab.setFace({
+      translate: () => {
+        calls += 1
+        return new Promise((_resolve, reject) => { rejectFace = reject })
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    lab.injected.toggleTranslate(TAB) // user stops first...
+    lab.frame.beginNavigation() // ...then a navigation arrives before the settle
+    rejectFace(new Error('aborted'))
+    await settleAll()
+    lab.frame.finishNavigation('https://a.example/')
+    await settleAll()
+    expect(calls).toBe(1)
+    expect(state(lab).translation.status).toBe('off')
+  })
+
+  it('a non-navigation error settle never retranslates by itself (no retry loop on persistent failures)', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    lab.setFace({
+      translate: async () => {
+        calls += 1
+        return { ok: false, error: { code: 'browserPlusTranslate/rate-limited', message: 'slow down' } }
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    expect(calls).toBe(1) // settle-time retrigger is navigation-gated only
+    const translation = state(lab).translation
+    expect(translation.status).toBe('off')
+    expect(translation.error?.code).toBe('browserPlusTranslate/rate-limited')
+  })
+})
