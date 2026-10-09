@@ -3,7 +3,7 @@
 > 验收契约。本轮为缺陷修复轮（用户报障驱动），不做新功能。
 > 前序：Session 04.7 + hotfix R7（alpha.19）。
 > 2.5：用户报障消息即工单（含治理规范）；计划模式批准待记。
-> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 5：①RC-1 机制归因错误——controller.ts:272 的 abort 是死代码：invalidate 整体被 :269 的 translateUrl!==undefined 守卫先返回，而 translateUrl 在 running 期间恒为 undefined（仅 :253 于 done 时写入，done→off 路径先清），故导航开始时在飞 run **从未被 abort**；真实机制=孤儿 run 打在被销毁文档上，以 engine-page 错误（executeJavaScript reject）或偶发对新文档完成 settle，之后无人再触发。修法=T49 必须显式补「invalidate 无条件 abort 在飞 run（拆开 translateUrl 新鲜度守卫）」+ settle 补触发覆盖 cancelled 与导航后 error 两类 settle；②T49×T50 settle 分流：手动 → 先置 flag off（任何 await 之前）且**不**补触发；导航 → 仅补触发——否则手动取消瞬间 flag 仍 true 会自行触发新 run 与 restoreOriginal 竞态；③userCancelled 必须 per-run（随 translateCancel 重建复位）且双标记（用户 abort 后导航又至）用户优先；④T39 用例描述勘正：其起点是 done、全程无 cancel——真缺口是「导航开始时存在在飞 run」零覆盖；T49 spec① 红构造需 fake 实验室模拟文档销毁（beginNavigation 时 reject 在飞 runInPage/face），且标题保持常量（page-title-updated 是不可靠的晚恢复路径，否则假绿）；⑤T50 破坏面显式化：translate-engine.spec.ts:131 精确 toEqual 因 cancelled 形状加 applied 而破——applied 仅加在 cancelled 形状（其他 error 形状不动，:91/:107/:118 不破）；done 计数从 try 内提出至 run 作用域（engine.ts:101→:129 可见）；手动门是承重墙（导航 cancel 后 restore 会打到新文档必抛）必须有 spec）→ 修订后待复审。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 5：①RC-1 机制归因错误——controller.ts:272 的 abort 是死代码：invalidate 整体被 :269 的 translateUrl!==undefined 守卫先返回，而 translateUrl 在 running 期间恒为 undefined（仅 :253 于 done 时写入，done→off 路径先清），故导航开始时在飞 run **从未被 abort**；真实机制=孤儿 run 打在被销毁文档上，以 engine-page 错误（executeJavaScript reject）或偶发对新文档完成 settle，之后无人再触发。修法=T49 必须显式补「invalidate 无条件 abort 在飞 run（拆开 translateUrl 新鲜度守卫）」+ settle 补触发覆盖 cancelled 与导航后 error 两类 settle；②T49×T50 settle 分流：手动 → 先置 flag off（任何 await 之前）且**不**补触发；导航 → 仅补触发——否则手动取消瞬间 flag 仍 true 会自行触发新 run 与 restoreOriginal 竞态；③userCancelled 必须 per-run（随 translateCancel 重建复位）且双标记（用户 abort 后导航又至）用户优先；④T39 用例描述勘正：其起点是 done、全程无 cancel——真缺口是「导航开始时存在在飞 run」零覆盖；T49 spec① 红构造需 fake 实验室模拟文档销毁（beginNavigation 时 reject 在飞 runInPage/face），且标题保持常量（page-title-updated 是不可靠的晚恢复路径，否则假绿）；⑤T50 破坏面显式化：translate-engine.spec.ts:131 精确 toEqual 因 cancelled 形状加 applied 而破——applied 仅加在 cancelled 形状（其他 error 形状不动，:91/:107/:118 不破）；done 计数从 try 内提出至 run 作用域（engine.ts:101→:129 可见）；手动门是承重墙（导航 cancel 后 restore 会打到新文档必抛）必须有 spec）→ 复审（第二轮）**NEEDS REVISION** 1 必改（settle 补触发缺判别器：非导航 error 一律补触发会经 maybeAutoRetranslate 全绿守卫变成无界重译循环——补 per-run navInterrupted 标记为判别 + 守护例⑤）→ 2004f56 吸收 → 终审 **APPROVED**（2026-10-09，三轮；另勘正一处事件名笔误：did-start-navigation 非 did-start-loading）。计划送 2.5 用户批准。
 
 ## 症状（用户原话归纳）
 
@@ -65,7 +65,7 @@ RC-7 address 门：`maybeAutoRetranslate` 要求 `frame.address === 'observed'`�
 ## 诚实预期
 - 修复后刷新语义仍是「重新翻译」（T39 设计）：页面会先回原文再逐批上译文——不是无缝保持；免重译的译文缓存列为 backlog（不在本轮）。
 - SPA 站点导航中 restore 可能仍拿不回全部节点（DOM 重建的物理边界）——T51 保证的是「失败不再假装成功」，终极手段是刷新。
-- 无条件 abort 对主框架 in-page 导航边沿同样触发（did-start-loading 置 loading，electron/frame.ts:186-190）：SPA 软导航会取消一个文档实际存活的 run，settle 补触发按新 URL 重启——终态正确、代价一次部分空跑（复审认可，可接受）。
+- 无条件 abort 对主框架 in-page 导航边沿同样触发（did-start-navigation 对主框架导航置 loading，electron/frame.ts:186-190；终审勘正事件名）：SPA 软导航会取消一个文档实际存活的 run，settle 补触发按新 URL 重启——终态正确、代价一次部分空跑（复审认可，可接受）。
 - restoreOriginal 的 await 后 setTranslation(off) 与「用户在 restore 期间再 toggle 开新 run」存在窄竞态（既有模式，controller.ts:214-222）：新 run 会经 engine-busy/error settle 自收敛——本轮不扩修，如实登记。
 - 多窗口「突然自己翻译」在 RC-6 修复后仅剩合法场景：该 tab flag 本就 enabled（翻译过且未还原）时的重挂重译。
 
