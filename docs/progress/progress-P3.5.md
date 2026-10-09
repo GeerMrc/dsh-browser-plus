@@ -57,7 +57,7 @@
 | L-1 shadow DOM 注入保真未覆盖 | 🟢 | P5/T54 | 定稿§7 FR-R6 |
 | L-3 UA 共享 partition 实测 | 🟢 | T40 | 定稿§7 FR-R3 |
 | L-7 ui-primitives 传递依赖追装 11 个 | 🟢 | P5/T54 清理 | Session 02-b T14b |
-| D-6 dsh-llm 腿超时不对称（87s vs 官方 5min idle watchdog） | 🟢 | 已登记（evidence/T38-llm.md），后续若需收紧再评估 | Session 04.5 阶段 5 |
+| ~~D-6 dsh-llm 腿超时不对称（87s vs 官方 5min idle watchdog）~~ ✅ 清偿 2026-10-09 | — | T47 批级 120s 墙钟超时（mergeRequestSignal）覆盖原不对称面，不再依赖官方 watchdog 兜底 | Session 04.7（f76ec28 审核修正后归 network 上梯） |
 | （backlog 候选）视口优先渐进翻译、翻译缓存去重 | 🟢 | P5 窗口评估 | plan-006 债务节 |
 
 ## 已验锚点（台账）

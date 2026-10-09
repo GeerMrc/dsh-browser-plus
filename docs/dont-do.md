@@ -95,8 +95,8 @@
 - **正确**：证据表述区分三态——已立证（附实测）/待确认（显式标注，通过后回填）/要求标准（如"须双证"）；落盘前自问"该验证此刻发生过吗"；提交信息与文档同规。
 - **来源**：Session 03 hotfix R2 独立验证 G-1（时间戳实证链：bump 晚于文本落盘）。
 
-### ❌ 测试假件不得偏离真实依赖的形态与语义（E-8/E-9 合并条目）
+### ❌ 测试假件不得偏离真实依赖的形态与语义（E-8/E-9/E-11 合并条目）
 
-- **错误**：①用箭头闭包对象冒充原型方法宿主（自有属性不读 `this`）——E-8：裸传 `form.getSnapshot` 引用在真实 ConfigFormController（原型方法读 `this.store`）下崩溃，闭包假件把 this 绑定缺陷测没了；②假件对写入 API 来者不拒——E-9：`form.set('translate.enabled')` 单段点号 path 被 host `isVolatilePath` 逐段解析拒绝（写入从未发生），mock 假件照单全收把 path 契约缺陷测没了。同一元类二发：**测试假件偏离真实依赖的方法形态/解析语义 → 生产缺陷仅靠用户冒烟拦截**。
-- **正确**：假件按官方源码逐点镜像形态（类 + 原型方法读 this）与语义（如 R5 契约例镜像 host isVolatilePath 逐段规则，点号单段永久红）；向 React hooks/回调传宿主服务方法一律箭头包裹；「写入成功」类验收须落盘证据（patch diff/mtime）方可标记（与既有证据时序纪律条目互注）。
-- **来源**：Session 04 hotfix R4/R5（error-log E-8/E-9；阶段 0 审核判定同类二发达标沉淀）。
+- **错误**：①用箭头闭包对象冒充原型方法宿主（自有属性不读 `this`）——E-8：裸传 `form.getSnapshot` 引用在真实 ConfigFormController（原型方法读 `this.store`）下崩溃，闭包假件把 this 绑定缺陷测没了；②假件对写入 API 来者不拒——E-9：`form.set('translate.enabled')` 单段点号 path 被 host `isVolatilePath` 逐段解析拒绝（写入从未发生），mock 假件照单全收把 path 契约缺陷测没了；③mock 原语组件的 props 签名想当然——E-11：真实 Input 是 InputHTMLAttributes 透传（onChange 收 DOM ChangeEvent），mock 却声明 `onChange?: (value: string) => void`，旧代码逐键把事件对象当 deeplKey 值发往 Host。同一元类三发：**测试假件偏离真实依赖的方法形态/props 形态/解析语义 → 生产缺陷仅靠用户冒烟或下一任务的编译错拦截**。
+- **正确**：假件按官方源码逐点镜像形态（类 + 原型方法读 this；原语 props 对照安装包 d.ts）与语义（如 R5 契约例镜像 host isVolatilePath 逐段规则，点号单段永久红；Input mock 以 `{ currentTarget: { value } }` DOM 形态调用）；向 React hooks/回调传宿主服务方法一律箭头包裹；回调/写入辅助函数形参保持具体类型（不用 `unknown` 吞错配）；「写入成功」类验收须落盘证据（patch diff/mtime）方可标记（与既有证据时序纪律条目互注）。
+- **来源**：Session 04 hotfix R4/R5（error-log E-8/E-9；阶段 0 审核判定同类二发达标沉淀）+ Session 04.7 T48 实现期第三发（E-11，error-log 四段式）。

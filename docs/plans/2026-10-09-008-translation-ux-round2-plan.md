@@ -4,6 +4,7 @@
 > 前序：Session 04.6 + hotfix R6（alpha.17）。
 > 2.5：用户反馈消息即工单（含执行规范）；计划模式批准 2026-10-09。
 > 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION**（必改 4：①编号剥离须「序号匹配制」——仅当行首序号==该行期望序号（第 i 行匹配 i+1）才剥并列举分隔符字符集（半角 . 、全角１．、)、markdown **粗体**），防无差别剥离吃掉以数字开头的合法译文；②超时分类须钉死路径——120s 批超时归 network（入既有 RETRY_DELAYS_MS 梯，与 classifyTransport 语义一致），不折分；若梯接进 consume，RATE_LIMIT spec 须假定时器；③deeplKey blur 提交须补「聚焦时切走 provider 令行卸载→React 不触发 blur→已输入未提交静默丢失」用例（effect cleanup 提交）+ 两处 spec 破坏面（settings.spec T42 key 写入例与 R5 契约例均补 blur）；④T46 evidence 同步——docs/evidence/T25-style-parity.md:9 的 state-warn-tertiary 列目随 token 替换；T48 Toast 注册对齐官方先例放 plugin apply 级而非 whileServed 内（namespace 停服即卸载 Toast）；另补观察：page-script 单段>2000 字符过 host 闸门即整 run batch-invalid，入诚实预期）→ 复审 **APPROVED**（2026-10-09，第二轮：R3 残留互斥句勘正为 network 入梯+序号匹配制措辞升级后无剩余必改）。
+> 执行结果（阶段 6 回填）：T46（1ac2fdc）/T47（d46c3aa）/T48（d7b2e21，含 E-11 存量缺陷）→ 阶段 4 独立审核 **PASS-WITH-SHOULD-FIX**（SF1 真实 host 把信号中止转为 finish{kind:'aborted',code:UNKNOWN}，旧映射归 provider-failed 不上梯且触发折分——llmFinishCode kind-aware 修正 + host 真形例红绿重做〔f76ec28，stash 法证红〕；SF2 序号不匹配例单段早退空转→两行批重做；SF3 2000 字符腿补例）→ 阶段 5 交叉验证 **release-ready YES**（六门亲跑 305/305；负面约束全守；tarball 自包含）→ alpha.18 装版（cmp 三态合一）→ 复验 3 项移交用户。必改②的「归 network」在 d46c3aa 首版仅对裸抛路径成立（mock 形态缺陷），f76ec28 后在 host 转换路径同样成立——教训入 session-04.7 踩坑节。
 
 ## 根因结论（三路独立调研，证据在案）
 

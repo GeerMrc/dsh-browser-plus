@@ -32,11 +32,13 @@
 |---|---|---|---|---|---|
 | **04** | 翻译：host 服务+供应商/全文引擎/双语引擎/状态触发/设置行/UI 接线 | T30-T35 | 定稿计划 §4 P3 逐任务验收（双语独立验收） | 2-3 天 | ✅ 2026-10-09（Session 04；plan-005 R1-R8 全 PASS；L-8 清偿；用户冒烟 C1-C16+翻译链 9 项移交） |
 
-## M-P3.5 翻译增强（Session 04.5 + 增量 04.6 用户 7 项 UX 反馈，同日闭环）
+## M-P3.5 翻译增强（Session 04.5 + 增量 04.6/04.7 用户反馈两轮，同日闭环）
 
 | Session | 目标 | WBS 项 | 验收标准 | 预估工期 | 状态 |
 |---|---|---|---|---|---|
 | **04.5** | 翻译增强：google 批量化提速/Edge 免费源+auto 可达性感知/DSH 模型 LLM（显式模型） | T36-T38 | docs/plans/2026-10-09-006-p35-translate-enhancement-plan.md R1-R6 | 1.5-2 天 | ✅ 2026-10-09（Session 04.5；R1-R6 全 PASS；阶段 4/5 各两轮 COMPLETE；alpha.15；冒烟移交用户） |
+| **04.6** | 用户 7 项反馈增量：刷新状态/翻译中图标/模型通道/条件区/ⓘ/官方样式/短标签 | T39-T45 | docs/plans/2026-10-09-007-translation-ux-plan.md R1-R9 | 1 天 | ✅ 2026-10-09（Session 04.6；R1-R9 全 PASS；alpha.16+hotfix R6 alpha.17；复验 7 项移交） |
+| **04.7** | 用户 3 项反馈增量：橙色 token 层级/LLM 分批渐进管线/设置保存 Toast | T46-T48 | docs/plans/2026-10-09-008-translation-ux-round2-plan.md R1-R6 | 1 天 | ✅ 2026-10-09（Session 04.7；阶段 4 PASS-WITH-SHOULD-FIX 三项落地；阶段 5 release-ready YES；D-6 清偿；alpha.18；复验 3 项移交） |
 
 ## M-P4 尺寸模式
 

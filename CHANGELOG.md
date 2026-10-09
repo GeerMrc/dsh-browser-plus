@@ -4,6 +4,25 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — Session 04.7 翻译 UX 完善第二轮（alpha.17 → alpha.18 [橙色图标 token 修正 + LLM 分批管线 + 设置保存反馈]）
+
+**新增**
+- T46 翻译中图标 token 层级修正：R6 的复合选择器已胜出但选错层——`warn-tertiary` 是官方背景 tint 级 token（dark=amber-900 rgb(39,36,31) 近黑棕，与用户"反而更暗灰"症状精确吻合；light=amber-100 近白）；改 `warn-primary`（amber-500 #f59e0b，明暗主题同值，官方 StateDot/Tag 图标级先例）——原图标保留、仅着橙、双主题同色
+- T47 LLM 翻译分批管线（沉浸式翻译等社区规范）：engine 对 dsh-llm 页大小 60→**10 段**（每批译文即时上屏+进度每批触发，其余供应商仍 60）；provider 侧 ≤10 段/≤2000 字符双上限切批、并发 2 保序；输出按**期望序号匹配**剥离行首编号（全角数字/markdown bold 变体；仅序号==行位才剥，数字开头的合法译文不误伤）；错位批**折分一次**→再错位转逐段无编号兜底（上限 13 次调用/10 段批，替代旧对半递归最坏 119 次）；maxTokens=clamp(1024, 批字符×3, 4096)；批级 120s 墙钟超时并入 caller signal，host 转换的 abort finish（code UNKNOWN）归 **network 上 1s/2s/4s 重试梯**（阶段 4 审核修正：原实现误归 provider-failed 且会触发错位折分）；单段 system prompt 去编号措辞
+- T48 设置保存反馈（官方 session-log Toast 范式）：TranslateSaveNotice 状态机（busy/notice/sequence）接管全部写入——保存中各控件禁用，落定弹官方 Toast「设置已保存/无法保存设置」（tone success/默认），挂 shell.overlay（**面板关闭后仍可见**，注册不进 whileServed）；DeepL key 改 **blur 提交**（逐键只暂存，一次 Toast 一个已提交值），供应商切换卸载行时的 effect cleanup 兜提交未落键；host 拒绝（mutate false）与传输失败（reject）同归 failed，行值回滚由 configForms recover 承担
+- E-11 存量缺陷修复（T48 实现期揪出）：真实 Input 原语原生属性透传——onChange 收 DOM ChangeEvent 非字符串，旧逐键写入把事件对象当 deeplKey 值发往 Host（mock 契约偏离掩盖）；组件改读 event.currentTarget.value，mock 改 DOM 形态同形
+
+**清偿**
+- D-6（dsh-llm 腿超时不对称 87s vs 官方 5min idle watchdog）——T47 批级 120s 墙钟超时覆盖（不再依赖官方 watchdog 兜底）
+
+**治理**
+- plan-008 独立审核两轮（NEEDS REVISION 必改 4 吸收：序号匹配剥离/超时归 network 上梯/blur 卸载丢键用例/Toast 注册 apply 级不进 whileServed → 复审 APPROVED，3841bb4）；阶段 4 独立审核 PASS-WITH-SHOULD-FIX 三项全落地（f76ec28：host 转换 abort finish 归 network 红绿重做 + 序号不匹配例改两行批非空转 + 2000 字符腿补例）；阶段 5 交叉验证 release-ready YES（六门全绿 24 文件 305/305）；error-log E-11 + dont-do 元类条目三发化
+
+**诚实标注（遗留项）**
+- 用户复验 3 项移交：①翻译中图标应显橙（warn-primary #f59e0b，明暗同色）②DSH 模型整页翻译应**渐进可见**（首批 ~1 分钟内上屏、进度持续、可取消；整页仍需 1.5-6 分钟——质量选项定位不变）③设置变更应弹保存 Toast（面板关闭后仍可见；key 输入失焦才提示）
+- 技术债（阶段 5 台账 10 条全录 session-04.7 记录）：单段 >2000 字符仍过不了 host batch-invalid 门；auto 路由若未来纳入 dsh-llm 会失去 10 段渐进分页（当前 auto 池仅免费源，安全）；1 段半批失败会经逐段路径重复一次同请求；10 段批折分最坏 13 次调用（有界）；Toast 注册在 configForms scope（官方为 apply 级——面板关闭存活已 spec 钉死，差异仅生命周期挂钩服务）；卸载兜提交与 busy 守卫存在理论微窗（顺序性 spec 已钉）
+
+---
 ## 2026-10-09 — Session 04.6 hotfix R6（alpha.16 → alpha.17 [翻译中图标形态 + 模型目录闭包，用户录屏复验拦截]）
 
 **新增**

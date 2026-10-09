@@ -71,3 +71,10 @@
 - **根因**：①T40 实现选择了 spinner 形态（border+animation+隐藏原图标），且 color-only 修正稿 `.bp-toolBusy`（特异度 0,1,0）会被必然同时生效的 `.bp-tool:disabled`（0,2,0）压制——运行态按钮是 disabled，级联必然灰色胜出（S 级审核 happy-dom 实测坐实）；②`registerBrowserPlusSettings(ctx, t, onForm, loadModelOptions)` 在 `ctx.inject(['remote','remote.session'])` 回调触发之前同步调用，捕获的是初始空壳 `async () => []`；注入就绪后对变量的重新赋值不传播进已传走的函数引用（值传递陈旧闭包）——spec 只钉了注入列表，未钉委托链。
 - **修复**：①`.bp-tool.bp-toolBusy{color:var(--dsw-alias-state-warn-tertiary)}` 复合选择器（0,2,0 且源序在后，压过 :disabled）——图标保留、仅着橙、无动画；spec 断言同步复合选择器并注释因果。②传委托包装 `() => loadModelOptions()`（调用时读当前变量）；新增链路 spec：apply→注入晚于 apply→configForms→whileServed→section.inject→loadModels 全链断言拉平选项（先红：空壳症状精确复现）。
 - **预防**：①禁用态元素的状态着色必须做特异度算术（disabled 伪类 0,2,0 是常见压制者），cssText 字符串断言测不出级联——级联行为须实测或复合选择器钉死；②「惰性注入回调里重赋值的变量」不得在注入前以值传入下游——一律传委托包装（`() => var()`）或注入完成后才注册消费者；同型排查（servedConfig 等）均为活读箭头，无第二处。
+
+## E-11 DeepL 密钥逐键写入把事件对象当值发往 Host（Session 04.7 / T48 实现期发现，存量缺陷）
+
+- **现象**：T48 把 key 输入改为 blur 提交时 typecheck 立即报错——旧代码 `onChange={(value) => { setTranslateField(form, 'deeplKey', value) }}` 的 `value` 实为 DOM ChangeEvent。真实 Input 原语是原生属性透传（ui-primitives Input.tsx 把 `{...rest}` 直展到 `<input>`，类型 = 自有 props & InputHTMLAttributes），onChange 收到 ChangeEvent 而非字符串；spec 的 Input mock 却声明 `onChange?: (value: string) => void`，与真实契约相悖。
+- **根因**：mock 契约偏离真实组件 props 形态——E-8/E-9 同一元类第三发（形态类）。旧代码每键把 SyntheticEvent 对象作为 `translate.deeplKey` 的值 mutate（事件对象经 RPC 序列化≈空对象），且 `setTranslateField` 形参 `value: unknown` 连类型检查也吞掉，缺陷在编译层不可见。用户侧从未报出：key 行仅在选 DeepL 时渲染且用户尚未实配 key。
+- **修复**（d7b2e21）：组件改读 `event.currentTarget.value`；spec mock 的 onChange 改为 DOM 形态 `(event: { currentTarget: { value: string } }) => void` 并以 `{ currentTarget: { value } }` 调用——假件与真实契约同形；T48 的 blur 提交顺带消灭了逐键 mutate 面。
+- **预防**：mock 官方原语时 props 类型必须对照安装包 d.ts（Input = InputHTMLAttributes 透传）而非想当然的受控回调签名；回调/写入辅助函数的形参保持具体类型（不用 `unknown`），让契约错配在编译期即红。
