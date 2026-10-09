@@ -30,9 +30,6 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
 }))
 import { BrowserPlusSettingsSection } from '../../src/client/view/BrowserPlusSettings.tsx'
 import { registerBrowserPlusSettings } from '../../src/client/settings.ts'
-import { TranslateSaveNotice } from '../../src/client/save-notice.ts'
-import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { BrowserPlusHostConfig } from '../../src/index.ts'
 
 interface FormLike {
   getSnapshot: () => unknown
@@ -60,7 +57,7 @@ class FakeConfigForm {
   private readonly listeners = new Set<() => void>()
   readonly set = vi.fn()
   readonly unset = vi.fn()
-  readonly mutate = vi.fn()
+  readonly mutate = vi.fn((_ops: readonly unknown[]): Promise<boolean> => Promise.resolve(true))
   constructor(value: unknown) { this.cached = snapshotOf(value) }
   getSnapshot(): unknown { return this.cached }
   subscribe(listener: () => void): () => void {
@@ -74,19 +71,15 @@ function makeForm(value: unknown = defaults): FakeConfigForm {
 }
 
 /**
- * Shared section props (T48): a pass-through commit (the real busy guard is
- * specced in save-notice.spec.tsx), an idle mutation face, and a no-op
- * dismissal — mirroring what the renderer injects live (useMutation bound to
- * the shared TranslateSaveNotice store).
+ * Shared section props: the write path rides form.mutate directly (feedback
+ * is component-local per the websearch R7 paradigm — no shared store, no
+ * shell overlay).
  */
 const sectionProps = (form: FormLike, loadModels: () => Promise<readonly { value: string; label: string }[]> = async () => []) => ({
   close: vi.fn(),
   loadModels,
   t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
   form,
-  commit: (ops: readonly { op: string; path: string[]; value?: unknown }[]) => { void form.mutate(ops) },
-  dismiss: vi.fn(),
-  useMutation: <S,>(select: (snapshot: { busy: boolean; notice: string | null; sequence: number }) => S): S => select({ busy: false, notice: null, sequence: 0 }),
 })
 
 afterEach(cleanup)
@@ -130,11 +123,12 @@ describe('settings section component (T23)', () => {
       private readonly listeners = new Set<() => void>()
       readonly set = vi.fn()
       readonly unset = vi.fn()
-      readonly mutate = vi.fn((ops: readonly { op: string; path: string[]; value?: unknown }[]) => {
+      readonly mutate = vi.fn((ops: readonly { op: string; path: string[]; value?: unknown }[]): Promise<boolean> => {
         const op = ops[0]
         if (op?.op === 'set' && op.path.join('.') === 'translate.enabled') {
           this.cached = snapshotOf({ translate: { ...defaults.translate, enabled: op.value as boolean } })
         }
+        return Promise.resolve(true)
       })
       getSnapshot(): unknown { return this.cached }
       subscribe(listener: () => void): () => void {
@@ -183,40 +177,21 @@ describe('settings section registration (T23, ADR-009)', () => {
     lab.lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(lab.ctx) })
   }
 
-  it('gates the settings.section registration behind whileServed(["dsh-browser-plus"]) while the save toast stands ungated (official session-log paradigm)', () => {
+  it('gates the settings.section registration behind whileServed(["dsh-browser-plus"]) (official session-log paradigm; R7 removed the shell.overlay toast)', () => {
     const lab = makeLab()
     registerBrowserPlusSettings(lab.ctx as never, (key: string) => key)
     runConfigForms(lab)
     lab.effects.forEach(run => run())
     expect(lab.whileServedCalls).toHaveLength(1)
     expect(lab.whileServedCalls[0].namespaces).toEqual(['dsh-browser-plus'])
-    // the shell.overlay toast is registered the moment configForms arrives —
-    // never whileServed-gated, so it survives the settings panel closing
-    expect(lab.slotInjects.map(inject => inject.name)).toEqual(['shell.overlay'])
+    expect(lab.slotInjects).toHaveLength(0) // gated until served — and no overlay seat anymore
     lab.whileServedCalls[0].register()
-    expect(lab.slotInjects.map(inject => inject.name)).toEqual(['shell.overlay', 'settings.section'])
-    lab.slotInjects[1].register()
+    expect(lab.slotInjects[0].name).toBe('settings.section')
+    lab.slotInjects[0].register()
     // the inject face fetches the form for the patch-row-id namespace
-    const face = (lab.slotRegistrations.find(options => options.name === 'settings.section')!.inject as () => unknown)()
+    const face = (lab.slotRegistrations[0].inject as () => unknown)()
     expect(face).toBeDefined()
     expect(lab.ctx.configForms.get).toHaveBeenCalledWith('dsh-browser-plus')
-  })
-
-  it('the shell.overlay toast shares the section mutation store (one source of truth, official apply parity)', () => {
-    const lab = makeLab()
-    registerBrowserPlusSettings(lab.ctx as never, (key: string) => key)
-    runConfigForms(lab)
-    lab.effects.forEach(run => run())
-    lab.slotInjects[0].register() // shell.overlay
-    lab.whileServedCalls[0].register()
-    lab.slotInjects[1].register() // settings.section
-    const toastOptions = lab.slotRegistrations.find(options => options.name === 'shell.overlay')!
-    expect(toastOptions.id).toBe('dsh-browser-plus-save-toast')
-    expect(toastOptions.locale).toBe('browserPlus')
-    const toastFace = (toastOptions.inject as () => { hooks: { mutation: unknown }; dismiss: unknown })()
-    const sectionFace = (lab.slotRegistrations.find(options => options.name === 'settings.section')!.inject as () => { hooks: { mutation: unknown }; dismiss: unknown })()
-    expect(toastFace.hooks.mutation).toBe(sectionFace.hooks.mutation)
-    expect(typeof toastFace.dismiss).toBe('function')
   })
 
   it('registers with the ADR-009 identity (id browser-plus, order 17, localized label)', () => {
@@ -225,8 +200,8 @@ describe('settings section registration (T23, ADR-009)', () => {
     runConfigForms(lab)
     lab.effects.forEach(run => run())
     lab.whileServedCalls[0].register()
-    lab.slotInjects[1].register()
-    const options = lab.slotRegistrations.find(registration => registration.name === 'settings.section')!
+    lab.slotInjects[0].register()
+    const options = lab.slotRegistrations[0]
     expect(options.name).toBe('settings.section')
     expect(options.id).toBe('browser-plus')
     expect(options.order).toBe(17)
@@ -371,8 +346,8 @@ describe('settings onForm seam (T34/S6: live settings view handoff)', () => {
     lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
     effects.forEach(run => run())
     whileServedCalls[0].register()
-    slotInjects[1].register() // 0 is the ungated shell.overlay toast (T48)
-    ;(slotRegistrations.find(options => options.name === 'settings.section')!.inject as () => unknown)()
+    slotInjects[0].register()
+    ;(slotRegistrations[0]!.inject as () => unknown)()
     expect(forms).toEqual([form])
   })
 })
@@ -544,33 +519,83 @@ describe('dropdown width strategy (T45: short labels, full text on hover)', () =
   })
 })
 
-describe('save feedback busy + staged key (T48)', () => {
-  it('every control is disabled while a save flight stands (busy from the shared mutation)', () => {
-    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
-    const busy = { busy: true, notice: null as string | null, sequence: 0 }
-    const props = {
-      ...sectionProps(form),
-      useMutation: <S,>(select: (snapshot: typeof busy) => S): S => select(busy),
-    }
-    render(<BrowserPlusSettingsSection {...(props as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    expect((screen.getByRole('switch', { name: 'settings.translate.title' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('tab', { name: 'settings.translate.mode.fulltext' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByLabelText('settings.translate.target.title') as HTMLSelectElement).disabled).toBe(true)
-    expect((screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement).disabled).toBe(true)
-    expect((screen.getByLabelText('settings.translate.key.title') as HTMLInputElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'settings.reset.action' }) as HTMLButtonElement).disabled).toBe(true)
-  })
+describe('inline save feedback (R7, websearch paradigm: hint after the changed row title)', () => {
+  /** Deferred-mutate form so cases can observe the pending window. */
+  const pendingForm = (): { form: FakeConfigForm; settle: (ok: boolean) => void } => {
+    const form = makeForm()
+    let settle: (ok: boolean) => void = () => {}
+    const deferred = vi.fn(() => new Promise<boolean>(resolve => { settle = resolve }))
+    ;(form as unknown as { mutate: typeof deferred }).mutate = deferred
+    return { form, settle: ok => { settle(ok) } }
+  }
 
-  it('blurring an unchanged key commits nothing (no toast spam on no-op edits)', () => {
-    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
+  it('an accepted write shows the saved hint after that row title and auto-clears after 1.5s', async () => {
+    vi.useFakeTimers()
+    const { form, settle } = pendingForm()
     render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
-    fireEvent.change(key, { target: { value: '' } }) // served value is '' — unchanged
-    fireEvent.blur(key)
-    expect(form.mutate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+    expect(screen.queryByRole('status')).toBeNull() // pending: no premature hint
+    await act(async () => { settle(true) })
+    const hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.saved')
+    expect(hint.className).toContain('bp-saveSaved')
+    expect(hint.closest('h3')?.textContent).toContain('settings.translate.title')
+    await act(async () => { vi.advanceTimersByTime(1500) })
+    expect(screen.queryByRole('status')).toBeNull()
+    vi.useRealTimers()
   })
 
-  it('unmounting the key row with a pending draft commits it (provider flip fires no blur)', () => {
+  it('a Host refusal shows the failed hint with the failed tone on the same row', async () => {
+    const { form, settle } = pendingForm()
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.change(screen.getByLabelText('settings.translate.target.title'), { target: { value: 'ja' } })
+    await act(async () => { settle(false) })
+    const hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.failed')
+    expect(hint.className).toContain('bp-saveFailed')
+    expect(hint.closest('h3')?.textContent).toContain('settings.translate.target.title')
+  })
+
+  it('a transport failure (mutate rejects) shows the failed hint too', async () => {
+    const form = makeForm()
+    ;(form as unknown as { mutate: unknown }).mutate = vi.fn(() => Promise.reject(new Error('ERR_FAILED')))
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+    await act(async () => { await Promise.resolve() })
+    const hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.failed')
+  })
+
+  it('a newer change moves the hint to its own row (single slot, latest wins) and rows stay enabled mid-flight', async () => {
+    const { form, settle } = pendingForm()
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
+    await act(async () => { settle(true) })
+    expect(screen.getByRole('status').closest('h3')?.textContent).toContain('settings.translate.title')
+    // controls never disable for a pending write (websearch paradigm: no busy state)
+    const control = screen.getByRole('switch', { name: 'settings.translate.title' }) as HTMLButtonElement
+    expect(control.disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText('settings.translate.target.title'), { target: { value: 'ja' } })
+    await act(async () => { settle(true) })
+    expect(screen.getByRole('status').closest('h3')?.textContent).toContain('settings.translate.target.title')
+  })
+
+  it('the deepl key blur commit reports on the key row title', async () => {
+    const { form, settle } = pendingForm()
+    const deepl = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
+    ;(deepl as unknown as { mutate: unknown }).mutate = (form as unknown as { mutate: ReturnType<typeof vi.fn> }).mutate
+    render(<BrowserPlusSettingsSection {...(sectionProps(deepl) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
+    fireEvent.change(key, { target: { value: 'k-1' } })
+    expect(screen.queryByRole('status')).toBeNull() // keystrokes report nothing
+    fireEvent.blur(key)
+    await act(async () => { settle(true) })
+    const hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.saved')
+    expect(hint.closest('h3')?.textContent).toContain('settings.translate.key.title')
+  })
+
+  it('unmounting the key row with a pending draft still commits it (provider flip fires no blur)', async () => {
     // Publishing form: accepting translate.provider swaps the served snapshot so
     // the key row unmounts mid-edit, exactly like the live configForm.
     class PublishForm {
@@ -584,7 +609,7 @@ describe('save feedback busy + staged key (T48)', () => {
           this.cached = snapshotOf({ ...defaults, translate: { ...defaults.translate, provider: op.value as string, deeplKey: 'k-0' } })
           for (const listener of [...this.listeners]) listener()
         }
-        return true
+        return Promise.resolve(true)
       })
       getSnapshot(): unknown { return this.cached }
       subscribe(listener: () => void): () => void {
@@ -603,24 +628,13 @@ describe('save feedback busy + staged key (T48)', () => {
     expect(keyOps).toEqual([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-9' }])
   })
 
-  it('a control write rides the real notice: the flight covers busy and the settle publishes saved', async () => {
-    let settle: (accepted: boolean) => void = () => {}
-    const deferredMutate = vi.fn(() => new Promise<boolean>(resolve => { settle = resolve }))
-    const form = makeForm()
-    ;(form as unknown as { mutate: typeof deferredMutate }).mutate = deferredMutate
-    const save = new TranslateSaveNotice({ mutate: deferredMutate } as unknown as ConfigForm<BrowserPlusHostConfig>)
-    const props = {
-      ...sectionProps(form),
-      commit: (ops: readonly { op: string; path: string[]; value?: unknown }[]) => { void save.commit(ops) },
-      dismiss: () => { save.dismiss() },
-      useMutation: <S,>(select: (snapshot: { busy: boolean; notice: string | null; sequence: number }) => S): S => select(save.state.getSnapshot()),
-    }
-    render(<BrowserPlusSettingsSection {...(props as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
-    expect(deferredMutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'enabled'], value: false }])
-    expect(save.state.getSnapshot().busy).toBe(true)
-    settle(true)
-    await act(async () => { await Promise.resolve() })
-    expect(save.state.getSnapshot()).toEqual({ busy: false, notice: 'saved', sequence: 1 })
+  it('the reset row reports its atomic unset on its own title', async () => {
+    const { form, settle } = pendingForm()
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
+    await act(async () => { settle(true) })
+    const hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.saved')
+    expect(hint.closest('h3')?.textContent).toContain('settings.reset.title')
   })
 })

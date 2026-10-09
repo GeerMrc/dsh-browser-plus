@@ -50,7 +50,7 @@ describe('T25 style-parity token whitelist', () => {
     '--dsw-alias-interactive-bg-hover',
     '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-label-quaternary',
     '--dsw-alias-scrollbar-bg-l2', '--dsw-alias-scrollbar-hover-l2',
-    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-primary', '--dsw-alias-border-l4',
+    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-primary', '--dsw-alias-state-success-primary', '--dsw-alias-border-l4',
     // settings surface (official ui-settings css)
     '--dsw-alias-bg-mask-1', '--dsw-alias-bg-module-platform',
     '--dsw-alias-brand-primary-new-colorprimary-new-color',
@@ -63,6 +63,11 @@ describe('T25 style-parity token whitelist', () => {
     expect(browserPlusCssText).toContain('.bp-tool.bp-toolBusy{color:var(--dsw-alias-state-warn-primary)}')
     expect(browserPlusCssText).not.toContain('bp-busy-spin')
     expect(browserPlusCssText).not.toContain('.bp-toolBusy svg{display:none}')
+  })
+
+  it('R7: inline save feedback follows the websearch paradigm — 12px hint, success green saved / error red failed', () => {
+    expect(browserPlusCssText).toContain('.bp-saveSaved{font-size:12px;margin-left:6px;color:var(--dsw-alias-state-success-primary)}')
+    expect(browserPlusCssText).toContain('.bp-saveFailed{font-size:12px;margin-left:6px;color:var(--dsw-alias-state-error-primary)}')
   })
 
   it('every --dsw token reference is alias-inventoried or radius/font scale', () => {

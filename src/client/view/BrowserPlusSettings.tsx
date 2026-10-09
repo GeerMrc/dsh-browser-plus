@@ -1,9 +1,9 @@
 /** Settings section body: About, translate group (enabled/mode/target/provider/key), reset. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { Button, IconQuestionOutlineRegular, Input, SegmentedControl, Switch, Toast, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconQuestionOutlineRegular, Input, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { BrowserPlusSaveToastInjected, BrowserPlusSettingsInjected } from '../settings.ts'
+import type { BrowserPlusSettingsInjected } from '../settings.ts'
 import type { BrowserPlusKey } from '../locales.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 
@@ -13,14 +13,30 @@ declare const __BROWSER_PLUS_VERSION__: string | undefined
 /** Leaf fields under the translate section the reset row clears. */
 const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
 
+/** Rows that can carry a save hint (each translate field plus the reset row itself). */
+type FeedbackField = (typeof RESET_FIELDS)[number] | 'reset'
+
+/** Auto-dismiss cadence for the inline save hint (R7, websearch paradigm). */
+const AUTO_CLEAR_FEEDBACK_MS = 1500
+
+/** One save hint: which row changed and how the write settled. */
+interface SaveFeedback {
+  readonly field: FeedbackField
+  readonly status: 'saved' | 'failed'
+}
+
 /**
- * Write one translate field through the save notice. ConfigForm.set takes a
- * single top-level segment, so a dotted string would reach the Host as a
- * literal key that never resolves volatile (E-9); nested fields must mutate
- * by multi-segment path.
+ * Auto-dismiss the inline save hint after 1.5s (websearch
+ * useAutoClearFeedback cadence — one shared slot, latest write wins).
  */
-const setTranslateField = (commit: BrowserPlusSettingsSectionProps['commit'], field: (typeof RESET_FIELDS)[number], value: unknown): void => {
-  void commit([{ op: 'set', path: ['translate', field], value }])
+function useAutoClearFeedback(): [SaveFeedback | undefined, (value: SaveFeedback | undefined) => void] {
+  const [feedback, setFeedback] = useState<SaveFeedback | undefined>(undefined)
+  useEffect(() => {
+    if (feedback === undefined) return
+    const timer = setTimeout(() => setFeedback(undefined), AUTO_CLEAR_FEEDBACK_MS)
+    return () => clearTimeout(timer)
+  }, [feedback])
+  return [feedback, setFeedback]
 }
 
 /** Inline row hint (T43, websearch rhythm): an ⓘ button whose tooltip carries the copy. */
@@ -30,28 +46,44 @@ function InfoHint({ label }: { label: string }): ReactNode {
   </Tooltip>
 }
 
+/**
+ * The inline save hint (R7, websearch paradigm): quiet 12px copy after the
+ * changed row's title — success green for saved, error red for failed —
+ * auto-cleared by the owner's hook. Renders nothing for other rows.
+ */
+function SaveFeedbackHint({ feedback, field, t }: {
+  feedback: SaveFeedback | undefined
+  field: FeedbackField
+  t: (key: BrowserPlusKey) => string
+}): ReactNode {
+  if (feedback?.field !== field) return null
+  return <span role="status" className={feedback.status === 'saved' ? css.saveSaved : css.saveFailed}>
+    {t(feedback.status === 'saved' ? 'settings.feedback.saved' : 'settings.feedback.failed')}
+  </span>
+}
+
 /** Explicit target languages offered beyond 'auto' (labels are locale-owned). */
 const TARGET_LANGUAGES = ['zh-CN', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'pt', 'it'] as const
 
 /**
  * DeepL key input staging its value locally until blur, never per keystroke
- * (T48: one Toast per committed value). Switching the provider unmounts this
+ * (one save hint per committed value). Switching the provider unmounts this
  * component without firing blur, so the unmount cleanup commits a
  * still-pending draft through latest refs.
  */
-function StagedKeyInput({ label, servedKey, commit, disabled }: {
+function StagedKeyInput({ label, servedKey, onCommitDraft, disabled }: {
   label: string
   servedKey: string
-  commit: BrowserPlusSettingsSectionProps['commit']
+  onCommitDraft: (draft: string) => void
   disabled: boolean
 }): ReactNode {
   const [keyDraft, setKeyDraft] = useState<string | null>(null)
   const draftRef = useRef({ draft: keyDraft, served: servedKey })
   draftRef.current = { draft: keyDraft, served: servedKey }
-  const commitRef = useRef(commit)
-  commitRef.current = commit
+  const commitRef = useRef(onCommitDraft)
+  commitRef.current = onCommitDraft
   const commitKeyDraft = useCallback((draft: string, served: string): void => {
-    if (draft !== served) void commitRef.current([{ op: 'set', path: ['translate', 'deeplKey'], value: draft }])
+    if (draft !== served) commitRef.current(draft)
   }, [])
   useEffect(() => () => {
     const { draft, served } = draftRef.current
@@ -74,13 +106,8 @@ export type BrowserPlusSettingsSectionProps = PropsRuntime<'settings.section'>
   & PropsLocale<'browserPlus'>
   & InjectFace<BrowserPlusSettingsInjected>
 
-/** Save toast props: shell overlay share + locale face + shared mutation face. */
-export type BrowserPlusSaveToastProps = PropsRuntime<'shell.overlay'>
-  & PropsLocale<'browserPlus'>
-  & InjectFace<BrowserPlusSaveToastInjected>
-
 /** Render the settings rows (About / translate group / reset). */
-export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, commit }: BrowserPlusSettingsSectionProps): ReactNode {
+export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusSettingsSectionProps): ReactNode {
   injectBrowserPlusStyles()
   // Arrow wrappers, never bare method references: the real ConfigForm's
   // getSnapshot/subscribe are prototype methods reading `this` (E-8 — a bare
@@ -89,8 +116,24 @@ export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, c
     (onStoreChange) => form.subscribe(onStoreChange),
     () => form.getSnapshot(),
   )
-  // The renderer binds the shared save-notice store into this hook (T48).
-  const busy = useMutation(state => state.busy)
+  // Inline save hint (R7): one shared slot, latest write wins, 1.5s auto-clear.
+  const [feedback, setFeedback] = useAutoClearFeedback()
+  /**
+   * Commit one atomic mutation and report its settlement on the owning row —
+   * a Host refusal (mutate false) and a transport failure (reject) both
+   * report failed, while refused values roll back through the form's
+   * recovery read. Nested fields must mutate by multi-segment path (E-9):
+   * ConfigForm.set takes a single top-level segment.
+   */
+  const commitOps = (field: FeedbackField, ops: readonly { op: 'set' | 'unset'; path: readonly string[]; value?: unknown }[]): void => {
+    void form.mutate(ops).then(
+      ok => { setFeedback({ field, status: ok ? 'saved' : 'failed' }) },
+      () => { setFeedback({ field, status: 'failed' }) },
+    )
+  }
+  const setTranslateField = (field: (typeof RESET_FIELDS)[number], value: unknown): void => {
+    commitOps(field, [{ op: 'set', path: ['translate', field], value }])
+  }
   const translate = snapshot.value?.translate
   const [models, setModels] = useState<readonly { value: string; label: string }[] | undefined>(undefined)
   useEffect(() => { void loadModels().then(loaded => { setModels(loaded) }, () => { setModels([]) }) }, [loadModels])
@@ -105,20 +148,20 @@ export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, c
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.title')}<InfoHint label={t('settings.translate.description')} /></h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.title')}<InfoHint label={t('settings.translate.description')} /><SaveFeedbackHint feedback={feedback} field="enabled" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <Switch
           label={t('settings.translate.title')}
           checked={translate?.enabled ?? true}
-          disabled={!snapshot.writable || busy}
-          onChange={(next) => { setTranslateField(commit, 'enabled', next) }}
+          disabled={!snapshot.writable}
+          onChange={(next) => { setTranslateField('enabled', next) }}
         />
       </div>
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.mode.title')}<InfoHint label={t('settings.translate.mode.hint')} /></h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.mode.title')}<InfoHint label={t('settings.translate.mode.hint')} /><SaveFeedbackHint feedback={feedback} field="mode" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <SegmentedControl
@@ -129,19 +172,19 @@ export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, c
             { value: 'fulltext' as const, label: t('settings.translate.mode.fulltext') },
             { value: 'bilingual' as const, label: t('settings.translate.mode.bilingual') },
           ]}
-          disabled={!snapshot.writable || busy}
-          onChange={(next) => { setTranslateField(commit, 'mode', next) }}
+          disabled={!snapshot.writable}
+          onChange={(next) => { setTranslateField('mode', next) }}
         />
       </div>
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.target.title')}<InfoHint label={t('settings.translate.target.hint')} /></h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.target.title')}<InfoHint label={t('settings.translate.target.hint')} /><SaveFeedbackHint feedback={feedback} field="targetLanguage" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.target.title')}
-          value={translate?.targetLanguage ?? 'auto'} disabled={!snapshot.writable || busy}
-          onChange={(event) => { setTranslateField(commit, 'targetLanguage', event.currentTarget.value) }}>
+          value={translate?.targetLanguage ?? 'auto'} disabled={!snapshot.writable}
+          onChange={(event) => { setTranslateField('targetLanguage', event.currentTarget.value) }}>
           <option value="auto" title={t('settings.translate.target.auto')}>{t('settings.translate.target.auto')}</option>
           {TARGET_LANGUAGES.map(id => <option key={id} value={id}>{language(id)}</option>)}
         </select>
@@ -149,12 +192,12 @@ export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, c
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.provider.title')}<InfoHint label={t('settings.translate.provider.hint')} /></h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.provider.title')}<InfoHint label={t('settings.translate.provider.hint')} /><SaveFeedbackHint feedback={feedback} field="provider" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.provider.title')}
-          value={translate?.provider ?? 'auto'} disabled={!snapshot.writable || busy}
-          onChange={(event) => { setTranslateField(commit, 'provider', event.currentTarget.value) }}>
+          value={translate?.provider ?? 'auto'} disabled={!snapshot.writable}
+          onChange={(event) => { setTranslateField('provider', event.currentTarget.value) }}>
           <option value="auto" title={t('settings.translate.provider.auto')}>{t('settings.translate.provider.auto.short')}</option>
           <option value="google-free" title={t('settings.translate.provider.google-free')}>{t('settings.translate.provider.google-free.short')}</option>
           <option value="bing-free" title={t('settings.translate.provider.bing-free')}>{t('settings.translate.provider.bing-free.short')}</option>
@@ -165,13 +208,13 @@ export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, c
     </section>
     {translate?.provider === 'dsh-llm' ? <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.model.title')}</h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.model.title')}<SaveFeedbackHint feedback={feedback} field="llmModel" t={t} /></h3>
         <p className={css.settingDesc}>{models !== undefined && models.length === 0 ? t('settings.translate.model.hint') : t('settings.translate.model.cost')}</p>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.model.title')}
-          value={translate?.llmModel ?? ''} disabled={!snapshot.writable || busy || models === undefined || models.length === 0}
-          onChange={(event) => { setTranslateField(commit, 'llmModel', event.currentTarget.value) }}>
+          value={translate?.llmModel ?? ''} disabled={!snapshot.writable || models === undefined || models.length === 0}
+          onChange={(event) => { setTranslateField('llmModel', event.currentTarget.value) }}>
           <option value="">{t('settings.translate.model.unset')}</option>
           {(models ?? []).map(model => <option key={model.value} value={model.value} title={model.label}>{model.label}</option>)}
         </select>
@@ -179,39 +222,25 @@ export function BrowserPlusSettingsSection({ t, form, loadModels, useMutation, c
     </section> : null}
     {translate?.provider === 'deepl' ? <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.key.title')}<InfoHint label={t('settings.translate.key.warning')} /></h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.key.title')}<InfoHint label={t('settings.translate.key.warning')} /><SaveFeedbackHint feedback={feedback} field="deeplKey" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <StagedKeyInput label={t('settings.translate.key.title')} servedKey={translate?.deeplKey ?? ''}
-          commit={commit} disabled={!snapshot.writable || busy} />
+          onCommitDraft={(draft) => { setTranslateField('deeplKey', draft) }} disabled={!snapshot.writable} />
       </div>
     </section> : null}
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.reset.title')}</h3>
+        <h3 className={css.settingTitle}>{t('settings.reset.title')}<SaveFeedbackHint feedback={feedback} field="reset" t={t} /></h3>
         <p className={css.settingDesc}>{t('settings.reset.description')}</p>
       </div>
       <div className={css.settingControl}>
-        <Button variant="outline" size="sm" disabled={!snapshot.writable || busy} onClick={() => {
-          void commit(RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })))
+        <Button variant="outline" size="sm" disabled={!snapshot.writable} onClick={() => {
+          commitOps('reset', RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })))
         }}>
           {t('settings.reset.action')}
         </Button>
       </div>
     </section>
   </div>)
-}
-
-/**
- * Keep the save outcome visible after the settings panel closes (T48,
- * official session-log UploadToast parity): sequence keys the remount so a
- * repeat save restarts the hold-and-fade cycle, and onDone rides dismissal.
- * @param props - bound mutation hook, dismissal, and localized copy.
- * @returns the current toast, or nothing.
- */
-export function BrowserPlusSaveToast({ useMutation, dismiss, t }: BrowserPlusSaveToastProps): ReactNode {
-  const state = useMutation(value => value)
-  if (state.notice === null) return null
-  return <Toast key={state.sequence} text={t(state.notice === 'saved' ? 'settings.feedback.saved' : 'settings.feedback.failed')} onDone={dismiss}
-    {...state.notice === 'saved' ? { tone: 'success' as const } : {}} />
 }
