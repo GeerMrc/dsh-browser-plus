@@ -16,6 +16,7 @@ export default defineConfig({
       ['tests/browser/workspace.spec.ts', 'node'],
       ['tests/translate-service.spec.ts', 'node'],
       ['tests/remote-descriptors.spec.ts', 'node'],
+      ['tests/model-catalog.spec.ts', 'node'],
     ],
   },
 })

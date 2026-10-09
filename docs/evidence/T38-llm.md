@@ -16,6 +16,10 @@
 2. 用量不计入 DSH token 统计（token-meter 只投影 session log 事件，usage-projection.ts:82-85）；
 3. 整页耗时可能明显高于免费引擎（生成 token 速率所限）——LLM 是质量选项而非提速手段。
 
+## 已知限制（阶段 5 D-6 登记）
+
+- dsh-llm 腿不经 mergeRequestSignal 20s 接线：官方适配器自带 5 分钟 stream idle watchdog（官方 llm-deepseek defaults.ts `DEFAULT_STREAM_IDLE_TIMEOUT_MS=300_000`），行为有界但与免费源 87s worst-case 不对称——用户取消（tab signal）全链可终止，正常完成依赖模型自身收敛。
+
 ## 行为契约（spec 钉住）
 
 - 批 prompt：指令全部在 system prompt；user 消息为纯编号行体（`1. …\n2. …`）；单段回退无编号纯文本（消灭最后一层编号漂移面）。

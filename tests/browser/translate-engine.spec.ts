@@ -220,3 +220,43 @@ describe('D-5 (stage-5): mode crosses into page code strings only as an escaped 
     expect(document.querySelectorAll('[data-bp-tr]').length).toBe(0)
   })
 })
+
+describe('per-provider conditional request fields (stage-5 D-8)', () => {
+  it('deeplKey rides only deepl requests; llmModel rides only dsh-llm requests', async () => {
+    document.body.innerHTML = ''
+    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+    fill(2)
+    for (const [provider, extra, absent] of [
+      ['deepl', 'deeplKey', 'llmModel'],
+      ['dsh-llm', 'llmModel', 'deeplKey'],
+    ] as const) {
+      const calls: Record<string, unknown>[] = []
+      const engine = new BrowserPlusTranslateEngine(channel(), () => ({
+        translate: async (request: { segments: readonly string[] }) => {
+          calls.push(request as unknown as Record<string, unknown>)
+          return { ok: true as const, value: { translations: request.segments.map(() => '好'), provider: 'google-free' as const } }
+        },
+      }))
+      await engine.run('fulltext', { target: 'zh-CN', provider, deeplKey: 'k-1', llmModel: 'p/m' } as never)
+      expect(calls).toHaveLength(1)
+      expect(calls[0]![extra]).toBeDefined()
+      expect(calls[0]![absent]).toBeUndefined()
+    }
+  })
+
+  it('auto/free requests carry neither key field', async () => {
+    document.body.innerHTML = ''
+    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+    fill(1)
+    const calls: Record<string, unknown>[] = []
+    const engine = new BrowserPlusTranslateEngine(channel(), () => ({
+      translate: async (request: { segments: readonly string[] }) => {
+        calls.push(request as unknown as Record<string, unknown>)
+        return { ok: true as const, value: { translations: request.segments.map(() => '好'), provider: 'google-free' as const } }
+      },
+    }))
+    await engine.run('fulltext', { target: 'zh-CN', provider: 'auto', deeplKey: 'k-1', llmModel: 'p/m' } as never)
+    expect(calls[0]!.deeplKey).toBeUndefined()
+    expect(calls[0]!.llmModel).toBeUndefined()
+  })
+})

@@ -21,6 +21,7 @@ import { createBrowserPlusControllers, type BrowserPlusInjected, type BrowserPlu
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
 import { resolveTranslateSettings, type BrowserPlusTranslateConfigView } from './translate/settings.ts'
+import { flattenModelCatalogOptions, type ModelCatalogWire } from './translate/model-catalog.ts'
 import { createElectronPlusPage } from './electron/pages.ts'
 import { browserPlusWorkspace } from './electron/workspace.ts'
 
@@ -50,14 +51,11 @@ export function apply(ctx: Context): void {
   // into the resolver; while unserved it falls back to the frozen defaults.
   let servedConfig: (() => Partial<BrowserPlusTranslateConfigView> | undefined) = () => undefined
   // T38: model options for the dsh-llm row come from the session model catalog
-  // (ModelCatalog projection — the fields this loader reads).
+  // (RemoteResult envelope unwrapped by flattenModelCatalogOptions — stage-5 C-1).
   let loadModelOptions: () => Promise<readonly { value: string; label: string }[]> = async () => []
   ctx.inject(['remote'], (scope) => {
-    const remote = scope.remote as { session?: { modelCatalog(): Promise<{ groups: readonly { id: string; name: string; models: readonly { id: string; name: string }[] }[] }> } }
-    loadModelOptions = async () => {
-      const catalog = await remote.session?.modelCatalog()
-      return (catalog?.groups ?? []).flatMap(group => group.models.map(model => ({ value: `${group.id}/${model.id}`, label: `${group.name} · ${model.name}` })))
-    }
+    const remote = scope.remote as { session?: { modelCatalog(): Promise<unknown> } }
+    loadModelOptions = async () => flattenModelCatalogOptions(await remote.session?.modelCatalog() as ModelCatalogWire | undefined)
   })
   registerBrowserPlusSettings(ctx, t, form => {
     servedConfig = () => form.getSnapshot().value?.translate
