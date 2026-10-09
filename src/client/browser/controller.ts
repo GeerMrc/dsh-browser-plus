@@ -217,7 +217,17 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   async restoreOriginal(): Promise<void> {
     const engine = this.translateEngine
     if (engine !== undefined) {
-      try { await engine.restore() } catch { /* the guest may already be gone */ }
+      try {
+        await engine.restore()
+      } catch (error) {
+        // The guest may resist restoration (script gone after a DOM rebuild,
+        // CSP, webview gone): the page still shows translations, so the state
+        // must keep telling that truth instead of pretending off (T51).
+        console.warn('browser-plus translation restore failed', error)
+        this.setTranslation({ ...this.store.getSnapshot().translation, status: 'done',
+          error: { code: 'browserPlusTranslate/restore-failed', message: error instanceof Error ? error.message : String(error) } })
+        return
+      }
     }
     this.translateFlag = { enabled: false, mode: this.store.getSnapshot().translation.mode }
     this.translateUrl = undefined

@@ -168,6 +168,7 @@ interface TranslateLab {
   readonly store: TranslateLabStore
   setFace(face: BrowserPlusTranslateFaceLike | undefined): void
   setSettings(settings: Record<string, unknown>): void
+  setRestoreFailure(error: Error | undefined): void
 }
 
 function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; readonly pages?: number } = {}): TranslateLab {
@@ -187,7 +188,10 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; r
         return { nodes: [{ id: extractCalls, text: `hello-${String(extractCalls)}` }], done: extractCalls === pages }
       }
       if (code.includes('.apply(')) return { applied: 1 }
-      if (code.includes('.restore()')) return { restored: 1 }
+      if (code.includes('.restore()')) {
+        if (restoreFailure !== undefined) throw restoreFailure
+        return { restored: 1 }
+      }
       if (code.includes('.migrate(')) return { migrated: 1, mode: 'fulltext' }
       return undefined
     },
@@ -222,6 +226,7 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; r
     return { frame: frame as unknown as BrowserPlusFrame, presentation: { mount: () => () => {} } }
   }
   const store = createBrowserPlusStore().create('spec')
+  let restoreFailure: Error | undefined
   let face: BrowserPlusTranslateFaceLike | undefined = {
     translate: async () => ({ ok: true, value: { translations: ['你好'], provider: 'google-free' } }),
   }
@@ -239,6 +244,7 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; r
     store,
     setFace: next => { face = next },
     setSettings: next => { settings = next },
+    setRestoreFailure: error => { restoreFailure = error },
   }
 }
 
@@ -571,6 +577,29 @@ describe('manual cancel restores applied pages (plan-009 T50)', () => {
     rejectFirst(new Error('aborted'))
     await settleAll()
     expect(lab.channel.calls.some(code => code.includes('.restore()'))).toBe(false)
+    expect(state(lab).translation.status).toBe('off')
+  })
+})
+
+describe('restore failure stays honest (plan-009 T51)', () => {
+  const state = (lab: TranslateLab) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+  const settleAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+  it('a failed restore keeps the done truth and surfaces an error; a retry that succeeds converges to off', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done')
+    lab.setRestoreFailure(new Error('window.__browserPlusTr is not defined'))
+    lab.injected.toggleTranslate(TAB) // done -> restore attempt
+    await settleAll()
+    const failed = state(lab).translation
+    expect(failed.status).toBe('done') // the page still shows translations — the badge must too
+    expect(failed.error?.code).toBe('browserPlusTranslate/restore-failed')
+    lab.setRestoreFailure(undefined)
+    lab.injected.toggleTranslate(TAB) // retry from done
+    await settleAll()
     expect(state(lab).translation.status).toBe('off')
   })
 })
