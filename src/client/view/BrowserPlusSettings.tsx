@@ -97,7 +97,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.provider.title')}
-          value={translate?.provider ?? 'google-free'} disabled={!snapshot.writable}
+          value={translate?.provider ?? 'auto'} disabled={!snapshot.writable}
           onChange={(event) => { setTranslateField(form, 'provider', event.currentTarget.value) }}>
           <option value="auto">{t('settings.translate.provider.auto')}</option>
           <option value="google-free">{t('settings.translate.provider.google-free')}</option>

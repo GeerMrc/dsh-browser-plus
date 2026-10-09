@@ -616,3 +616,130 @@ describe('service dsh-llm dispatch (T38)', () => {
       .rejects.toMatchObject({ code: 'browserPlusTranslate/invalid-key' })
   })
 })
+
+// ---- Stage-4 must-fix 1: request timeout wiring ----
+import { mergeRequestSignal } from '../src/translate/providers.ts'
+
+describe('request timeout wiring (stage-4 must-fix 1)', () => {
+  it('mergeRequestSignal aborts on the timeout span (real 20ms timer)', async () => {
+    const merged = mergeRequestSignal(new AbortController().signal, 20)
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 500)
+      merged.addEventListener('abort', () => { clearTimeout(timer); resolve(null) }, { once: true })
+      void reject
+    })
+    expect(merged.aborted).toBe(true)
+  })
+
+  it('passes an already-aborted caller signal through untouched', () => {
+    const controller = new AbortController()
+    controller.abort()
+    const merged = mergeRequestSignal(controller.signal, 20)
+    expect(merged).toBe(controller.signal)
+  })
+
+  it('every provider fetch carries a merged (timeout-bound) signal, not the raw caller signal', async () => {
+    const caller = new AbortController().signal
+    const captured: (AbortSignal | null | undefined)[] = []
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      captured.push(init?.signal)
+      const url = String(input)
+      if (url.includes('translate_a/t')) {
+        const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+        return jsonResponse(200, segments.map(segment => [`t:${segment}`, 'en']))
+      }
+      if (url.includes('edge.microsoft.com')) {
+        const body = JSON.parse(String(init!.body)) as string[]
+        return jsonResponse(200, edgeBody(body.map(segment => `t:${segment}`)))
+      }
+      return jsonResponse(200, deeplBody(['t']))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await createGoogleFreeProvider().translate({ segments: ['g'], target: 'zh-CN' }, caller)
+    await createEdgeProvider().translate({ segments: ['e'], target: 'zh-CN' }, caller)
+    await createDeeplProvider('k').translate({ segments: ['d'], target: 'zh-CN' }, caller)
+    expect(captured).toHaveLength(3)
+    for (const signal of captured) {
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal).not.toBe(caller)
+    }
+  })
+
+  it('a never-settling fetch settles as network when the merged signal aborts (20ms caller leg)', async () => {
+    // The fetch itself never resolves; only signal propagation can end it. The
+    // caller leg (20ms real timer) proves the same wiring the fixed timeout
+    // leg uses — the merged signal flows into the fetch and its abort
+    // classifies as network instead of hanging the batch.
+    vi.stubGlobal('fetch', vi.fn((_input: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      const signal: AbortSignal | null | undefined = init?.signal
+      signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), { once: true })
+    })))
+    const pending = createGoogleFreeProvider().translate({ segments: ['x'], target: 'zh-CN' }, AbortSignal.timeout(20))
+    await expect(pending).rejects.toMatchObject({ code: 'browserPlusTranslate/network' })
+  })
+})
+
+// ---- Stage-4 must-fix 2: single-segment LLM answers stay whole ----
+describe('dsh-llm single-segment whole-answer contract (stage-4 must-fix 2)', () => {
+  it('a model answer with extra newlines is ONE translation element, never split or dropped', async () => {
+    const stop = { type: 'finish', reason: { kind: 'stop' } }
+    const face = llmFace([{ type: 'text-delta', index: 0, text: '第一行\n被换行的第二行' }, stop])
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const result = await provider.translate({ segments: ['a multiline answer'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['第一行\n被换行的第二行'])
+  })
+
+  it('folded singles concatenate without cross-segment line shifts', async () => {
+    // Script (sequential halves): [a,b,c,d] misaligns -> [a,b] misaligns ->
+    // single a answers with an embedded newline, single b plain -> [c,d] aligns.
+    const script: readonly ((count: number) => string)[] = [
+      () => '只有一行',
+      () => '两段却一行',
+      () => '半一\n续行',
+      () => '半二',
+      () => '丙\n丁',
+    ]
+    let phase = 0
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const prompt = (options as { messages: { content: { text: string }[] }[] }).messages[0]!.content[0]!.text
+        const count = [...prompt.matchAll(/^\d+\./gm)].length
+        const answer = script[Math.min(phase, script.length - 1)]!(count)
+        phase += 1
+        return (async function* () { yield { type: 'text-delta', index: 0, text: answer }; yield { type: 'finish', reason: { kind: 'stop' } } })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const result = await provider.translate({ segments: ['a', 'b', 'c', 'd'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['半一\n续行', '半二', '丙', '丁'])
+    expect(phase).toBe(5)
+  })
+})
+
+// ---- Stage-4 suggestion 4: service dsh-llm positive dispatch ----
+describe('service dsh-llm positive dispatch (stage-4 suggestion 4)', () => {
+  it("splits llmModel 'p/m' and reaches the llm face with provider p, model m", async () => {
+    const captured: unknown[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        captured.push(options)
+        return (async function* () {
+          yield { type: 'text-delta', index: 0, text: '你好\n世界' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        })() as never
+      },
+    }
+    const service = new BrowserPlusTranslateService({ reflect: { provide: () => {} } } as never, face)
+    const result = await service.translate(baseRequest({ provider: 'dsh-llm' as never, llmModel: 'p/m' }), new AbortController().signal)
+    expect(result).toEqual({ provider: 'dsh-llm', translations: ['你好', '世界'] })
+    expect(captured).toHaveLength(1)
+    expect((captured[0] as { provider: string; model: string }).provider).toBe('p')
+    expect((captured[0] as { provider: string; model: string }).model).toBe('m')
+  })
+
+  it('a missing llm face fails fast as invalid-key', async () => {
+    const service = new BrowserPlusTranslateService({ reflect: { provide: () => {} } } as never, undefined)
+    await expect(service.translate(baseRequest({ provider: 'dsh-llm' as never, llmModel: 'p/m' }), new AbortController().signal))
+      .rejects.toMatchObject({ code: 'browserPlusTranslate/invalid-key' })
+  })
+})

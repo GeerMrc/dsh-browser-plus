@@ -264,6 +264,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     enabled: { meta: { volatile: true } }, autoTranslateOnLoad: { meta: { volatile: true } },
     mode: { meta: { volatile: true } }, targetLanguage: { meta: { volatile: true } },
     provider: { meta: { volatile: true } }, deeplKey: { meta: { volatile: true } },
+    llmModel: { meta: { volatile: true } },
   } } } }
 
   it('every control write is a mutate op with a multi-segment volatile path', () => {
@@ -341,7 +342,7 @@ describe('settings onForm seam (T34/S6: live settings view handoff)', () => {
   })
 })
 
-describe('provider options (T37)', () => {
+describe('provider options (T37+T38)', () => {
   it('offers auto and bing-free alongside the existing options', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...({

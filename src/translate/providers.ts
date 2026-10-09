@@ -123,13 +123,17 @@ async function classifyFailure(provider: TranslateProviderId, status: number, re
 }
 
 /**
- * Issue one fetch whose lifetime ends with the caller signal or the fixed
- * timeout, whichever fires first.
+ * Merge a caller signal with the fixed request timeout (or a test-supplied
+ * span): the returned signal aborts with whichever fires first, so a
+ * connection black hole can never hang a batch without a terminal state.
  */
-async function fetchWithTimeout(input: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-  const merged = signal.aborted ? signal : AbortSignal.any([signal, timeout])
-  return await fetch(input, { ...init, signal: merged })
+export function mergeRequestSignal(signal: AbortSignal, timeoutMs: number = REQUEST_TIMEOUT_MS): AbortSignal {
+  return signal.aborted ? signal : AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+}
+
+/** Issue one fetch whose lifetime ends with the caller signal or the fixed timeout. */
+async function fetchWithTimeout(fetchImpl: typeof fetch, input: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
+  return await fetchImpl(input, { ...init, signal: mergeRequestSignal(signal) })
 }
 
 /**
@@ -195,7 +199,7 @@ export function createGoogleFreeProvider(fetchImpl: typeof fetch = globalThis.fe
       const requestBatch = async (batch: readonly string[]): Promise<string[]> => {
         const url = `${GOOGLE_FREE_ENDPOINT}?client=gtx&dt=t&sl=${encodeURIComponent(call.source ?? 'auto')}`
           + `&tl=${encodeURIComponent(call.target)}${batch.map(segment => `&q=${encodeURIComponent(segment)}`).join('')}`
-        const response = await fetchImpl(url, { signal })
+        const response = await fetchWithTimeout(fetchImpl, url, { signal }, signal)
         if (!response.ok) {
           if (response.status === 400 && batch.length > 1) throw failure('provider-failed', 'google-free rejected a batch (folding)')
           await classifyFailure('google-free', response.status, response)
@@ -248,7 +252,7 @@ export function createDeeplProvider(key: string, fetchImpl: typeof fetch = globa
       if (key === '') throw failure('invalid-key', 'deepl requires an API key')
       try {
         return await withBackoff(async () => {
-          const response = await fetchImpl(DEEPL_ENDPOINT, {
+          const response = await fetchWithTimeout(fetchImpl, DEEPL_ENDPOINT, {
             method: 'POST',
             headers: { authorization: `DeepL-Auth-Key ${key}`, 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -256,8 +260,7 @@ export function createDeeplProvider(key: string, fetchImpl: typeof fetch = globa
               target_lang: call.target,
               ...(call.source === undefined ? {} : { source_lang: call.source }),
             }),
-            signal,
-          })
+          }, signal)
           if (!response.ok) await classifyFailure('deepl', response.status, response)
           let data: unknown
           try { data = await response.json() } catch (error) { throw classifyTransport(error) }
@@ -296,12 +299,11 @@ export function createEdgeProvider(fetchImpl: typeof fetch = globalThis.fetch): 
           return await withBackoff(async () => {
             const url = `${EDGE_TRANSLATE_ENDPOINT}?isEnterpriseClient=false&to=${encodeURIComponent(call.target)}`
               + (call.source === undefined ? '' : `&from=${encodeURIComponent(call.source)}`)
-            const response = await fetchImpl(url, {
+            const response = await fetchWithTimeout(fetchImpl, url, {
               method: 'POST',
               headers: { 'content-type': 'application/json', 'user-agent': EDGE_USER_AGENT },
               body: JSON.stringify(batch),
-              signal,
-            })
+            }, signal)
             if (!response.ok) await classifyFailure('bing-free', response.status, response)
             let data: unknown
             try { data = await response.json() } catch (error) { throw classifyTransport(error) }
@@ -458,8 +460,10 @@ export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model:
           : group[0]!.replace(/\n/gu, ' ')
         const maxTokens = Math.min(8192, Math.max(1024, group.join('').length * 2))
         const answer = await consume(prompt, call.target, maxTokens, signal)
+        // A single segment maps to ONE translation: model-answered extra lines
+        // are that segment's content, never a silently-dropped or shifted row.
+        if (!numbered) return [answer]
         const lines = readLines(answer)
-        if (!numbered) return lines.slice()
         if (lines.length !== group.length) throw failure('provider-failed', 'dsh-llm line count misaligned (folding)')
         return lines.slice()
       }
