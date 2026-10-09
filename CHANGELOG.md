@@ -4,6 +4,18 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — Session 04.7 hotfix R7（alpha.18 → alpha.19 [保存反馈 Toast → 行内提示，用户反馈驱动]）
+
+**新增**
+- R7 设置保存反馈行内化（websearch 范式照抄，用户点名参考）：删除居中 Toast/shell.overlay 座/TranslateSaveNotice 状态机——每次写入落定在**变更行标题后**直接出现行内提示（role=status、12px、绿「已保存」/红「保存失败」），1.5s 自动消失；单一反馈槽位最新写入独占（快速连改提示跟随最新行）；保存中**不再禁用控件**（ConfigForm mutate 队列天然保序，websearch 同款无 busy 语义）；E-9 多段 path/E-11 事件读取/key blur 提交/卸载兜提交全部保留；state-success-primary 以 dsh-websearch 生产先例入 T25 白名单（evidence 诚实注明本仓官方两源 css 未引用）
+
+**治理**
+- S 级独立审核 PASS-WITH-SHOULD-FIX 四项全落地（T25 evidence 归源勘正为 websearch 先例/中途不禁用断言移入 pending 窗口/no-op blur 零提交 pin 复活/fake timers try/finally + registration 全量无 overlay）；298/298 全绿；cmp 三态合一装版 + 特征亲验
+
+**诚实标注（遗留项）**
+- 单一槽位取舍：失败提示可能被紧随的成功提示替换（websearch 每卡片单槽同类取舍）；卸载兜提交的落定提示目标行可能已不渲染（provider 已切走）——均为范式固有，非缺陷
+
+---
 ## 2026-10-09 — Session 04.7 翻译 UX 完善第二轮（alpha.17 → alpha.18 [橙色图标 token 修正 + LLM 分批管线 + 设置保存反馈]）
 
 **新增**

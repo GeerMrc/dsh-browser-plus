@@ -27,11 +27,11 @@
 | 04 | 2026-10-09 | P3 翻译子系统：T30 host 服务+供应商/T31 全文引擎/T32 双语引擎（独立验收）/T33 状态三触发/T34 设置行+L-8 清偿/T35 UI 接线+快捷键；吸收 R3 复测剩余面与 🟡×4 | ✅ | docs/sessions/2026-10-09-session-04.md（10 commits；plan-005 R1-R8 全 PASS；210/210；D-5 当场清偿；冒烟移交用户；hotfix R4〔E-8 设置页空白〕+R5〔E-9 写入不落盘〕S 级审核 APPROVED→alpha.13） | 🟢−1（L-8 T34 清偿） |
 | 04.5 | 2026-10-09 | P3.5 翻译增强：T36 google 批量化提速/T37 Edge 免费源+auto 可达性感知+轮换/T38 DSH 模型 LLM（显式模型，opt-in）；用户需求驱动（加载慢+大陆可达性+DSH 模型复用） | ✅ | docs/sessions/2026-10-09-session-04.5.md（7 commits；plan-006 R1-R6 全 PASS；阶段4 基线 251/251+必改×2；阶段5 C-1 修复→264/264；alpha.15；冒烟移交用户） | 🟢+1（D-6） |
 | 04.6 | 2026-10-09 | P3.5 增量完善：用户 7 项反馈——T39 刷新状态同步/T40 翻译中 spinner/T41 模型通道修复/T42 条件配置区/T43 ⓘ 提示/T44 官方 select+SegmentedControl/T45 短标签 | ✅ | docs/sessions/2026-10-09-session-04.6.md（9 commits；plan-007 R1-R9 全 PASS；阶段4 基线 276/276+M-1；阶段5 COMPLETE cmp 三态合一；alpha.16；复验 7 项移交用户） | 无增减 |
-| 04.7 | 2026-10-09 | 翻译 UX 第二轮：用户 3 项反馈——T46 橙色 token 层级修正（warn-tertiary→warn-primary）/T47 LLM 分批管线（10 段渐进+序号剥离+折一次+120s 上梯）/T48 设置保存反馈（官方 Toast 范式+blur 提交）+E-11 | ✅ | docs/sessions/2026-10-09-session-04.7.md（4 commits；plan-008 R1-R6；阶段4 PASS-WITH-SHOULD-FIX 三项落地 f76ec28；阶段5 release-ready YES 305/305；alpha.18；复验 3 项移交用户） | 🟢−1（D-6 清偿：T47 120s 批超时） |
+| 04.7 | 2026-10-09 | 翻译 UX 第二轮：用户 3 项反馈——T46 橙色 token 层级修正（warn-tertiary→warn-primary）/T47 LLM 分批管线（10 段渐进+序号剥离+折一次+120s 上梯）/T48 设置保存反馈+E-11；+hotfix R7（保存反馈 Toast→行内，websearch 范式） | ✅ | docs/sessions/2026-10-09-session-04.7.md（6 commits；plan-008 R1-R6；阶段4 三项落地 f76ec28；阶段5 release-ready YES；R7 S 级四项落地 67d8e62；alpha.18→19；复验 3 项移交用户） | 🟢−1（D-6 清偿：T47 120s 批超时） |
 
 ## 当前位置块
 
-- **当前 session**: 04.7（✅ 已收官：用户 3 项反馈〔图标未橙/LLM 无限翻译中/设置无保存提示〕→ plan-008 独立审核两轮 APPROVED〔3841bb4，必改 4 吸收〕→ T46/T47/T48 逐一 TDD〔1ac2fdc/d46c3aa/d7b2e21，T48 顺带 E-11〕→ 阶段 4 独立审核 PASS-WITH-SHOULD-FIX〔三项全落地 f76ec28：host 转换 abort→network 上梯红绿重做/序号不匹配例非空转/2000 字符腿补例〕→ 阶段 5 交叉验证 release-ready YES〔六门亲跑 24 文件 305/305〕→ alpha.18 装版〔cmp 三态合一+client/host 装运特征亲验〕，复验 3 项移交用户。前棒 04.6 ✅ 含 hotfix R6 alpha.17）
+- **当前 session**: 04.7（✅ 已收官：用户 3 项反馈〔图标未橙/LLM 无限翻译中/设置无保存提示〕→ plan-008 独立审核两轮 APPROVED〔3841bb4，必改 4 吸收〕→ T46/T47/T48 逐一 TDD〔1ac2fdc/d46c3aa/d7b2e21，T48 顺带 E-11〕→ 阶段 4 独立审核 PASS-WITH-SHOULD-FIX〔三项全落地 f76ec28：host 转换 abort→network 上梯红绿重做/序号不匹配例非空转/2000 字符腿补例〕→ 阶段 5 交叉验证 release-ready YES〔六门亲跑 24 文件 305/305〕→ alpha.18 装版〔cmp 三态合一+特征亲验〕→ 用户复验反馈保存提示体验 → hotfix R7：Toast 行内化（websearch 范式，S 级一轮四项闭环）→ alpha.19 装版接管态运行，复验 3 项〔③口径更新为行内提示〕移交用户。前棒 04.6 ✅ 含 hotfix R6 alpha.17）
 - **所处里程碑**: M-P4 尺寸模式（下一棒；M-P3.5 及其两轮增量〔04.6/04.7〕已于 2026-10-09 收官）
 - **上一棒**: Session 04.6 + hotfix R6（alpha.17）— 记录：docs/sessions/2026-10-09-session-04.6.md
 - **下一棒**: roadmap 第一个 ⏳ 行 = Session 05（P4 尺寸模式；开工输入 = 用户冒烟合并清单 C1-C16 + 翻译链 9 项 + 04.6 七项/04.7 三项复验结果 + L-3 清偿〔T40a〕）
