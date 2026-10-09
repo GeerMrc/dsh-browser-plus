@@ -22,14 +22,19 @@ export type BrowserPlusSettingsInjected = {
  * the four-string discipline keeps the entry id and section id distinct.
  * @param ctx - client context with lazily-injected configForms.
  * @param t - browserPlus translate face.
+ * @param onForm - receives the served form so callers can read live settings.
  */
-export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string): void {
+export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string, onForm?: (form: ConfigForm<BrowserPlusHostConfig>) => void): void {
   ctx.inject(['configForms'], (scope) => {
     scope.effect(() => scope.configForms.whileServed([SETTINGS_ENTRY_ID], () =>
       scope.slots.inject('settings.section', () => scope.slots.register({
         name: 'settings.section', id: SECTION_ID, order: 17, locale: 'browserPlus',
         label: () => t('settings.nav'),
-        inject: (): BrowserPlusSettingsInjected => ({ form: scope.configForms.get<BrowserPlusHostConfig>(SETTINGS_ENTRY_ID) }),
+        inject: (): BrowserPlusSettingsInjected => {
+          const form = scope.configForms.get<BrowserPlusHostConfig>(SETTINGS_ENTRY_ID)
+          onForm?.(form)
+          return { form }
+        },
       }, BrowserPlusSettingsSection))), 'dsh-browser-plus.settings')
   })
 }

@@ -9,6 +9,9 @@ import { afterEach } from 'vitest'
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: ReactNode; onClick?: () => void; disabled?: boolean }) =>
     <button type="button" disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
+  Input: (props: { type?: string; value?: string; 'aria-label'?: string; disabled?: boolean; onChange?: (value: string) => void }) =>
+    <input type={props.type ?? 'text'} aria-label={props['aria-label']} value={props.value ?? ''} disabled={props.disabled}
+      onChange={(event) => { props.onChange?.(event.currentTarget.value) }} />,
   Switch: (props: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) =>
     <button type="button" role="switch" aria-label={props.label} aria-checked={props.checked ? 'true' as const : 'false' as const} disabled={props.disabled}
       onClick={() => { props.onChange(!props.checked) }} />,
@@ -24,7 +27,7 @@ interface FormLike {
   mutate: ReturnType<typeof vi.fn>
 }
 
-const defaults = { translate: { enabled: true, autoTranslateOnLoad: false, mode: 'fulltext', targetLanguage: 'auto' } }
+const defaults = { translate: { enabled: true, autoTranslateOnLoad: false, mode: 'fulltext', targetLanguage: 'auto', provider: 'google-free', deeplKey: '' } }
 
 /** ConfigFormSnapshot shape (ui-settings config-form-types): the component reads value/writable.
  * Snapshots must be cached references — useSyncExternalStore loops on fresh objects. */
@@ -76,7 +79,7 @@ describe('settings section component (T23)', () => {
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByText('settings.reset.action'))
     const fields = form.unset.mock.calls.map((call: unknown[]) => call[0])
-    expect(fields).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage'])
+    expect(fields).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey'])
   })
 
   it('re-renders when the served form publishes a new snapshot', () => {
@@ -163,5 +166,63 @@ describe('settings section registration (T23, ADR-009)', () => {
     expect((options.label as () => string)()).toBe('settings.nav')
     const face = (options.inject as () => { form: FormLike })()
     expect(face.form).toBe(lab.form)
+  })
+})
+
+describe('settings section component (T34 rows)', () => {
+  function makeProps(form: FormLike) {
+    return {
+      close: vi.fn(),
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    }
+  }
+
+  it('renders the four new rows: mode, target language, provider, deepl key', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    expect(screen.getByText('settings.translate.mode.title')).not.toBeNull()
+    expect(screen.getByText('settings.translate.target.title')).not.toBeNull()
+    expect(screen.getByText('settings.translate.provider.title')).not.toBeNull()
+    expect(screen.getByText('settings.translate.key.title')).not.toBeNull()
+    // plaintext risk warning ships beside the key input
+    expect(screen.getByText('settings.translate.key.warning')).not.toBeNull()
+  })
+
+  it('the mode switcher reflects the snapshot and writes translate.mode', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const bilingual = screen.getByRole('button', { name: 'settings.translate.mode.bilingual' })
+    fireEvent.click(bilingual)
+    expect(form.set).toHaveBeenCalledWith('translate.mode', 'bilingual')
+  })
+
+  it('the target select reflects auto and writes a chosen explicit language', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const select = screen.getByLabelText('settings.translate.target.title') as HTMLSelectElement
+    expect(select.value).toBe('auto')
+    fireEvent.change(select, { target: { value: 'ja' } })
+    expect(form.set).toHaveBeenCalledWith('translate.targetLanguage', 'ja')
+    expect(screen.getByText('language.ja')).not.toBeNull()
+  })
+
+  it('the provider select writes translate.provider and the key input writes translate.deeplKey', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
+    fireEvent.change(provider, { target: { value: 'deepl' } })
+    expect(form.set).toHaveBeenCalledWith('translate.provider', 'deepl')
+    const key = screen.getByLabelText('settings.translate.key.title') as HTMLInputElement
+    fireEvent.change(key, { target: { value: 'k-1' } })
+    expect(form.set).toHaveBeenCalledWith('translate.deeplKey', 'k-1')
+  })
+
+  it('reset clears all six fields', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
+    const fields = form.unset.mock.calls.map(call => call[0] as string).sort()
+    expect(fields).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
   })
 })

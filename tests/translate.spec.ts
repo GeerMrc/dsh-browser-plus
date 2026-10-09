@@ -10,3 +10,22 @@ describe('defaultTargetLanguage (T24, official ui-settings-account precedent)', 
     expect(defaultTargetLanguage('fr')).toBe('en')
   })
 })
+
+// ---- T34: settings resolution (config view + active locale -> engine slice) ----
+import { resolveTranslateSettings } from '../src/client/translate/settings.ts'
+
+describe('resolveTranslateSettings (T34 live settings view)', () => {
+  it('falls back to every frozen default when the view is absent', () => {
+    expect(resolveTranslateSettings('zh', undefined)).toEqual({ enabled: true, mode: 'fulltext', provider: 'google-free', target: 'zh-CN' })
+    expect(resolveTranslateSettings('fr', undefined).target).toBe('en')
+  })
+
+  it('maps a live config view through, resolving auto and gating the key', () => {
+    expect(resolveTranslateSettings('zh', { enabled: false, mode: 'bilingual', targetLanguage: 'auto', provider: 'deepl', deeplKey: 'k' }))
+      .toEqual({ enabled: false, mode: 'bilingual', provider: 'deepl', deeplKey: 'k', target: 'zh-CN' })
+    expect(resolveTranslateSettings('en', { enabled: true, mode: 'odd', targetLanguage: 'ja', provider: 'odd', deeplKey: '' }))
+      .toEqual({ enabled: true, mode: 'fulltext', provider: 'google-free', target: 'ja' })
+    // deepl without a key keeps google-free semantics for the key field (host refuses empty keys)
+    expect(resolveTranslateSettings('zh', { mode: 'fulltext', targetLanguage: 'auto', provider: 'deepl', deeplKey: '' }).deeplKey).toBeUndefined()
+  })
+})

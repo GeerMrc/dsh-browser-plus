@@ -19,6 +19,7 @@ import { emptyBrowserPlusFrame } from '../browser/frame.ts'
 import { buildBrowserPlusMenuEntries, clampPointIntoRect, type BrowserPlusHostPoint } from '../browser/menu.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from '../browser/persistence.ts'
 import type { BrowserPlusStore } from '../browser/store.ts'
+import { parseBrowserAddress } from '../browser/url.ts'
 import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 
@@ -121,7 +122,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, onCont
   }), [onContextMenu, tab.id, mountEpoch, viewportId])
 
   const unknown = frame.address === 'unknown'
-  const externalUrl = unknown ? undefined : target?.url
+  // L-8: persisted restore urls are untrusted durable data — re-validate at
+  // this consumption point before anything reaches openExternalWindow.
+  const externalUrl = unknown || target === undefined ? undefined
+    : (() => { const parsed = parseBrowserAddress(target.url, window.location.origin); return parsed.ok ? parsed.target.url : undefined })()
   const failure = state?.addressFailure
   const error = frame.error
   const submit = (event: FormEvent): void => { event.preventDefault(); loadUrl(tab.id, draft) }

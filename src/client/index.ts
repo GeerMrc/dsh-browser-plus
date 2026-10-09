@@ -20,7 +20,7 @@ import { createTranslateGate, mountBrowserPlusTranslate } from './remote-transla
 import { createBrowserPlusControllers, type BrowserPlusInjected, type BrowserPlusTranslateDeps } from './browser/controller.ts'
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
-import { resolveTranslateSettings } from './translate/settings.ts'
+import { resolveTranslateSettings, type BrowserPlusTranslateConfigView } from './translate/settings.ts'
 import { createElectronPlusPage } from './electron/pages.ts'
 import { browserPlusWorkspace } from './electron/workspace.ts'
 
@@ -43,10 +43,15 @@ export function apply(ctx: Context): void {
   const navRegistry = new Map<string, BrowserPlusInjected>()
   const navShortcutStore = createSnapshotStore<Record<string, BrowserPlusShortcutLabel>>({})
   registerBrowserPlusShortcuts(ctx, t, navRegistry, navShortcutStore)
-  registerBrowserPlusSettings(ctx, t)
   // T30: the translation Remote mounts lazily; the gate feeds the P3 engine.
   const translate = createTranslateGate()
   mountBrowserPlusTranslate(ctx, translate.setFace)
+  // T33/T34: live settings view — the served form publishes raw config values
+  // into the resolver; while unserved it falls back to the frozen defaults.
+  let servedConfig: (() => Partial<BrowserPlusTranslateConfigView> | undefined) = () => undefined
+  registerBrowserPlusSettings(ctx, t, form => {
+    servedConfig = () => form.getSnapshot().value?.translate
+  })
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
   }).dshDesktop
@@ -57,7 +62,7 @@ export function apply(ctx: Context): void {
   // swaps the defaults-only config view for the configForm snapshot.
   const translateDeps: BrowserPlusTranslateDeps = {
     face: translate.gate.face,
-    settings: () => resolveTranslateSettings(ctx.locale.getLocale().active, undefined),
+    settings: () => resolveTranslateSettings(ctx.locale.getLocale().active, servedConfig()),
   }
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'dsh-browser-plus.copy')
   ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserPlusDefinition(t), keepMounted: desktop !== undefined }), 'dsh-browser-plus.type')

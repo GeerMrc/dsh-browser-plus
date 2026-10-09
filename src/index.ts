@@ -15,19 +15,26 @@ export interface BrowserPlusHostConfig {
     mode: string
     /** 'auto' follows the DSH locale (zh -> zh-CN, else en); otherwise a BCP 47 target. */
     targetLanguage: string
+    /** Translation provider: 'google-free' (default, zero key) or 'deepl' (user key). */
+    provider: string
+    /** DeepL API key; plaintext in the profile patch — the settings row warns. */
+    deeplKey: string
   }
 }
 
-/** Defaults are the frozen §1 X2-D2 spec values; volatile keeps every field
- * user-editable (live edits persist to the profile patch). The schema type is
- * inferred (volatile flags reshape the output type; official volatile configs
- * annotate the same way, e.g. speech-to-text). */
+/** Defaults are the frozen §1 X2-D2 spec values plus the T34 provider/key
+ * additions; volatile keeps every field user-editable (live edits persist to
+ * the profile patch). The schema type is inferred (volatile flags reshape the
+ * output type; official volatile configs annotate the same way, e.g.
+ * speech-to-text). */
 export const Config = z.object({
   translate: z.object({
     enabled: z.boolean().default(true).volatile(),
     autoTranslateOnLoad: z.boolean().default(false).volatile(),
     mode: z.string().default('fulltext').volatile(),
     targetLanguage: z.string().default('auto').volatile(),
+    provider: z.string().default('google-free').volatile(),
+    deeplKey: z.string().default('').volatile(),
   }),
 })
 

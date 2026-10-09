@@ -305,3 +305,28 @@ describe('address bar focus on tab creation (T20: Cmd+T / browserPlus.new / guid
     expect(screen.getByRole('menuitem', { name: 'forward' }).textContent).toBe('forward')
   })
 })
+
+describe('L-8 clearance (T34): persisted restore urls re-validated before external open', () => {
+  it('a tampered javascript: restore url disables the external affordance', () => {
+    const tampered = { kind: 'https', url: 'javascript:alert(1)', title: 'tampered' } as BrowserPlusControllerState['restoreTarget']
+    const { props } = makeProps({ restoreTarget: tampered })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const external = screen.getByRole('button', { name: 'external' }) as HTMLButtonElement
+    expect(external.disabled).toBe(true)
+  })
+
+  it('a tampered credentials-bearing restore url is refused too', () => {
+    const tampered = { kind: 'https', url: 'https://user:pass@evil.example/', title: 'tampered' } as BrowserPlusControllerState['restoreTarget']
+    const { props } = makeProps({ restoreTarget: tampered })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const external = screen.getByRole('button', { name: 'external' }) as HTMLButtonElement
+    expect(external.disabled).toBe(true)
+  })
+
+  it('a valid saved restore url keeps the external affordance enabled', () => {
+    const { props } = makeProps({ restoreTarget: { kind: 'https', url: 'https://saved.example/', title: 'Saved' } })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const external = screen.getByRole('button', { name: 'external' }) as HTMLButtonElement
+    expect(external.disabled).toBe(false)
+  })
+})

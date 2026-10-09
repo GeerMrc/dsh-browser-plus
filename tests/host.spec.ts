@@ -20,12 +20,14 @@ describe('host entry (apply.host face)', () => {
     expect(typeof provide.mock.calls[0]![1]).toBe('object')
   })
 
-  it('Config declares the four translate fields with the frozen §1 X2-D2 defaults', () => {
-    expect(Object.keys(translateDict).sort()).toEqual(['autoTranslateOnLoad', 'enabled', 'mode', 'targetLanguage'])
+  it('Config declares the six translate fields with the frozen §1 X2-D2 defaults plus the T34 additions', () => {
+    expect(Object.keys(translateDict).sort()).toEqual(['autoTranslateOnLoad', 'deeplKey', 'enabled', 'mode', 'provider', 'targetLanguage'])
     expect(translateDict.enabled.meta.default).toBe(true)
     expect(translateDict.autoTranslateOnLoad.meta.default).toBe(false)
     expect(translateDict.mode.meta.default).toBe('fulltext')
     expect(translateDict.targetLanguage.meta.default).toBe('auto')
+    expect(translateDict.provider.meta.default).toBe('google-free')
+    expect(translateDict.deeplKey.meta.default).toBe('')
   })
 
   it('every field is volatile (user-editable live; profile-patch persisted)', () => {
