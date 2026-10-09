@@ -11,6 +11,7 @@ export interface BrowserPlusTranslateConfigView {
   readonly targetLanguage: string
   readonly provider: string
   readonly deeplKey: string
+  readonly llmModel: string
 }
 
 /**
@@ -22,16 +23,18 @@ export interface BrowserPlusTranslateConfigView {
  */
 export function resolveTranslateSettings(activeLocale: string, config: Partial<BrowserPlusTranslateConfigView> | undefined): BrowserPlusTranslateClientSettings {
   const mode = config?.mode === 'bilingual' ? 'bilingual' : 'fulltext'
-  const provider = ['google-free', 'deepl', 'bing-free', 'auto'].includes(config?.provider ?? '')
-    ? (config?.provider as 'google-free' | 'deepl' | 'bing-free' | 'auto')
+  const provider = ['google-free', 'deepl', 'bing-free', 'dsh-llm', 'auto'].includes(config?.provider ?? '')
+    ? (config?.provider as 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto')
     : 'auto'
   const targetLanguage = config?.targetLanguage ?? 'auto'
   const deeplKey = config?.deeplKey ?? ''
+  const llmModel = config?.llmModel ?? ''
   return {
     enabled: config?.enabled ?? true,
     mode,
     provider,
     target: targetLanguage === 'auto' ? defaultTargetLanguage(activeLocale) : targetLanguage,
     ...(provider === 'deepl' && deeplKey !== '' ? { deeplKey } : {}),
+    ...(provider === 'dsh-llm' && llmModel !== '' ? { llmModel } : {}),
   }
 }

@@ -49,9 +49,19 @@ export function apply(ctx: Context): void {
   // T33/T34: live settings view — the served form publishes raw config values
   // into the resolver; while unserved it falls back to the frozen defaults.
   let servedConfig: (() => Partial<BrowserPlusTranslateConfigView> | undefined) = () => undefined
+  // T38: model options for the dsh-llm row come from the session model catalog
+  // (ModelCatalog projection — the fields this loader reads).
+  let loadModelOptions: () => Promise<readonly { value: string; label: string }[]> = async () => []
+  ctx.inject(['remote'], (scope) => {
+    const remote = scope.remote as { session?: { modelCatalog(): Promise<{ groups: readonly { id: string; name: string; models: readonly { id: string; name: string }[] }[] }> } }
+    loadModelOptions = async () => {
+      const catalog = await remote.session?.modelCatalog()
+      return (catalog?.groups ?? []).flatMap(group => group.models.map(model => ({ value: `${group.id}/${model.id}`, label: `${group.name} · ${model.name}` })))
+    }
+  })
   registerBrowserPlusSettings(ctx, t, form => {
     servedConfig = () => form.getSnapshot().value?.translate
-  })
+  }, loadModelOptions)
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
   }).dshDesktop

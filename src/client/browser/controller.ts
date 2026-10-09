@@ -15,8 +15,9 @@ export interface BrowserPlusTranslateClientSettings {
   readonly enabled: boolean
   readonly mode: 'fulltext' | 'bilingual'
   readonly target: string
-  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'auto'
+  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto'
   readonly deeplKey?: string
+  readonly llmModel?: string
 }
 
 /** Translation dependencies injected into every controller occurrence. */

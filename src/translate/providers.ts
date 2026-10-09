@@ -3,7 +3,7 @@
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 
 /** Selectable provider ids; google-free needs no key, deepl uses a user key. */
-export type TranslateProviderId = 'google-free' | 'deepl' | 'bing-free'
+export type TranslateProviderId = 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm'
 
 /** One classified translation request for a provider. */
 export interface BrowserPlusTranslateCall {
@@ -381,6 +381,101 @@ export function createAutoRouter(options: AutoRouterOptions): AutoTranslateRoute
         }
       }
       throw classifyTransport(lastError)
+    },
+  }
+}
+
+/** Minimal typing for the host LlmRuntime face this provider consumes. */
+export interface DshLlmFace {
+  stream(options: {
+    provider: string
+    model: string
+    system?: string
+    messages: { role: 'user'; content: { type: 'text'; text: string }[] }[]
+    temperature?: number
+    maxTokens?: number
+    signal?: AbortSignal
+  }): AsyncIterable<{ type: string; text?: string; reason?: { kind: string; failure?: { code: string; message: string } } }>
+}
+
+/** Map an LlmFailure code onto the translation six-code taxonomy. */
+function llmFailureToCode(code: string): 'rate-limited' | 'invalid-key' | 'provider-failed' {
+  if (code === 'RATE_LIMIT') return 'rate-limited'
+  if (code === 'AUTH' || code === 'NO_ADAPTER') return 'invalid-key'
+  return 'provider-failed'
+}
+
+/**
+ * The DSH-model provider (T38): batches segments as numbered lines in one
+ * chat call (temperature 0, maxTokens scaled to the batch), accumulates
+ * text-delta chunks (reasoning ignored), and requires a terminal `stop`.
+ * A `max-tokens` finish or a line-count mismatch folds the batch by halving;
+ * the single-segment fallback drops numbering entirely so the model cannot
+ * echo markers. LlmFailure codes map onto the six-code taxonomy.
+ * @param llm - the host ctx.llm face.
+ * @param providerId - registered LLM provider route (e.g. deepseek-official).
+ * @param model - the model id under that route.
+ */
+export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model: string): BrowserPlusTranslateProvider {
+  /** Split lines from the accumulated answer; empty trailing lines dropped. */
+  const readLines = (text: string): readonly string[] => text.replace(/\n+$/u, '').split('\n')
+
+  /** Consume one stream into text; throws classified failures. */
+  const consume = async (prompt: string, target: string, maxTokens: number, signal: AbortSignal): Promise<string> => {
+    let text = ''
+    let finish: { kind: string; failure?: { code: string; message: string } } | undefined
+    for await (const chunk of llm.stream({
+      provider: providerId,
+      model,
+      system: `You are a translation engine. Translate every numbered input line into ${target} and output ONLY the translations — one output line per input line, in order, preserving the line count exactly, without numbers, without commentary.`,
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+      temperature: 0,
+      maxTokens,
+      signal,
+    })) {
+      if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
+      else if (chunk.type === 'finish' && chunk.reason !== undefined) finish = chunk.reason
+    }
+    if (finish === undefined) throw failure('provider-failed', 'dsh-llm stream ended without a finish')
+    if (finish.kind === 'error' || finish.kind === 'aborted') {
+      throw failure(llmFailureToCode(finish.failure?.code ?? 'UNKNOWN'), `dsh-llm ${finish.kind}: ${finish.failure?.message ?? finish.failure?.code ?? 'unknown'}`)
+    }
+    if (finish.kind !== 'stop') throw failure('provider-failed', `dsh-llm ended with ${finish.kind}`)
+    return text
+  }
+
+  return {
+    id: 'dsh-llm',
+    async translate(call, signal) {
+      signal.throwIfAborted()
+
+      /** Translate one group; fold misaligned multi-segment groups by halving. */
+      const translateGroup = async (group: readonly string[]): Promise<string[]> => {
+        const numbered = group.length > 1
+        // Instructions live in the system prompt; the user message is the pure body.
+        const prompt = numbered
+          ? group.map((segment, index) => `${String(index + 1)}. ${segment.replace(/\n/gu, ' ')}`).join('\n')
+          : group[0]!.replace(/\n/gu, ' ')
+        const maxTokens = Math.min(8192, Math.max(1024, group.join('').length * 2))
+        const answer = await consume(prompt, call.target, maxTokens, signal)
+        const lines = readLines(answer)
+        if (!numbered) return lines.slice()
+        if (lines.length !== group.length) throw failure('provider-failed', 'dsh-llm line count misaligned (folding)')
+        return lines.slice()
+      }
+
+      try {
+        const result = await translateGroup(call.segments)
+        return result
+      } catch (error) {
+        // Fold misaligned multi-segment groups; classified errors on singles propagate.
+        const classified = remoteErrorOf(error)
+        const foldable = classified !== undefined && classified.code === 'browserPlusTranslate/provider-failed' && call.segments.length > 1
+        if (!foldable) throw classified ?? classifyTransport(error)
+        const mid = Math.ceil(call.segments.length / 2)
+        return [...await createDshLlmProvider(llm, providerId, model).translate({ ...call, segments: call.segments.slice(0, mid) }, signal),
+          ...await createDshLlmProvider(llm, providerId, model).translate({ ...call, segments: call.segments.slice(mid) }, signal)]
+      }
     },
   }
 }

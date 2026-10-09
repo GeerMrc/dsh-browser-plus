@@ -4,7 +4,7 @@
  * descriptors in src/client/remote-translate.ts must stay in lockstep). */
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import { createAutoRouter, createDeeplProvider, createEdgeProvider, createGoogleFreeProvider, type TranslateProviderId } from './providers.ts'
+import { createAutoRouter, createDeeplProvider, createDshLlmProvider, createEdgeProvider, createGoogleFreeProvider, type DshLlmFace, type TranslateProviderId } from './providers.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -25,6 +25,8 @@ export interface BrowserPlusTranslateRequest {
   /** A concrete source, or 'auto' for the reachability router (T37). */
   readonly provider: TranslateProviderId | 'auto'
   readonly deeplKey?: string
+  /** 'provider/model' composite for provider='dsh-llm' (T38). */
+  readonly llmModel?: string
 }
 
 /** Index-aligned translations echoing the provider that produced them. */
@@ -71,8 +73,12 @@ export class BrowserPlusTranslateService extends TypertRemoteService {
     cacheMs: 5 * 60_000,
   })
 
-  /** @param ctx - owning host fiber Context. */
-  constructor(ctx: Context) {
+  /**
+   * @param ctx - owning host fiber Context (must carry the llm service via
+   * ctx.inject(['llm'], ...) in apply — T38 wiring).
+   * @param llm - the host ctx.llm face for provider='dsh-llm'.
+   */
+  constructor(ctx: Context, private readonly llm: DshLlmFace | undefined = (ctx as Context & { llm?: DshLlmFace }).llm) {
     super(ctx, 'browserPlusTranslate')
   }
 
@@ -86,6 +92,18 @@ export class BrowserPlusTranslateService extends TypertRemoteService {
   async translate(request: BrowserPlusTranslateRequest, signal: AbortSignal): Promise<BrowserPlusTranslateResult> {
     signal.throwIfAborted()
     validateBatch(request)
+    if (request.provider === 'dsh-llm') {
+      const [providerId, model] = (request.llmModel ?? '').split('/')
+      if (providerId === undefined || model === undefined || providerId === '' || model === '' || this.llm === undefined) {
+        throw new RemoteError('browserPlusTranslate/invalid-key', 'dsh-llm requires a selected model', { reason: 'no-model' })
+      }
+      const translations = await createDshLlmProvider(this.llm, providerId, model).translate({
+        segments: request.segments,
+        target: request.target,
+        ...(request.source === undefined ? {} : { source: request.source }),
+      }, signal)
+      return { translations, provider: 'dsh-llm' }
+    }
     const provider = request.provider === 'deepl'
       ? createDeeplProvider(request.deeplKey ?? '')
       : request.provider === 'auto'

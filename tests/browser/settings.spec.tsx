@@ -64,6 +64,7 @@ describe('settings section component (T23)', () => {
   function makeProps(form: FormLike) {
     return {
       close: vi.fn(),
+      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
       t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
       form,
     }
@@ -92,7 +93,7 @@ describe('settings section component (T23)', () => {
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByText('settings.reset.action'))
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.'))
-    expect(ops).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey'])
+    expect(ops).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey', 'translate.llmModel'])
   })
 
   it('re-renders when the served form publishes a new snapshot', () => {
@@ -195,6 +196,7 @@ describe('settings section component (T34 rows)', () => {
   function makeProps(form: FormLike) {
     return {
       close: vi.fn(),
+      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
       t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
       form,
     }
@@ -240,12 +242,12 @@ describe('settings section component (T34 rows)', () => {
     expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  }])
   })
 
-  it('reset clears all six fields', () => {
+  it('reset clears all seven fields', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
-    expect(fields).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
+    expect(fields).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
   })
 })
 
@@ -268,6 +270,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...({
       close: vi.fn(),
+      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
       t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
       form,
     } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
@@ -289,17 +292,18 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     expect(ops).toContainEqual({ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  })
   })
 
-  it('reset is one atomic mutate clearing all six fields by multi-segment paths', () => {
+  it('reset is one atomic mutate clearing all seven fields by multi-segment paths', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...({
       close: vi.fn(),
+      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
       t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
       form,
     } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     expect(form.mutate).toHaveBeenCalledTimes(1)
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
-    expect(ops).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
+    expect(ops).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
   })
 })
 
@@ -342,11 +346,63 @@ describe('provider options (T37)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...({
       close: vi.fn(),
+      loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }],
       t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
       form,
     } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
     const values = [...provider.querySelectorAll('option')].map(option => option.value)
-    expect(values).toEqual(['auto', 'google-free', 'bing-free', 'deepl'])
+    expect(values).toEqual(['auto', 'google-free', 'bing-free', 'deepl', 'dsh-llm'])
+  })
+})
+
+describe('model row (T38: dsh-llm model picker)', () => {
+  const renderSection = (props: { loadModels: () => Promise<readonly { value: string; label: string }[]>; provider?: string; llmModel?: string }) => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: props.provider ?? defaults.translate.provider, llmModel: props.llmModel ?? '' } })
+    const output = render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: props.loadModels,
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    return output
+  }
+
+  it('renders the model row with catalog options and selects the configured model', async () => {
+    renderSection({ loadModels: async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }, { value: 'pi-ai/gpt-x', label: 'Pi · GPT-X' }], llmModel: 'pi-ai/gpt-x' })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    const select = screen.getByLabelText('settings.translate.model.title') as HTMLSelectElement
+    expect(select.disabled).toBe(false)
+    expect(select.value).toBe('pi-ai/gpt-x')
+    const values = [...select.querySelectorAll('option')].map(option => option.value)
+    expect(values).toEqual(['', 'deepseek-official/deepseek-chat', 'pi-ai/gpt-x'])
+  })
+
+  it('disables the row and shows the hint when the catalog is empty', async () => {
+    renderSection({ loadModels: async () => [] })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    const select = screen.getByLabelText('settings.translate.model.title') as HTMLSelectElement
+    expect(select.disabled).toBe(true)
+    expect(screen.getByText('settings.translate.model.hint')).not.toBeNull()
+  })
+
+  it('shows the quota/time cost copy only when the provider is dsh-llm', async () => {
+    renderSection({ loadModels: async () => [{ value: 'p/m', label: 'P · M' }], provider: 'dsh-llm' })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(screen.getByText('settings.translate.model.cost')).not.toBeNull()
+    expect(screen.queryByText('settings.translate.model.hint')).toBeNull()
+  })
+
+  it('a model selection writes translate.llmModel through a multi-segment mutate op', async () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    fireEvent.change(screen.getByLabelText('settings.translate.model.title'), { target: { value: 'p/m' } })
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'llmModel'], value: 'p/m' }])
   })
 })

@@ -49,6 +49,11 @@ describe('package identity (four-string discipline, ADR-004)', () => {
     expect(pkg.devDependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.0-rc.2')
   })
 
+  it('dsh-llm is a type-only devDependency for the dsh-llm provider face (T38)', () => {
+    expect(pkg.devDependencies['@deepseek-ai/dsh-llm']).toBe('0.2.0-rc.2')
+    expect(pkg.dependencies['@deepseek-ai/dsh-llm']).toBeUndefined()
+  })
+
   it('has a description for the Plugins page', () => {
     expect(pkg.description.length).toBeGreaterThan(10)
   })

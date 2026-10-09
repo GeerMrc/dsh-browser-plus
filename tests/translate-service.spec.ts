@@ -504,3 +504,115 @@ describe('service auto dispatch (T37)', () => {
     expect(endpoints).toContain('edge')
   })
 })
+
+// ---- T38: DSH-model LLM provider ----
+import { createDshLlmProvider, type DshLlmFace } from '../src/translate/providers.ts'
+
+/** Scripted chunk stream face (mirrors the official StreamChunk union shape). */
+function llmFace(chunks: readonly unknown[], capture?: unknown[]): DshLlmFace {
+  return {
+    stream: (options: never) => {
+      capture?.push(options)
+      return (async function* () { for (const chunk of chunks) yield chunk })() as never
+    },
+  }
+}
+
+describe('dsh-llm provider (T38)', () => {
+  const stop = { type: 'finish', reason: { kind: 'stop' } }
+  const delta = (text: string) => ({ type: 'text-delta', index: 0, text })
+
+  it('translates a numbered-line batch through one stream call with temperature 0', async () => {
+    const captured: unknown[] = []
+    const face = llmFace([delta('你好\n世界再见'), stop], captured)
+    const provider = createDshLlmProvider(face, 'deepseek-official', 'deepseek-chat')
+    const result = await provider.translate({ segments: ['hello', 'goodbye world'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['你好', '世界再见'])
+    const options = captured[0] as { provider: string; model: string; system: string; messages: { role: string; content: { type: string; text: string }[] }[]; temperature: number; maxTokens: number }
+    expect(options.provider).toBe('deepseek-official')
+    expect(options.model).toBe('deepseek-chat')
+    expect(options.temperature).toBe(0)
+    expect(options.system).toContain('zh-CN')
+    const user = options.messages[0]!
+    expect(user.role).toBe('user')
+    expect(user.content[0]!.text).toBe('1. hello\n2. goodbye world')
+    expect(options.maxTokens).toBeGreaterThan(0)
+  })
+
+  it('ignores reasoning deltas', async () => {
+    const face = llmFace([{ type: 'reasoning-delta', index: 0, text: 'thinking...' }, delta('你好'), stop])
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['hello'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['你好'])
+  })
+
+  it('folds a misaligned line count down to aligned halves', async () => {
+    const calls: string[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const prompt = (options as { messages: { content: { text: string }[] }[] }).messages[0]!.content[0]!.text
+        calls.push(prompt)
+        const count = [...prompt.matchAll(/^\d+\./gm)].length
+        // Misalign only the very first 4-line call; every later call answers aligned.
+        const misalign = calls.length === 1 && count === 4
+        const answer = misalign ? '只有一行' : Array.from({ length: count || 1 }, () => '行').join('\n')
+        return (async function* () { yield delta(answer); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['a', 'b', 'c', 'd'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['行', '行', '行', '行'])
+    expect(calls.length).toBeGreaterThan(1)
+    expect(calls.slice(1).every(prompt => !/^\d+\. $/u.test(prompt) || prompt.includes('\n'))).toBe(true)
+  })
+
+  it('the single-segment un-numbered prompt has no line markers', async () => {
+    const captured: unknown[] = []
+    const face = llmFace([delta('plain'), stop], captured)
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['only'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['plain'])
+    const text = (captured[0] as { messages: { content: { text: string }[] }[] }).messages[0]!.content[0]!.text
+    expect(text).not.toMatch(/^\d+\./)
+  })
+
+  it('a max-tokens finish folds the batch; at a single segment it is provider-failed', async () => {
+    let calls = 0
+    const face: DshLlmFace = {
+      stream: () => {
+        calls += 1
+        return (async function* () {
+          yield delta('截断的输出')
+          yield { type: 'finish', reason: { kind: 'max-tokens' } }
+        })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['one'], target: 'zh-CN' }, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'browserPlusTranslate/provider-failed' })
+    expect(calls).toBe(1)
+  })
+
+  it('maps LlmFailure codes onto the six-code taxonomy', async () => {
+    for (const [code, expected] of [['RATE_LIMIT', 'rate-limited'], ['AUTH', 'invalid-key'], ['QUOTA', 'provider-failed'], ['NO_ADAPTER', 'invalid-key']] as const) {
+      const face = llmFace([{ type: 'finish', reason: { kind: 'error', failure: { code, message: 'x' } } }])
+      const provider = createDshLlmProvider(face, 'p', 'm')
+      await expect(provider.translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal))
+        .rejects.toMatchObject({ code: `browserPlusTranslate/${expected}` })
+    }
+  })
+
+  it('an aborted caller signal rethrows as-is', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const face = llmFace([])
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['x'], target: 'zh-CN' }, controller.signal))
+      .rejects.toSatisfy((error: unknown) => (error as DOMException)?.name === 'AbortError')
+  })
+})
+
+describe('service dsh-llm dispatch (T38)', () => {
+  it("provider 'dsh-llm' without a model fails fast as invalid-key", async () => {
+    const service = new BrowserPlusTranslateService({ reflect: { provide: () => {} } } as never)
+    await expect(service.translate(baseRequest({ provider: 'dsh-llm' as never, llmModel: '' }), new AbortController().signal))
+      .rejects.toMatchObject({ code: 'browserPlusTranslate/invalid-key' })
+  })
+})

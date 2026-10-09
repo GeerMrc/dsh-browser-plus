@@ -85,6 +85,8 @@ describe('handwritten strict codec validators (zero-dependency)', () => {
     expect(() => parse({ segments: ['a'], target: 'zh-CN', provider: 'bing' })).toThrow()
     expect(() => parse({ segments: [1], target: 'zh-CN', provider: 'deepl' })).toThrow()
     expect(() => parse({ segments: ['a'], target: 'zh-CN', provider: 'deepl', deeplKey: 5 })).toThrow()
+    expect(parse({ segments: ['a'], target: 'zh-CN', provider: 'dsh-llm', llmModel: 'p/m' })).toMatchObject({ provider: 'dsh-llm', llmModel: 'p/m' })
+    expect(() => parse({ segments: ['a'], target: 'zh-CN', provider: 'dsh-llm', llmModel: 7 })).toThrow()
   })
 
   it('accepts a well-formed result and rejects malformed ones', () => {

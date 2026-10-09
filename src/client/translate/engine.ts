@@ -15,16 +15,18 @@ export interface BrowserPlusTranslateRequestLike {
   readonly segments: readonly string[]
   readonly target: string
   readonly source?: string
-  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'auto'
+  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto'
   readonly deeplKey?: string
+  readonly llmModel?: string
 }
 
 /** Client-read settings consumed per run (T34 keeps them live). */
 export interface BrowserPlusTranslateSettings {
   readonly target: string
   readonly source?: string
-  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'auto'
+  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto'
   readonly deeplKey?: string
+  readonly llmModel?: string
 }
 
 /** One engine failure, classified by code. */
@@ -108,6 +110,7 @@ export class BrowserPlusTranslateEngine {
             ...(settings.source === undefined ? {} : { source: settings.source }),
             provider: settings.provider,
             ...(settings.provider === 'deepl' && settings.deeplKey !== undefined ? { deeplKey: settings.deeplKey } : {}),
+            ...(settings.provider === 'dsh-llm' && settings.llmModel !== undefined ? { llmModel: settings.llmModel } : {}),
           }, signal)
           if (!outcome.ok) return { ok: false, error: { code: outcome.error.code, message: outcome.error.message } }
           const entries = page.nodes.map((node, index) => ({ id: node.id, text: outcome.value.translations[index] ?? node.text }))

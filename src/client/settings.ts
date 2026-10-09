@@ -10,10 +10,18 @@ const SETTINGS_ENTRY_ID = 'dsh-browser-plus'
 /** Section id inside the settings nav (falls back to the gear icon). */
 const SECTION_ID = 'browser-plus'
 
+/** One selectable model row (flattened from the session model catalog). */
+export interface BrowserPlusModelOption {
+  readonly value: string
+  readonly label: string
+}
+
 /** Props the section component needs beyond runtime/locale faces. */
 export type BrowserPlusSettingsInjected = {
   /** Host settings form for the dsh-browser-plus namespace. */
   readonly form: ConfigForm<BrowserPlusHostConfig>
+  /** Catalog loader for the dsh-llm model row; resolves to [] when unavailable. */
+  readonly loadModels: () => Promise<readonly BrowserPlusModelOption[]>
 }
 
 /**
@@ -24,7 +32,7 @@ export type BrowserPlusSettingsInjected = {
  * @param t - browserPlus translate face.
  * @param onForm - receives the served form so callers can read live settings.
  */
-export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string, onForm?: (form: ConfigForm<BrowserPlusHostConfig>) => void): void {
+export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string, onForm?: (form: ConfigForm<BrowserPlusHostConfig>) => void, loadModels: () => Promise<readonly BrowserPlusModelOption[]> = async () => []): void {
   ctx.inject(['configForms'], (scope) => {
     scope.effect(() => scope.configForms.whileServed([SETTINGS_ENTRY_ID], () =>
       scope.slots.inject('settings.section', () => scope.slots.register({
@@ -33,7 +41,7 @@ export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKe
         inject: (): BrowserPlusSettingsInjected => {
           const form = scope.configForms.get<BrowserPlusHostConfig>(SETTINGS_ENTRY_ID)
           onForm?.(form)
-          return { form }
+          return { form, loadModels }
         },
       }, BrowserPlusSettingsSection))), 'dsh-browser-plus.settings')
   })

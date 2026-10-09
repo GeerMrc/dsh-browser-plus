@@ -38,4 +38,11 @@ describe('resolveTranslateSettings provider whitelist (T37)', () => {
     }
     expect(resolveTranslateSettings('en', { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider: 'nonsense', deeplKey: '' }).provider).toBe('auto')
   })
+
+  it('carries llmModel only for the dsh-llm provider (T38)', () => {
+    expect(resolveTranslateSettings('en', { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider: 'dsh-llm', deeplKey: '', llmModel: 'deepseek-official/deepseek-chat' }))
+      .toMatchObject({ provider: 'dsh-llm', llmModel: 'deepseek-official/deepseek-chat' })
+    expect(resolveTranslateSettings('en', { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider: 'google-free', deeplKey: '', llmModel: 'x/y' }).llmModel).toBeUndefined()
+    expect(resolveTranslateSettings('en', { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider: 'dsh-llm', deeplKey: '', llmModel: '' }).llmModel).toBeUndefined()
+  })
 })

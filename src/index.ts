@@ -4,6 +4,7 @@
 // service (ADR-0006), which consumes the same translate fields per call.
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import type { DshLlmFace } from './translate/providers.ts'
 import { BrowserPlusTranslateService } from './translate/service.ts'
 
 /** User-editable host settings for dsh-browser-plus. */
@@ -15,8 +16,10 @@ export interface BrowserPlusHostConfig {
     mode: string
     /** 'auto' follows the DSH locale (zh -> zh-CN, else en); otherwise a BCP 47 target. */
     targetLanguage: string
-    /** Translation source: 'auto' (default, reachability-routed), a free source, or 'deepl' (user key). */
+    /** Translation source: 'auto' (default, reachability-routed), a free source, 'deepl' (user key), or 'dsh-llm'. */
     provider: string
+    /** 'provider/model' composite consumed when the source is 'dsh-llm' (T38). */
+    llmModel: string
     /** DeepL API key; plaintext in the profile patch — the settings row warns. */
     deeplKey: string
   }
@@ -34,12 +37,19 @@ export const Config = z.object({
     mode: z.string().default('fulltext').volatile(),
     targetLanguage: z.string().default('auto').volatile(),
     provider: z.string().default('auto').volatile(),
+    llmModel: z.string().default('').volatile(),
     deeplKey: z.string().default('').volatile(),
   }),
 })
 
-/** Host apply: register the translation Remote service (self-registering
- * Service base; Gateway claims browserPlusTranslate/* through the SRC binding). */
+/**
+ * Host apply: register the translation Remote service (self-registering
+ * Service base; Gateway claims browserPlusTranslate/* through the SRC binding).
+ * The dsh-llm source needs the host llm service — a hand-new'd service gets it
+ * via ctx.inject (static inject only resolves for loader-mounted plugins).
+ */
 export function apply(ctx: Context): void {
-  new BrowserPlusTranslateService(ctx)
+  ctx.inject(['llm'], (scope) => {
+    new BrowserPlusTranslateService(scope, (scope as Context & { llm: DshLlmFace }).llm)
+  })
 }

@@ -1,5 +1,5 @@
 /** Settings section body: About, translate group (enabled/mode/target/provider/key), reset. */
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, Input, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -11,7 +11,7 @@ import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 declare const __BROWSER_PLUS_VERSION__: string | undefined
 
 /** Leaf fields under the translate section the reset row clears. */
-const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey'] as const
+const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
 
 /**
  * Write one translate field. ConfigForm.set takes a single top-level segment,
@@ -31,7 +31,7 @@ export type BrowserPlusSettingsSectionProps = PropsRuntime<'settings.section'>
   & InjectFace<BrowserPlusSettingsInjected>
 
 /** Render the settings rows (About / translate group / reset). */
-export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSectionProps): ReactNode {
+export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusSettingsSectionProps): ReactNode {
   injectBrowserPlusStyles()
   // Arrow wrappers, never bare method references: the real ConfigForm's
   // getSnapshot/subscribe are prototype methods reading `this` (E-8 — a bare
@@ -41,6 +41,8 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
     () => form.getSnapshot(),
   )
   const translate = snapshot.value?.translate
+  const [models, setModels] = useState<readonly { value: string; label: string }[] | undefined>(undefined)
+  useEffect(() => { void loadModels().then(loaded => { setModels(loaded) }, () => { setModels([]) }) }, [loadModels])
   const version = typeof __BROWSER_PLUS_VERSION__ === 'string' ? __BROWSER_PLUS_VERSION__ : ''
   const language = (id: string): string => t(`language.${id}` as BrowserPlusKey)
   return (<div>
@@ -101,6 +103,21 @@ export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSecti
           <option value="google-free">{t('settings.translate.provider.google-free')}</option>
           <option value="bing-free">{t('settings.translate.provider.bing-free')}</option>
           <option value="deepl">{t('settings.translate.provider.deepl')}</option>
+          <option value="dsh-llm">{t('settings.translate.provider.dsh-llm')}</option>
+        </select>
+      </div>
+    </section>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.translate.model.title')}</h3>
+        <p className={css.settingDesc}>{translate?.provider === 'dsh-llm' ? t('settings.translate.model.cost') : t('settings.translate.model.hint')}</p>
+      </div>
+      <div className={css.settingControl}>
+        <select className={css.settingSelect} aria-label={t('settings.translate.model.title')}
+          value={translate?.llmModel ?? ''} disabled={!snapshot.writable || models === undefined || models.length === 0}
+          onChange={(event) => { setTranslateField(form, 'llmModel', event.currentTarget.value) }}>
+          <option value="">{t('settings.translate.model.unset')}</option>
+          {(models ?? []).map(model => <option key={model.value} value={model.value}>{model.label}</option>)}
         </select>
       </div>
     </section>
