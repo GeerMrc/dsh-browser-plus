@@ -119,7 +119,7 @@ describe('shortcut framework (T22: three commands, per-command downgrade, narrow
     })
     expect(newCommand.regions).toEqual(['page', 'editable', 'terminal'])
     expect(translateCommand.regions).toEqual(['page', 'editable', 'terminal'])
-    // translate/viewport are wired in P3/P4 (T35/T43); until then they decline to handle
+    // translate.toggle runs the T33 trigger (T35); viewport.mode declines until T43
     expect((translateCommand.resolve as (context: unknown) => unknown)({})).toEqual({ status: 'pass' })
     expect((modeCommand.resolve as (context: unknown) => unknown)({})).toEqual({ status: 'pass' })
     for (const command of commands) expect(typeof (command.label as () => string)()).toBe('string')

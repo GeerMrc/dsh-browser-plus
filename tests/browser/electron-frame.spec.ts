@@ -174,3 +174,30 @@ describe('navigation flow and event projection', () => {
     expect(lab.openRequested).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('page channel carrier face (T31/S1: delegation and live-guest guard)', () => {
+  it('runInPage delegates to the attached webview executeJavaScript', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.emit('dom-ready')
+    const outcome = await lab.frame.page!.runInPage('1 + 1')
+    expect(lab.webview.executeJavaScript).toHaveBeenCalledWith('1 + 1')
+    expect(outcome).toBe(2)
+    await lab.frame.dispose()
+  })
+
+  it('runInPage rejects before a guest attaches (classified caller error, no crash)', async () => {
+    const lab = makeLab()
+    await expect(lab.frame.page!.runInPage('1 + 1')).rejects.toThrow(/no live guest/)
+    await lab.frame.dispose()
+  })
+
+  it('insertCss delegates to the attached webview', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.webview.emit('dom-ready')
+    await lab.frame.page!.insertCss('[data-bp-tr]{}')
+    expect(lab.webview.insertCSS).toHaveBeenCalledWith('[data-bp-tr]{}')
+    await lab.frame.dispose()
+  })
+})

@@ -226,3 +226,37 @@ describe('settings section component (T34 rows)', () => {
     expect(fields).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
   })
 })
+
+describe('settings onForm seam (T34/S6: live settings view handoff)', () => {
+  it('the served section hands its form to the caller-provided onForm', () => {
+    const form = makeForm()
+    const effects: Array<() => void> = []
+    const lazyInjections: Array<[string[], (scope: unknown) => void]> = []
+    const whileServedCalls: Array<{ register: () => () => void }> = []
+    const slotInjects: Array<{ register: () => () => void }> = []
+    const ctx = {
+      effect: vi.fn((fn: () => void) => { effects.push(fn); return () => {} }),
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { lazyInjections.push([names, fn]) }),
+      configForms: {
+        get: vi.fn(() => form),
+        whileServed: vi.fn((_namespaces: readonly string[], register: () => () => void) => {
+          whileServedCalls.push({ register })
+          return () => {}
+        }),
+      },
+      slots: {
+        inject: vi.fn((_name: string, register: () => () => void) => { slotInjects.push({ register }); return () => {} }),
+        register: vi.fn((options: Record<string, unknown>) => { slotRegistrations.push(options); return () => {} }),
+      },
+    }
+    const slotRegistrations: Array<Record<string, unknown>> = []
+    const forms: unknown[] = []
+    registerBrowserPlusSettings(ctx as never, (key: string) => key, handed => { forms.push(handed) })
+    lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
+    effects.forEach(run => run())
+    whileServedCalls[0].register()
+    slotInjects[0].register()
+    ;(slotRegistrations[0]!.inject as () => unknown)()
+    expect(forms).toEqual([form])
+  })
+})

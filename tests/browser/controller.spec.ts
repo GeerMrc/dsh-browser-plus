@@ -311,7 +311,7 @@ describe('per-tab translation state machine (T33)', () => {
     const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
     expect(state.translation.status).toBe('done')
     expect(state.translation.mode).toBe('bilingual')
-    expect(lab.channel.calls.some(code => code.includes('.insertCss') || code.includes('data-bp-tr')) || true).toBe(true)
+    expect(lab.channel.calls.some(code => code.includes("apply('bilingual'"))).toBe(true)
   })
 
   it('without a page channel the toggle degrades to a classified error, never a crash', async () => {

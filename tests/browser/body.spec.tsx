@@ -334,11 +334,30 @@ describe('L-8 clearance (T34): persisted restore urls re-validated before extern
 
 describe('translate toolbar icon (T35 three states + convergence)', () => {
   it('off state: enabled with a target, disabled without one; click runs the single trigger', () => {
-    const { props, injected } = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } } })
-    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const withTarget = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } } })
+    render(<BrowserPlusBody {...(withTarget.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     const icon = screen.getByRole('button', { name: 'toolbar.translate.off{"language":""}' }) as HTMLButtonElement
     expect(icon.disabled).toBe(false)
     fireEvent.click(icon)
+    expect(withTarget.injected.toggleTranslate).toHaveBeenCalledWith('tab-1')
+    cleanup()
+    const withoutTarget = makeProps({ translation: { status: 'off', mode: 'fulltext', target: undefined, progress: undefined, error: undefined } })
+    render(<BrowserPlusBody {...(withoutTarget.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    expect((screen.getByRole('button', { name: 'toolbar.translate.off{"language":""}' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('S4: the context-menu translate entry dispatches through the single trigger', () => {
+    const { props, injected } = makeProps({
+      frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
+      translation: { status: 'off', mode: 'fulltext', target: 'zh-CN', progress: undefined, error: undefined },
+    })
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 10, y: 10 }) })
+    const entry = screen.getByRole('menuitem', { name: /translate/ })
+    fireEvent.click(entry)
     expect(injected.toggleTranslate).toHaveBeenCalledWith('tab-1')
   })
 

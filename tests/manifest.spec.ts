@@ -52,6 +52,13 @@ describe('package identity (four-string discipline, ADR-004)', () => {
   it('has a description for the Plugins page', () => {
     expect(pkg.description.length).toBeGreaterThan(10)
   })
+
+  it('the tarball whitelist carries every host-half artifact (T30 stage-4 P1)', () => {
+    // lib/index.js imports ./translate/*.js after rewriteRelativeImportExtensions;
+    // a whitelist gap ships a broken install (MODULE_NOT_FOUND host half).
+    expect(pkg.files).toContain('lib/translate/*.js')
+    expect(pkg.files).toContain('lib/translate/*.d.ts')
+  })
 })
 
 describe('cordis.patch.yml (T00 insert-only scope, ADR-001)', () => {
