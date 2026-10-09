@@ -50,3 +50,10 @@
 - **根因（H1：params 已是宿主窗口 client 坐标）**——判别算术（四观测交叉，无一竞争假说可同时通过）：①guest-local 被 alpha.8 否证（params+rect.left ≈1930 溢出视口 → 右缘钳位，录屏实证）；②screen-DIP 被 alpha.9 否证（params−screenX/Y 的欠位移 ≈ 窗口原点〔帧测窗口原点 ≈(77-127, 79) DIP，H1 预测位移=(−77..−127, −107)，与实测左 130-200/上 75-130 方向精确、量级在缩略图测量误差带内吻合——措辞按"方向精确、量级吻合"不称精确相等〕）；③物理像素被全屏正确否证（2× Retina 下应现 2× 偏移）；④混合 DPR 被单显示器否证（两段录屏均单屏单菜单栏）。alpha.8 一条的 ≈1930 出自 R2 轮症状算术（session-03 记录 R2 节）。**运行时第二证：alpha.10 复测（待确认；证伪路径=若窗口化仍偏，设 localStorage bp-debug-menu=1 后 console.warn 回报原始/钳后值）。**
 - **修复**：F7（5a47b3c）——params 直用为锚点（H1）；clampPointIntoRect 兜底（viewport 容器 rect，margin 8，null 守卫）；诊断开关（bp-debug-menu=1 → console.warn 原始/钳后）；zoom 假设随坐标系定版删除（client 坐标与 zoom 无关）。
 - **预防**：坐标类语义定版须四要素齐——竞争假说穷举/逐假说否证/量级数字与误差带/运行时证伪通道；"待确认第二证"显式标注，复测通过后回填（证据时序纪律）。
+
+## E-8 「浏览器增强」设置页空白（Session 04 hotfix R4，用户冒烟 C12 拦截）
+
+- **现象**：alpha.7-α.11 全系，设置 → 浏览器增强：右侧内容纯空白、无报错无加载态（nav 条目正常可选）；翻译全链功能正常。
+- **根因**：`useSyncExternalStore(form.subscribe, form.getSnapshot)` **裸传原型方法引用**——官方 ConfigFormController 的 getSnapshot/subscribe 是原型方法（内部读 `this.store`，config-form.ts:94-105），React 以裸函数调用时 `this` 为 undefined → TypeError → 官方 SlotErrorBoundary 捕获后只渲染空 div（错误仅进 renderer console）→ 静默空白。两层测试均漏：spec 假 form 与执行者本地复现都用**箭头闭包假件**（自有属性不读 this），把绑定缺陷测没了；生产 UI 面自 T23 起从未实开验证（C8/C12 一直未覆盖）。
+- **修复**：箭头闭包包裹（dsh-websearch 生产可用先例同款）：`useSyncExternalStore((onStoreChange) => form.subscribe(onStoreChange), () => form.getSnapshot())`；spec 假件改为**类形态**（原型方法读 this，镜像真实控制器），修复前 8 例红（同款 this 丢失崩溃）→ 修复后 12/12 绿。S 级三问独立审核 APPROVED（含证红复核与全 src 裸传遗漏面扫描：无第二处）。
+- **预防**：凡消费宿主服务对象的方法，**不得裸传方法引用**给 React hooks/回调（箭头包裹或 bind）；测试假件必须**镜像真实依赖的方法形态**（原型方法 vs 箭头属性是行为差异——闭包假件会系统性遮蔽 this 类缺陷）；「渲染正常」类验收在生产 UI 面未实测前不得标记为已验。

@@ -27,7 +27,7 @@
 
 ## 当前位置块
 
-- **当前 session**: 04（✅ 已收官：阶段 0 PASS 附条件〔🟡×4 处置〕→ plan-005 阶段 2 两轮 APPROVED → 2.5 用户批准 2026-10-09 → T30-T35 逐一 TDD → 阶段 4 首轮 NEEDS FIX〔**P1 tarball 白名单装版阻断**——修复 d9e5383 含 gate pack 自包含检查〕→ 复审 COMPLETE〔正式基线 210/210+四命令 exit 0〕→ 装版 alpha.11 → 阶段 5 COMPLETE〔D-5 mode 注入面当场清偿 cf8e103〕→ 阶段 6 原子收官）
+- **当前 session**: 04（✅ 已收官；**hotfix R4**：用户冒烟 C12 拦截设置页纯空白 → console 定位 E-8（useSyncExternalStore 裸传原型方法引用丢 this，SlotErrorBoundary 吞错空渲染；T23 起潜伏，假件箭头闭包遮蔽）→ S 级三问审核 APPROVED → 箭头包裹修复（dsh-websearch 先例同款）+ 假件类化证红 8→12 绿 → alpha.12 装版待用户复验 C12/翻译链）
 - **所处里程碑**: M-P4 尺寸模式（下一棒；M-P3 已于 2026-10-09 收官）
 - **上一棒**: Session 04（P3 翻译子系统，plan-005 R1-R8 全 PASS）— 记录：docs/sessions/2026-10-09-session-04.md
 - **下一棒**: roadmap 第一个 ⏳ 行 = Session 05（P4 尺寸模式；开工输入 = 用户冒烟合并清单 C1-C16 + 翻译链 9 项结果〔正本 evidence/smoke-03-hotfix.md + testing.md P3 协议节〕+ gate 边界两观察 + L-3 清偿〔T40〕）

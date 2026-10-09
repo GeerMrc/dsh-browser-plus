@@ -4,6 +4,15 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — Session 04 hotfix（alpha.11 → alpha.12 [设置页空白修复，用户冒烟 C12 拦截]）
+
+**新增**
+- R4 设置页空白修复：useSyncExternalStore 改箭头闭包包裹 form.subscribe/getSnapshot（裸传原型方法引用丢失 this——官方 ConfigFormController 为原型方法，React 裸调用即 TypeError，SlotErrorBoundary 吞错渲染空 div 致静默空白；dsh-websearch 生产先例同款写法）；spec 假件类化镜像真实控制器方法形态，修复前 8 例红→12 绿
+
+**治理**
+- S 级三问独立审核 APPROVED（证红复核/先例逐字一致/全 src 裸传遗漏面扫描无第二处）；error-log E-8 四段式（预防：禁裸传方法引用 + 假件须镜像方法形态）；本缺陷自 T23 潜伏（设置页生产面从未实开验证——C8/C12 一直未覆盖，本棒用户冒烟首次拦截）
+
+---
 ## 2026-10-09 — P3 翻译子系统（Session 04，M-P3 收官[用户冒烟移交] + 债务 L-8 清偿 + 阶段 4 拦截 P1 装版阻断 + D-5 当场清偿）
 
 **新增**

@@ -24,7 +24,13 @@ export type BrowserPlusSettingsSectionProps = PropsRuntime<'settings.section'>
 /** Render the settings rows (About / translate group / reset). */
 export function BrowserPlusSettingsSection({ t, form }: BrowserPlusSettingsSectionProps): ReactNode {
   injectBrowserPlusStyles()
-  const snapshot = useSyncExternalStore(form.subscribe, form.getSnapshot)
+  // Arrow wrappers, never bare method references: the real ConfigForm's
+  // getSnapshot/subscribe are prototype methods reading `this` (E-8 — a bare
+  // form.getSnapshot crashed the section against the live controller).
+  const snapshot = useSyncExternalStore(
+    (onStoreChange) => form.subscribe(onStoreChange),
+    () => form.getSnapshot(),
+  )
   const translate = snapshot.value?.translate
   const version = typeof __BROWSER_PLUS_VERSION__ === 'string' ? __BROWSER_PLUS_VERSION__ : ''
   const language = (id: string): string => t(`language.${id}` as BrowserPlusKey)

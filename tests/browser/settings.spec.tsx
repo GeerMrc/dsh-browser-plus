@@ -33,16 +33,29 @@ const defaults = { translate: { enabled: true, autoTranslateOnLoad: false, mode:
  * Snapshots must be cached references — useSyncExternalStore loops on fresh objects. */
 const snapshotOf = (value: unknown) => ({ status: 'ready' as const, value, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const })
 
-function makeForm(value: unknown = defaults): FormLike {
-  let cached = snapshotOf(value)
-  const listeners = new Set<() => void>()
-  return {
-    getSnapshot: () => cached,
-    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
-    set: vi.fn(),
-    unset: vi.fn(),
-    mutate: vi.fn(),
+/**
+ * Class-based fake mirroring the REAL ConfigFormController method shape:
+ * prototype methods reading `this` (config-form.ts getSnapshot/subscribe).
+ * A closure fake hides unbound-method-reference bugs — hotfix R4 passed
+ * form.getSnapshot bare and crashed only against the real prototype-method
+ * controller (E-8).
+ */
+class FakeConfigForm {
+  private cached = snapshotOf(undefined)
+  private readonly listeners = new Set<() => void>()
+  readonly set = vi.fn()
+  readonly unset = vi.fn()
+  readonly mutate = vi.fn()
+  constructor(value: unknown) { this.cached = snapshotOf(value) }
+  getSnapshot(): unknown { return this.cached }
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
   }
+}
+
+function makeForm(value: unknown = defaults): FakeConfigForm {
+  return new FakeConfigForm(value)
 }
 
 afterEach(cleanup)
