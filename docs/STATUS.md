@@ -12,6 +12,7 @@
 | M-P1 核心浏览 parity | 对标官方 13 spec 行为面的浏览器 tab 完整可用 | ✅ 2026-10-08（用户冒烟 4 项待确认） |
 | M-P2 UX 基础 | 地址栏聚焦/右键菜单/快捷键/设置 section/i18n/样式 parity 基线 | ✅ 2026-10-08（用户冒烟 10 项待确认） |
 | M-P3 翻译可用 | 全文+双语翻译三触发路径 + 目标语言随系统 | ✅ 2026-10-09（用户冒烟 C1-C16+翻译链 9 项移交用户侧） |
+| M-P3.5 翻译增强 | google 批量化提速 + Edge/auto 可达性 + DSH 模型 LLM | ✅ 2026-10-09（Session 04.5；用户冒烟移交） |
 | M-P4 尺寸模式 | free/mobile/pad 三模式 + 可配尺寸 + UA 证据 | ⏳ |
 | M-P5 收口 v0.1.0 | 打包分发双向恢复证据链 + 终验交叉验证 + 沉淀产物 | ⏳ |
 
@@ -24,13 +25,13 @@
 | 02-b | 2026-10-08 | P1 UI 与联动：styles ADR-011/官方 parity 工具栏+Title/T15 联动取证/T16 13 面对标 | ✅ | docs/sessions/2026-10-08-session-02b.md（真收官 6d0954c；R1-R5 全 PASS；冒烟 4 项并入 03） | 🟢+1（L-7）🟢−2（L-5 收口/L-6 清偿） |
 | 03 | 2026-10-08 | P2 UX 基础：T20 地址栏聚焦/T21 右键菜单/T22 快捷键框架+冲突矩阵/T23 设置 section/T24 i18n 验收+死键清理/T25 样式 parity 规程 | ✅ | docs/sessions/2026-10-08-session-03.md（10 commits；plan-004 R1-R7 全 PASS；109/109；冒烟 10 项待用户） | 🟢+1（L-8）🟢−1（L-4 T22 清偿） |
 | 04 | 2026-10-09 | P3 翻译子系统：T30 host 服务+供应商/T31 全文引擎/T32 双语引擎（独立验收）/T33 状态三触发/T34 设置行+L-8 清偿/T35 UI 接线+快捷键；吸收 R3 复测剩余面与 🟡×4 | ✅ | docs/sessions/2026-10-09-session-04.md（10 commits；plan-005 R1-R8 全 PASS；210/210；D-5 当场清偿；冒烟移交用户；hotfix R4〔E-8 设置页空白〕+R5〔E-9 写入不落盘〕S 级审核 APPROVED→alpha.13） | 🟢−1（L-8 T34 清偿） |
-| 04.5 | 2026-10-09 | P3.5 翻译增强：T36 google 批量化提速/T37 Edge 免费源+auto 可达性感知+轮换/T38 DSH 模型 LLM（显式模型，opt-in）；用户需求驱动（加载慢+大陆可达性+DSH 模型复用） | 🚧 | docs/plans/2026-10-09-006-p35-translate-enhancement-plan.md（计划已独立审核一轮 NEEDS REVISION 三必改吸收+用户批准；阶段 0 进行中） | — |
+| 04.5 | 2026-10-09 | P3.5 翻译增强：T36 google 批量化提速/T37 Edge 免费源+auto 可达性感知+轮换/T38 DSH 模型 LLM（显式模型，opt-in）；用户需求驱动（加载慢+大陆可达性+DSH 模型复用） | ✅ | docs/sessions/2026-10-09-session-04.5.md（7 commits；plan-006 R1-R6 全 PASS；阶段4 基线 251/251+必改×2；阶段5 C-1 修复→264/264；alpha.15；冒烟移交用户） | 🟢+1（D-6） |
 
 ## 当前位置块
 
-- **当前 session**: 04.5（🚧 P3.5 翻译增强：三路调研〔google 批量端点实测/Edge authless 社区主流/DSH 模型缝干净但定位质量选项〕→ 计划独立审核一轮 NEEDS REVISION 三必改〔llm 接线/URL 编码预算/max-tokens 终态〕全吸收 → 用户批准 2026-10-09〔三项全推进/LLM 仅显式模型/auto 可达性感知〕→ plan-006 落盘 → 阶段 0 PASS 附条件〔🟡×3 处置〕→ T36-T38 待逐一 TDD。前棒 04 ✅ 含 hotfix R4〔E-8 空白页→alpha.12〕+R5〔E-9 写入不落盘→alpha.13〕，设置页显示与保存已恢复，用户复验通过）
-- **所处里程碑**: M-P3.5 翻译增强（进行中；其后 M-P4 尺寸模式）
-- **上一棒**: Session 04（P3 翻译子系统，plan-005 R1-R8 全 PASS）— 记录：docs/sessions/2026-10-09-session-04.md
-- **下一棒**: 本棒执行中（04.5 T36-T38）；其后 roadmap ⏳ = Session 05（P4 尺寸模式；开工输入 = 用户冒烟合并清单 C1-C16 + 翻译链 9 项 + P3.5 用户冒烟结果〔计时对比/auto 行为/LLM 体感〕+ L-3 清偿〔T40〕）
-- **活跃债务**: 🔴×0 🟡×0 🟢×3（L-1/L-3/L-7）—— 正本：docs/progress/progress-P3.md
-- **更新时间**: 2026-10-09（Session 04.5 启动刷新：台账行 🚧 + 位置块）
+- **当前 session**: 04.5（✅ 已收官：阶段 0 PASS 附条件〔🟡×3 处置〕→ 计划审核三必改吸收+用户计划批准 → T36〔google /t 批量化，实测双形态〕→T37〔Edge authless+auto 可达性路由+轮换，默认 'auto'〕→T38〔DSH 模型 LLM，ctx.inject 接线+模型行+one-shot 登记〕→ 阶段 4 首轮 NEEDS FIX〔20s 超时未接线/LLM 单段对齐〕→修复→COMPLETE〔基线 251/251〕→ alpha.14 → 阶段 5 首轮 NEEDS FIX〔C-1 modelCatalog envelope 未解包——元类第三发〕→修复 410f7e5→COMPLETE→ alpha.15 装版）
+- **所处里程碑**: M-P4 尺寸模式（下一棒；M-P3.5 已于 2026-10-09 收官）
+- **上一棒**: Session 04.5（P3.5 翻译增强，plan-006 R1-R6 全 PASS）— 记录：docs/sessions/2026-10-09-session-04.5.md
+- **下一棒**: roadmap 第一个 ⏳ 行 = Session 05（P4 尺寸模式；开工输入 = 用户冒烟合并清单 C1-C16 + 翻译链 9 项 + P3.5 冒烟结果〔计时对比/大陆 auto/Edge 可用性/LLM 体感〕+ L-3 清偿〔T40〕）
+- **活跃债务**: 🔴×0 🟡×0 🟢×4（L-1/L-3/L-7/D-6）—— 正本：docs/progress/progress-P3.5.md
+- **更新时间**: 2026-10-09（Session 04.5 阶段 6 原子收尾，三件套同 commit）

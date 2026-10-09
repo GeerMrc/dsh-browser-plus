@@ -36,7 +36,7 @@
 
 | Session | 目标 | WBS 项 | 验收标准 | 预估工期 | 状态 |
 |---|---|---|---|---|---|
-| **04.5** | 翻译增强：google 批量化提速/Edge 免费源+auto 可达性感知/DSH 模型 LLM（显式模型） | T36-T38 | docs/plans/2026-10-09-006-p35-translate-enhancement-plan.md R1-R6 | 1.5-2 天 | ⏳ |
+| **04.5** | 翻译增强：google 批量化提速/Edge 免费源+auto 可达性感知/DSH 模型 LLM（显式模型） | T36-T38 | docs/plans/2026-10-09-006-p35-translate-enhancement-plan.md R1-R6 | 1.5-2 天 | ✅ 2026-10-09（Session 04.5；R1-R6 全 PASS；阶段 4/5 各两轮 COMPLETE；alpha.15；冒烟移交用户） |
 
 ## M-P4 尺寸模式
 

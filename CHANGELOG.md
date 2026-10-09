@@ -4,6 +4,34 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-09 — P3.5 翻译增强（Session 04.5，M-P3.5 收官[用户冒烟移交] + 阶段 4/5 各两轮独立审核闭环）
+
+**新增**
+- T36 google 批量化提速：translate_a/single 逐段（60 段=60 请求×并发5）→ translate_a/t 多 q 批量（≤25 段/批 + 编码后 URL 7000 字符预算〔CJK ~9 倍膨胀防御〕；对齐/多段 400 对半折分至单段；单段 400=语言对拒绝）——实现期实测发现 client=gtx 返回 [译文,源语言] 对数组（调研报告的扁平数组不实），双形态兼容（dd4c113）
+- T37 Edge authless 免费源：POST translatetext JSON 数组批量（≤50 段/批，实测探针先行）；auto 供应商（新默认）——惰性可达性探测（'hi'→en 2.5s、5 分钟缓存、google→edge 序）+ 运行时轮换（rate-limited/network 切下一可达源）；大陆网络 google 不可达时自动落 Edge（0e593d4）
+- T38 DSH 模型 LLM 供应商（opt-in 质量选项）：host 侧 ctx.llm.stream 直调（ctx.inject(['llm']) 接线——计划审核纠错：static inject 对手动 new 无效）；编号行批 prompt/单段无编号回退；max-tokens 终态=批失败折分；LlmFailure 六码映射；设置「模型」下拉（remote.session.modelCatalog 目录，目录空禁用+提示）；诚实文案（消耗额度/不进 DSH 统计/耗时可能明显偏高）（5917280）
+- 阶段 4 必改：20s 请求超时真实接线（mergeRequestSignal 三处 fetch——自 T30 起为死代码常量，连接黑洞曾可无限挂起）；LLM 单段答案整体返回不切行（折叠路径串行防御）（7bd732e）
+- 阶段 5 必改：modelCatalog 消费解 RemoteResult envelope（flattenModelCatalogOptions——裸 .groups 读取恒 undefined，模型下拉曾恒空；E-8/E-9 假件遮蔽元类第三发，裸形状红例钉死回归）（410f7e5）
+
+**行为变更（诚实标注）**
+- 翻译供应商默认值 'google-free' → 'auto'（可达性感知路由）：已显式设置的用户值原样保留；未设置/新装用户进入探测+轮换模式
+
+**治理**
+- 计划期：三路调研（端点实测/社区形态/DSH 模型缝）→ 独立审核一轮 NEEDS REVISION 三必改（llm 接线/编码 URL 预算/max-tokens 终态）全吸收 → 用户计划批准（2026-10-09）
+- 阶段 0 PASS 附条件（🟡×3 处置：STATUS 闭合/绿证链口径更正〔216/220 无出处不采信〕/闭包假件类化）+ dont-do 合并条目（假件镜像真实依赖形态与语义——E-8/E-9 元类）
+- 阶段 4 两轮：首轮 NEEDS FIX（超时死代码/单段对齐）→ 修复复审 COMPLETE（基线 22 文件 251/251 唯一责任点亲跑 + 259/259 复核）；阶段 5 两轮：首轮 NEEDS FIX（C-1 envelope）→ 修复复审 COMPLETE（安全 4/4 契约 4/4 前瞻 3/3 安装态 4/4 cmp ×4 逐字节）
+- D-6 登记（LLM 腿 87s vs 官方 5min idle watchdog 不对称）；D-8 清偿（engine 条件附带断言）
+
+**诚实标注（遗留项）**
+- 用户冒烟移交：同页计时对比（提速体感）/大陆网络 auto 行为/Edge 真实限流体感/dsh-llm 端到端（质量/耗时/额度消耗）/设置持久化重启保留 + 此前 C1-C16 与翻译链 9 项未覆盖面
+- LLM 整页翻译慢于批量 google（生成速率所限）——质量选项而非提速手段；用量不进 DSH token 统计但消耗账号/密钥额度
+- Edge 与 google 免费端点均无 SLA（关停先例在案）——auto 轮换缓解
+
+**跟踪（观察期）**
+- 测试基线链：251/251（阶段 4 正式基线）→ 259/259（必改复核）→ 264/264（C-1 修复后，23 文件）；typecheck/lint/build/gate exit 0 全程
+- backlog 候选：视口优先渐进翻译、翻译缓存去重（P5 窗口评估）
+
+---
 ## 2026-10-09 — Session 04 hotfix R5（alpha.12 → alpha.13 [设置写入不落盘修复，用户复验拦截]）
 
 **新增**
