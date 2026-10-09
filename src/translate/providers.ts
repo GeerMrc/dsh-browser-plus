@@ -407,33 +407,82 @@ function llmFailureToCode(code: string): 'rate-limited' | 'invalid-key' | 'provi
   return 'provider-failed'
 }
 
+/** T47 caps for one LLM stream call (community norms: <=10 segments, <=2000 chars). */
+const LLM_BATCH_SEGMENTS = 10
+const LLM_BATCH_CHARS = 2000
+/** T47 wall-clock cap per stream call (community ~101s; the official 5-minute idle watchdog only covers chunk-less hangs). */
+export const LLM_BATCH_TIMEOUT_MS = 120000
+
+/** Split segments into stream batches under both caps (a single segment always forms its own batch). */
+const splitLlmBatches = (segments: readonly string[]): readonly (readonly string[])[] => {
+  const batches: (readonly string[])[] = []
+  let current: string[] = []
+  let chars = 0
+  for (const segment of segments) {
+    if (current.length > 0 && (current.length >= LLM_BATCH_SEGMENTS || chars + segment.length > LLM_BATCH_CHARS)) {
+      batches.push(current)
+      current = []
+      chars = 0
+    }
+    current.push(segment)
+    chars += segment.length
+  }
+  if (current.length > 0) batches.push(current)
+  return batches
+}
+
+const FULLWIDTH_DIGITS = '０１２３４５６７８９'
+/** A leading row index as models echo it: optional ** bold, digits (half/full width), and a separator from the family. */
+const ECHOED_INDEX = /^\s*\*{0,2}([0-9０-９]+)\s*[.．、)）]\*{0,2}\s*/
+
 /**
- * The DSH-model provider (T38): batches segments as numbered lines in one
- * chat call (temperature 0, maxTokens scaled to the batch), accumulates
- * text-delta chunks (reasoning ignored), and requires a terminal `stop`.
- * A `max-tokens` finish or a line-count mismatch folds the batch by halving;
- * the single-segment fallback drops numbering entirely so the model cannot
- * echo markers. LlmFailure codes map onto the six-code taxonomy.
- * @param llm - the host ctx.llm face.
- * @param providerId - registered LLM provider route (e.g. deepseek-official).
- * @param model - the model id under that route.
+ * Strip a leading row index ONLY when it equals the row's expected ordinal —
+ * a blanket strip would eat legitimate digit-leading translations (e.g. a list item that starts with "3.").
+ * @param line - one output line.
+ * @param expected - the 1-based ordinal this row occupies.
+ */
+function stripMatchedIndex(line: string, expected: number): string {
+  const match = line.match(ECHOED_INDEX)
+  if (match === null) return line
+  let numeric = ''
+  for (const ch of match[1]!) {
+    const idx = FULLWIDTH_DIGITS.indexOf(ch)
+    numeric += idx >= 0 ? String(idx) : ch
+  }
+  return Number(numeric) === expected ? line.slice(match[0].length) : line
+}
+
+/**
+ * The DSH-model provider (T38 + T47 pipeline): incoming segments split into
+ * small stream batches (10 segments / 2000 chars, two at a time, order
+ * preserved); each batch goes out as numbered lines whose echoed indices are
+ * stripped by expected-ordinal match before the count check; a misaligned
+ * batch folds in half ONCE and a still-misaligned half degrades to
+ * un-numbered single-segment calls (never the old full regeneration tree);
+ * every stream call carries a 120s wall-clock cap classified as network into
+ * the existing retry ladder, and the single-segment system prompt drops the
+ * numbered-line wording.
  */
 export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model: string): BrowserPlusTranslateProvider {
-  /** Split lines from the accumulated answer; empty trailing lines dropped. */
+  const NUMBERED_SYSTEM = (target: string): string =>
+    `You are a translation engine. Translate every numbered input line into ${target} and output ONLY the translations — one output line per input line, in order, preserving the line count exactly, without numbers, without commentary.`
+  const SINGLE_SYSTEM = (target: string): string =>
+    `You are a translation engine. Translate the given text into ${target}. Output only the translation, without commentary.`
+
   const readLines = (text: string): readonly string[] => text.replace(/\n+$/u, '').split('\n')
 
   /** Consume one stream into text; throws classified failures. */
-  const consume = async (prompt: string, target: string, maxTokens: number, signal: AbortSignal): Promise<string> => {
+  const consume = async (system: string, prompt: string, maxTokens: number, signal: AbortSignal): Promise<string> => {
     let text = ''
     let finish: { kind: string; failure?: { code: string; message: string } } | undefined
     for await (const chunk of llm.stream({
       provider: providerId,
       model,
-      system: `You are a translation engine. Translate every numbered input line into ${target} and output ONLY the translations — one output line per input line, in order, preserving the line count exactly, without numbers, without commentary.`,
+      system,
       messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
       temperature: 0,
       maxTokens,
-      signal,
+      signal: mergeRequestSignal(signal, LLM_BATCH_TIMEOUT_MS),
     })) {
       if (chunk.type === 'text-delta' && typeof chunk.text === 'string') text += chunk.text
       else if (chunk.type === 'finish' && chunk.reason !== undefined) finish = chunk.reason
@@ -451,35 +500,50 @@ export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model:
     async translate(call, signal) {
       signal.throwIfAborted()
 
-      /** Translate one group; fold misaligned multi-segment groups by halving. */
+      /** One numbered or single batch; count-checked after index stripping. */
       const translateGroup = async (group: readonly string[]): Promise<string[]> => {
         const numbered = group.length > 1
-        // Instructions live in the system prompt; the user message is the pure body.
         const prompt = numbered
           ? group.map((segment, index) => `${String(index + 1)}. ${segment.replace(/\n/gu, ' ')}`).join('\n')
           : group[0]!.replace(/\n/gu, ' ')
-        const maxTokens = Math.min(8192, Math.max(1024, group.join('').length * 2))
-        const answer = await consume(prompt, call.target, maxTokens, signal)
-        // A single segment maps to ONE translation: model-answered extra lines
-        // are that segment's content, never a silently-dropped or shifted row.
+        const system = numbered ? NUMBERED_SYSTEM(call.target) : SINGLE_SYSTEM(call.target)
+        const maxTokens = Math.min(4096, Math.max(1024, group.join('').length * 3))
+        const answer = await consume(system, prompt, maxTokens, signal)
         if (!numbered) return [answer]
-        const lines = readLines(answer)
-        if (lines.length !== group.length) throw failure('provider-failed', 'dsh-llm line count misaligned (folding)')
+        const lines = readLines(answer).map((line, index) => stripMatchedIndex(line, index + 1))
+        if (lines.length !== group.length) throw failure('provider-failed', 'dsh-llm line count misaligned')
         return lines.slice()
       }
 
-      try {
-        const result = await translateGroup(call.segments)
-        return result
-      } catch (error) {
-        // Fold misaligned multi-segment groups; classified errors on singles propagate.
-        const classified = remoteErrorOf(error)
-        const foldable = classified !== undefined && classified.code === 'browserPlusTranslate/provider-failed' && call.segments.length > 1
-        if (!foldable) throw classified ?? classifyTransport(error)
-        const mid = Math.ceil(call.segments.length / 2)
-        return [...await createDshLlmProvider(llm, providerId, model).translate({ ...call, segments: call.segments.slice(0, mid) }, signal),
-          ...await createDshLlmProvider(llm, providerId, model).translate({ ...call, segments: call.segments.slice(mid) }, signal)]
+      /** A misaligned half degrades to un-numbered singles — never re-halves. */
+      const translateHalf = async (half: readonly string[]): Promise<string[]> => {
+        try {
+          return await withBackoff(() => translateGroup(half), signal)
+        } catch (error) {
+          const classified = remoteErrorOf(error)
+          const perSegment = classified !== undefined && classified.code === 'browserPlusTranslate/provider-failed'
+          if (!perSegment) throw classified ?? classifyTransport(error)
+          const singles = await mapPool(half, 2, segment => withBackoff(() => translateGroup([segment]), signal))
+          return singles.flat()
+        }
       }
+
+      /** The whole-call wrapper: fold once on misalignment, then halves go per-segment. */
+      const translateWithFoldOnce = async (group: readonly string[]): Promise<string[]> => {
+        try {
+          return await withBackoff(() => translateGroup(group), signal)
+        } catch (error) {
+          const classified = remoteErrorOf(error)
+          const foldable = classified !== undefined && classified.code === 'browserPlusTranslate/provider-failed' && group.length > 1
+          if (!foldable) throw classified ?? classifyTransport(error)
+          const mid = Math.ceil(group.length / 2)
+          return [...await translateHalf(group.slice(0, mid)), ...await translateHalf(group.slice(mid))]
+        }
+      }
+
+      const batches = splitLlmBatches(call.segments)
+      const translated = await mapPool(batches, 2, batch => translateWithFoldOnce(batch))
+      return translated.flat()
     },
   }
 }

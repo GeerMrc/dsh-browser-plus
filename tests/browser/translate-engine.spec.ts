@@ -260,3 +260,26 @@ describe('per-provider conditional request fields (stage-5 D-8)', () => {
     expect(calls[0]!.llmModel).toBeUndefined()
   })
 })
+
+describe('engine page size per provider (T47)', () => {
+  it('dsh-llm pages at 10 segments with progressive apply; other providers stay at 60', async () => {
+    for (const [provider, pageSize] of [['dsh-llm', 10], ['google-free', 60]] as const) {
+      document.body.innerHTML = ''
+      ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
+      fill(25)
+      const calls: number[] = []
+      const engine = new BrowserPlusTranslateEngine(channel(), () => ({
+        translate: async (request: { segments: readonly string[] }) => {
+          calls.push(request.segments.length)
+          return { ok: true as const, value: { translations: request.segments.map(() => '好'), provider: 'google-free' as const } }
+        },
+      }))
+      const result = await engine.run('fulltext', { target: 'zh-CN', provider } as never)
+      expect(result).toEqual({ ok: true, segments: 25 })
+      // dsh-llm pages at exactly 10; a 25-segment document under google-free
+      // fits one 60-cap page so the single face call carries all 25.
+      expect(calls[0]).toBe(provider === 'dsh-llm' ? 10 : 25)
+      expect(calls.reduce((sum, n) => sum + n, 0)).toBe(25)
+    }
+  })
+})

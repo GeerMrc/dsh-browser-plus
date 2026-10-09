@@ -42,6 +42,8 @@ export type BrowserPlusTranslateRunResult =
 
 /** Engine page size; strictly below the host batch cap of 200 segments. */
 export const ENGINE_PAGE_SEGMENTS = 60
+/** LLM pages are small so translations surface progressively (T47 community norm). */
+export const LLM_ENGINE_PAGE_SEGMENTS = 10
 
 /** Translation layout modes the engine applies. */
 export type BrowserPlusTranslateMode = 'fulltext' | 'bilingual'
@@ -99,7 +101,8 @@ export class BrowserPlusTranslateEngine {
       let done = 0
       for (;;) {
         signal?.throwIfAborted()
-        const page = await this.channel.runInPage(`window.__browserPlusTr.extract(${String(ENGINE_PAGE_SEGMENTS)})`) as {
+        const pageSize = settings.provider === 'dsh-llm' ? LLM_ENGINE_PAGE_SEGMENTS : ENGINE_PAGE_SEGMENTS
+        const page = await this.channel.runInPage(`window.__browserPlusTr.extract(${String(pageSize)})`) as {
           nodes: readonly { readonly id: number; readonly text: string }[]
           done: boolean
         }

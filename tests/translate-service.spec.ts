@@ -590,12 +590,16 @@ describe('dsh-llm provider (T38)', () => {
     expect(calls).toBe(1)
   })
 
-  it('maps LlmFailure codes onto the six-code taxonomy', async () => {
+  it('maps LlmFailure codes onto the six-code taxonomy (rate-limited rides the retry ladder under fake timers)', async () => {
     for (const [code, expected] of [['RATE_LIMIT', 'rate-limited'], ['AUTH', 'invalid-key'], ['QUOTA', 'provider-failed'], ['NO_ADAPTER', 'invalid-key']] as const) {
+      vi.useFakeTimers()
       const face = llmFace([{ type: 'finish', reason: { kind: 'error', failure: { code, message: 'x' } } }])
       const provider = createDshLlmProvider(face, 'p', 'm')
-      await expect(provider.translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal))
-        .rejects.toMatchObject({ code: `browserPlusTranslate/${expected}` })
+      const pending = provider.translate({ segments: ['x'], target: 'zh-CN' }, new AbortController().signal)
+      const assertion = expect(pending).rejects.toMatchObject({ code: `browserPlusTranslate/${expected}` })
+      await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0] + RETRY_DELAYS_MS[1] + RETRY_DELAYS_MS[2])
+      await assertion
+      vi.useRealTimers()
     }
   })
 
@@ -741,5 +745,175 @@ describe('service dsh-llm positive dispatch (stage-4 suggestion 4)', () => {
     const service = new BrowserPlusTranslateService({ reflect: { provide: () => {} } } as never, undefined)
     await expect(service.translate(baseRequest({ provider: 'dsh-llm' as never, llmModel: 'p/m' }), new AbortController().signal))
       .rejects.toMatchObject({ code: 'browserPlusTranslate/invalid-key' })
+  })
+})
+
+// ---- T47: LLM batch pipeline (sequence-matched strip / fold-once / per-segment / timeout / maxTokens / batching) ----
+import { LLM_BATCH_TIMEOUT_MS } from '../src/translate/providers.ts'
+
+describe('dsh-llm T47 batch pipeline', () => {
+  const stop = { type: 'finish', reason: { kind: 'stop' } }
+  const delta = (text: string) => ({ type: 'text-delta', index: 0, text })
+  const scripted = (answerFor: (prompt: string, count: number) => string | undefined, capture?: { prompts: string[]; systems: string[]; maxTokens: number[] }) => {
+    const seen: { calls: number } = { calls: 0 }
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { messages: { content: { text: string }[] }[]; system: string; maxTokens: number }
+        capture?.prompts.push(o.messages[0]!.content[0]!.text)
+        capture?.systems.push(o.system)
+        capture?.maxTokens.push(o.maxTokens)
+        seen.calls += 1
+        const count = [...o.messages[0]!.content[0]!.text.matchAll(/^\s*\*{0,2}\d+\*{0,2}[.．、)）]/gmu)].length
+        const answer = answerFor(o.messages[0]!.content[0]!.text, count) ?? '行'.repeat(0)
+        return (async function* () { yield delta(answer); yield stop })() as never
+      },
+    }
+    return { face, seen }
+  }
+  const numberedCount = (prompt: string): number => [...prompt.matchAll(/^\s*\*{0,2}\d+\*{0,2}[.．、)）]/gmu)].length
+
+  it('strips sequence-matched leading indices (half-width, full-width, markdown bold variants)', async () => {
+    const face: DshLlmFace = {
+      stream: () => (async function* () { yield delta('**1.** 你好\n２．世界'); yield stop })() as never,
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['hello', 'world'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['你好', '世界'])
+  })
+
+  it('keeps a digit-leading translation whose index does not match the expected ordinal', async () => {
+    const face: DshLlmFace = {
+      stream: () => (async function* () { yield delta('3. 下载工具'); yield stop })() as never,
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await expect(provider.translate({ segments: ['download tool'], target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(['3. 下载工具'])
+  })
+
+  it('splits stream batches at 10 segments and 2000 characters (25 segments -> 3 calls)', async () => {
+    const sizes: number[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { messages: { content: { text: string }[] }[] }
+        const prompt = o.messages[0]!.content[0]!.text
+        sizes.push(numberedCount(prompt))
+        const n = numberedCount(prompt)
+        return (async function* () { yield delta(Array.from({ length: n }, () => '行').join('\n')); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const segments = Array.from({ length: 25 }, (_, i) => `seg${String(i)}`)
+    await expect(provider.translate({ segments, target: 'zh-CN' }, new AbortController().signal)).resolves.toEqual(Array.from({ length: 25 }, () => '行'))
+    expect(sizes).toEqual([10, 10, 5])
+  })
+
+  it('maxTokens clamps to [1024, chars*3, 4096]', async () => {
+    const captured: number[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { maxTokens: number; messages: { content: { text: string }[] }[] }
+        captured.push(o.maxTokens)
+        const n = numberedCount(o.messages[0]!.content[0]!.text)
+        return (async function* () { yield delta(Array.from({ length: n }, () => '行').join('\n')); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await provider.translate({ segments: ['x'.repeat(100)], target: 'zh-CN' }, new AbortController().signal) // single: chars=~110 prompt body? body is raw segment
+    await provider.translate({ segments: ['y'.repeat(700)], target: 'zh-CN' }, new AbortController().signal)
+    await provider.translate({ segments: ['z'.repeat(2000)], target: 'zh-CN' }, new AbortController().signal)
+    // bodies are raw segments (un-numbered single): 100->1024 (300<1024), 700->2100, 2000->4096
+    expect(captured[0]).toBe(1024)
+    expect(captured[1]).toBe(2100)
+    expect(captured[2]).toBe(4096)
+  })
+
+  it('folds at most once then falls back to un-numbered per-segment calls', async () => {
+    const prompts: string[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { messages: { content: { text: string }[] }[] }
+        const prompt = o.messages[0]!.content[0]!.text
+        prompts.push(prompt)
+        const n = numberedCount(prompt)
+        const answer = (() => {
+          if (n >= 2) return '只有一行' // whole batch or a half: misaligned single line
+          return prompt // un-numbered single: echo the segment
+        })()
+        return (async function* () { yield delta(answer); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const result = await provider.translate({ segments: ['a1', 'b2', 'c3', 'd4'], target: 'zh-CN' }, new AbortController().signal)
+    expect(result).toEqual(['a1', 'b2', 'c3', 'd4'])
+    // 1 whole batch + 2 halves + 4 singles = 7 calls; the singles carry no leading index
+    expect(prompts).toHaveLength(7)
+    const singles = prompts.filter(prompt => numberedCount(prompt) === 0)
+    expect(singles).toEqual(['a1', 'b2', 'c3', 'd4'])
+  })
+
+  it('single-segment calls use a system prompt without numbered-line wording', async () => {
+    const systems: string[] = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { system: string; messages: { content: { text: string }[] }[] }
+        systems.push(o.system)
+        const n = numberedCount(o.messages[0]!.content[0]!.text)
+        return (async function* () { yield delta(Array.from({ length: n }, () => '行').join('\n') || '行'); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    await provider.translate({ segments: ['only'], target: 'zh-CN' }, new AbortController().signal)
+    expect(systems[0]).not.toContain('numbered')
+    expect(systems[0]).toContain('zh-CN')
+  })
+
+  it('batch timeout is 120s; stream carries a merged signal and abort settles as network without retries', async () => {
+    expect(LLM_BATCH_TIMEOUT_MS).toBe(120000)
+    const signals: Array<AbortSignal | undefined> = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { signal?: AbortSignal }
+        signals.push(o.signal)
+        const s = o.signal
+        return (async function* () {
+          await new Promise((resolve, reject) => {
+            const fail = (): void => reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+            if (s === undefined) { setTimeout(resolve, 10); return }
+            if (s.aborted) { fail(); return }
+            s.addEventListener('abort', fail, { once: true })
+          }) as never
+        })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const controller = new AbortController()
+    setTimeout(() => { controller.abort() }, 20)
+    await expect(provider.translate({ segments: ['x'], target: 'zh-CN' }, controller.signal)).rejects.toMatchObject({ code: 'browserPlusTranslate/network' })
+    // the stream saw a merged signal (timeout-bound), never the raw caller signal
+    expect(signals[0]).toBeInstanceOf(AbortSignal)
+    expect(signals[0]).not.toBe(controller.signal)
+  })
+
+  it('preserves order with concurrency 2 when the first batch resolves last', async () => {
+    const batches: Array<{ resolve: (value: string) => void }> = []
+    const face: DshLlmFace = {
+      stream: (options: never) => {
+        const o = options as { messages: { content: { text: string }[] }[] }
+        const n = numberedCount(o.messages[0]!.content[0]!.text)
+        if (n === 10) {
+          return (async function* () {
+            const answer = await new Promise<string>(resolve => { batches.push({ resolve }) })
+            yield delta(answer); yield stop
+          })() as never
+        }
+        const m = n === 0 ? 1 : n
+        return (async function* () { yield delta(Array.from({ length: m }, (_, i) => `快${String(i)}`).join('\n')); yield stop })() as never
+      },
+    }
+    const provider = createDshLlmProvider(face, 'p', 'm')
+    const pending = provider.translate({ segments: Array.from({ length: 15 }, (_, i) => `s${String(i)}`), target: 'zh-CN' }, new AbortController().signal)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    for (const batch of batches) batch.resolve(Array.from({ length: 10 }, (_, i) => `慢${String(i)}`).join('\n'))
+    const result = await pending
+    expect(result.slice(0, 10)).toEqual(Array.from({ length: 10 }, (_, i) => `慢${String(i)}`))
+    expect(result.slice(10)).toEqual(Array.from({ length: 5 }, (_, i) => `快${String(i)}`))
   })
 })
