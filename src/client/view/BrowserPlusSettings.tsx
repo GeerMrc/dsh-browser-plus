@@ -1,7 +1,7 @@
 /** Settings section body: About, translate group (enabled/mode/target/provider/key), reset. */
 import { useSyncExternalStore, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, Input, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconQuestionOutlineRegular, Input, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusSettingsInjected } from '../settings.ts'
 import type { BrowserPlusKey } from '../locales.ts'
@@ -20,6 +20,13 @@ const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage'
  */
 const setTranslateField = (form: BrowserPlusSettingsSectionProps['form'], field: (typeof RESET_FIELDS)[number], value: unknown): void => {
   void form.mutate([{ op: 'set', path: ['translate', field], value }])
+}
+
+/** Inline row hint (T43, websearch rhythm): an ⓘ button whose tooltip carries the copy. */
+function InfoHint({ label }: { label: string }): ReactNode {
+  return <Tooltip label={label} side="bottom" delayMs={400} maxWidth={320}>
+    <button type="button" className={css.infoButton} aria-label={label}><span className={css.infoIcon} aria-hidden><IconQuestionOutlineRegular /></span></button>
+  </Tooltip>
 }
 
 /** Explicit target languages offered beyond 'auto' (labels are locale-owned). */
@@ -54,8 +61,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.title')}</h3>
-        <p className={css.settingDesc}>{t('settings.translate.description')}</p>
+        <h3 className={css.settingTitle}>{t('settings.translate.title')}<InfoHint label={t('settings.translate.description')} /></h3>
       </div>
       <div className={css.settingControl}>
         <Switch
@@ -68,7 +74,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.mode.title')}</h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.mode.title')}<InfoHint label={t('settings.translate.mode.hint')} /></h3>
       </div>
       <div className={css.settingControl}>
         <Button variant={translate?.mode === 'bilingual' ? 'primary' : 'outline'} size="sm"
@@ -80,7 +86,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.target.title')}</h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.target.title')}<InfoHint label={t('settings.translate.target.hint')} /></h3>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.target.title')}
@@ -93,7 +99,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.provider.title')}</h3>
+        <h3 className={css.settingTitle}>{t('settings.translate.provider.title')}<InfoHint label={t('settings.translate.provider.hint')} /></h3>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.translate.provider.title')}
@@ -123,8 +129,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section> : null}
     {translate?.provider === 'deepl' ? <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.translate.key.title')}</h3>
-        <p className={css.settingDesc}>{t('settings.translate.key.warning')}</p>
+        <h3 className={css.settingTitle}>{t('settings.translate.key.title')}<InfoHint label={t('settings.translate.key.warning')} /></h3>
       </div>
       <div className={css.settingControl}>
         <Input type="password" aria-label={t('settings.translate.key.title')} value={translate?.deeplKey ?? ''}

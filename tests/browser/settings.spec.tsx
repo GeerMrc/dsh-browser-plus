@@ -12,6 +12,10 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Input: (props: { type?: string; value?: string; 'aria-label'?: string; disabled?: boolean; onChange?: (value: string) => void }) =>
     <input type={props.type ?? 'text'} aria-label={props['aria-label']} value={props.value ?? ''} disabled={props.disabled}
       onChange={(event) => { props.onChange?.(event.currentTarget.value) }} />,
+  Tooltip: (props: { children?: ReactNode; label?: unknown; shortcutKeys?: readonly string[] }) => (
+    <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
+  ),
+  IconQuestionOutlineRegular: () => <span className="info-icon" data-testid="info-icon" />,
   Switch: (props: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) =>
     <button type="button" role="switch" aria-label={props.label} aria-checked={props.checked ? 'true' as const : 'false' as const} disabled={props.disabled}
       onClick={() => { props.onChange(!props.checked) }} />,
@@ -441,5 +445,44 @@ describe('model row (T38: dsh-llm model picker)', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     fireEvent.change(screen.getByLabelText('settings.translate.model.title'), { target: { value: 'p/m' } })
     expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'llmModel'], value: 'p/m' }])
+  })
+})
+
+describe('inline info tooltips (T43: hints never occupy a line)', () => {
+  it('every selector/title row carries an info button whose tooltip holds the hint copy', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const rows = [
+      { title: 'settings.translate.title', hint: 'settings.translate.description' },
+      { title: 'settings.translate.mode.title', hint: 'settings.translate.mode.hint' },
+      { title: 'settings.translate.target.title', hint: 'settings.translate.target.hint' },
+      { title: 'settings.translate.provider.title', hint: 'settings.translate.provider.hint' },
+    ]
+    for (const row of rows) {
+      const info = screen.getByRole('button', { name: row.hint })
+      const wrapper = info.closest('[data-tooltip-wrapper]') as HTMLElement | null
+      expect(wrapper?.getAttribute('data-tooltip-label')).toBe(row.hint)
+      expect(info.querySelector('.info-icon')).not.toBeNull()
+    }
+    // dedicated description lines are gone for these rows (About keeps its inline description)
+    expect(screen.queryByText('settings.translate.description')).toBeNull()
+  })
+
+  it('the deepl key warning rides the info tooltip of the key row, not a description line', () => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate, provider: 'deepl' } })
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const info = screen.getByRole('button', { name: 'settings.translate.key.warning' })
+    expect((info.closest('[data-tooltip-wrapper]') as HTMLElement | null)?.getAttribute('data-tooltip-label')).toBe('settings.translate.key.warning')
+    expect(screen.queryByText('settings.translate.key.warning')).toBeNull()
   })
 })
