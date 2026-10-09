@@ -1,7 +1,7 @@
 /** Settings section body: About, translate group (enabled/mode/target/provider/key), reset. */
 import { useSyncExternalStore, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, IconQuestionOutlineRegular, Input, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconQuestionOutlineRegular, Input, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusSettingsInjected } from '../settings.ts'
 import type { BrowserPlusKey } from '../locales.ts'
@@ -77,11 +77,17 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <h3 className={css.settingTitle}>{t('settings.translate.mode.title')}<InfoHint label={t('settings.translate.mode.hint')} /></h3>
       </div>
       <div className={css.settingControl}>
-        <Button variant={translate?.mode === 'bilingual' ? 'primary' : 'outline'} size="sm"
-          onClick={() => { setTranslateField(form, 'mode', 'bilingual') }}>{t('settings.translate.mode.bilingual')}</Button>
-        {' '}
-        <Button variant={translate?.mode === 'bilingual' ? 'outline' : 'primary'} size="sm"
-          onClick={() => { setTranslateField(form, 'mode', 'fulltext') }}>{t('settings.translate.mode.fulltext')}</Button>
+        <SegmentedControl
+          id="bp-translate-mode"
+          label={t('settings.translate.mode.title')}
+          value={translate?.mode === 'bilingual' ? 'bilingual' : 'fulltext'}
+          options={[
+            { value: 'fulltext' as const, label: t('settings.translate.mode.fulltext') },
+            { value: 'bilingual' as const, label: t('settings.translate.mode.bilingual') },
+          ]}
+          disabled={!snapshot.writable}
+          onChange={(next) => { setTranslateField(form, 'mode', next) }}
+        />
       </div>
     </section>
     <section className={css.setting}>

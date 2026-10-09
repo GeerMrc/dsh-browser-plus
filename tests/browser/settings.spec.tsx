@@ -16,6 +16,14 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
     <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
   ),
   IconQuestionOutlineRegular: () => <span className="info-icon" data-testid="info-icon" />,
+  SegmentedControl: (props: { id: string; label: string; value: string; options: readonly { value: string; label: string; disabled?: boolean }[]; onChange: (next: string) => void; disabled?: boolean }) => (
+    <div role="tablist" aria-label={props.label}>
+      {props.options.map(option => (
+        <button key={option.value} type="button" role="tab" aria-selected={option.value === props.value}
+          disabled={props.disabled || option.disabled} onClick={() => { props.onChange(option.value) }}>{option.label}</button>
+      ))}
+    </div>
+  ),
   Switch: (props: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) =>
     <button type="button" role="switch" aria-label={props.label} aria-checked={props.checked ? 'true' as const : 'false' as const} disabled={props.disabled}
       onClick={() => { props.onChange(!props.checked) }} />,
@@ -220,7 +228,7 @@ describe('settings section component (T34 rows)', () => {
   it('the mode switcher reflects the snapshot and writes translate.mode', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    const bilingual = screen.getByRole('button', { name: 'settings.translate.mode.bilingual' })
+    const bilingual = screen.getByRole('tab', { name: 'settings.translate.mode.bilingual' })
     fireEvent.click(bilingual)
     expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'mode'], value: 'bilingual'  }])
   })
@@ -280,7 +288,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
       form,
     } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('switch', { name: 'settings.translate.title' }))
-    fireEvent.click(screen.getByRole('button', { name: 'settings.translate.mode.bilingual' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.translate.mode.bilingual' }))
     fireEvent.change(screen.getByLabelText('settings.translate.target.title'), { target: { value: 'ja' } })
     fireEvent.change(screen.getByLabelText('settings.translate.provider.title'), { target: { value: 'deepl' } })
     fireEvent.change(screen.getByLabelText('settings.translate.key.title'), { target: { value: 'k-1' } })
@@ -484,5 +492,42 @@ describe('inline info tooltips (T43: hints never occupy a line)', () => {
     const info = screen.getByRole('button', { name: 'settings.translate.key.warning' })
     expect((info.closest('[data-tooltip-wrapper]') as HTMLElement | null)?.getAttribute('data-tooltip-label')).toBe('settings.translate.key.warning')
     expect(screen.queryByText('settings.translate.key.warning')).toBeNull()
+  })
+})
+
+describe('official select chrome + segmented mode control (T44)', () => {
+  it('mode is an official SegmentedControl whose change writes the mode field', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const group = screen.getByRole('tablist', { name: 'settings.translate.mode.title' })
+    expect(group).not.toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.translate.mode.fulltext' }))
+    expect(form.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['translate', 'mode'], value: 'fulltext' }])
+  })
+
+  it('selects carry the official chrome: appearance none, inset 12px chevron, l4 border, radius-md, 240px cap', async () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...({
+      close: vi.fn(),
+      loadModels: async () => [{ value: 'p/m', label: 'P · M' }],
+      t: (key: string, params?: Record<string, string>) => key + (params === undefined ? '' : JSON.stringify(params)),
+      form,
+    } as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const provider = screen.getByLabelText('settings.translate.provider.title') as HTMLSelectElement
+    const cssText = getComputedStyle(provider).cssText
+    expect(provider.className).toContain('bp-settingSelect')
+    const styleEl = document.querySelector('style[data-plugin-css="dsh-browser-plus/Browser.module.css"]') as HTMLStyleElement | null
+    const sheet = styleEl?.textContent ?? ''
+    expect(sheet).toContain('appearance:none;-webkit-appearance:none;width:auto;max-width:240px;cursor:pointer}')
+    expect(sheet).toContain("url('data:image/svg+xml,%3Csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\"%3E%3Cpath d=\"M3 4.5L6 7.5L9 4.5\" stroke=\"%2381858C\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/%3E%3C/svg%3E')")
+    expect(sheet).toContain('border:.5px solid var(--dsw-alias-border-l4)')
+    expect(sheet).toContain('border-radius:var(--dsw-radius-md)')
+    expect(sheet).toContain('max-width:240px')
+    void cssText
   })
 })

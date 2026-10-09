@@ -50,7 +50,7 @@ describe('T25 style-parity token whitelist', () => {
     '--dsw-alias-interactive-bg-hover',
     '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-label-quaternary',
     '--dsw-alias-scrollbar-bg-l2', '--dsw-alias-scrollbar-hover-l2',
-    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-tertiary',
+    '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-tertiary', '--dsw-alias-border-l4',
     // settings surface (official ui-settings css)
     '--dsw-alias-bg-mask-1', '--dsw-alias-bg-module-platform',
     '--dsw-alias-brand-primary-new-colorprimary-new-color',
