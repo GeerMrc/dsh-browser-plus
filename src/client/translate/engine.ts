@@ -35,8 +35,7 @@ export interface BrowserPlusTranslateEngineError {
   readonly message: string
 }
 
-/** A full run's outcome. */
-/** Cancelled runs carry `applied` — how many segments already reached the document. */
+/** A full run's outcome; cancelled runs carry `applied` — how many segments already reached the document. */
 export type BrowserPlusTranslateRunResult =
   | { readonly ok: true; readonly segments: number }
   | { readonly ok: false; readonly error: BrowserPlusTranslateEngineError; readonly applied?: number }
