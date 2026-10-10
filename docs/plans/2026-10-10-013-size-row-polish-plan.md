@@ -3,7 +3,7 @@
 > 验收契约。用户消息含「优先审核确认后，再制定优化方案推进」——审核已完成（官方 Input.module.css 实测：wrap 高 32px/padding 0 8px/内 input flex:1 左对齐；select 同高 32px；我们仅 width:72px，对 4 位数字偏宽且内容左对齐），方案征得的方向=用户提议。
 > 前序：Session 05.5 + R8（alpha.24）。
 > 2.5：用户消息即工单且含推进授权。
-> 计划审核（阶段 2，独立 Agent）：待跑。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION** 必改 1（T47a flex 机制半指定——漏 `align-items:center`：默认 stretch 下 h2 文字顶置与 32px select 中心差 ~4px，恰是本轮要消灭的不协调；且 DOM 断言测不出——补 `display:flex;align-items:center` + 后代规则 `.bp-settingGroupTitle .bp-settingSelect{margin-left:auto}`〔无外溢：组标题下无其他 select〕）+ 吸收 2（字号勘正：官方内 input 14px，4 位 ≈31-34px，56px 留 5-8px 余量——结论不变）/3（类改动为两组共享，翻译组纯文本项视觉中性——走查覆盖）；4 明确**不加 maxlength**（官方 settings-form 零先例 + 超范围粘贴走既有 refuse/回滚路径）/5 aria 重复可接受（heading name-from-content 含选项文本无害）→ 吸收即 **APPROVED**。
 
 ## 反馈 → 审核结论
 
