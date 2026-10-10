@@ -4,6 +4,22 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-10 — Session 05 P4 尺寸模式（alpha.21 → alpha.22 [设备模式/UA/自定义尺寸/⌘⌥M]）
+
+**新增**
+- T40 模式引擎：每 tab free/mobile/pad——UA 三注入点（createElement useragent 预设〔持久模式重启不泄漏桌面 UA〕/立即 setUserAgent/仅空闲 reload——在飞导航不劫持且挂起新文档已带新 UA）；free 恢复 = override-free 懒捕获默认（仅从无预设且未被 setMode 触碰的 guest 一次性捕获；creation→dom-ready 窗口竞态已 per-guest touched 防护〔阶段 4 probe 实证修复〕）；模式直达不经地址命令（不丢地址草稿）；防篡改种子+重启挂载应用
+- T41 切换 UI：地址栏与翻译图标之间（用户钉定位置）下拉三选+当前高亮；点页面空白经 scrim 关闭（E-4 机制复用）；模式角标 移/板；设备框=定宽+pane 上限+居中+border-l3/radius-md
+- T42 尺寸设置：Mobile/Pad 宽×高自定义（默认 T40a 调研值 390×844/820×1180，各两独立出处；per-axis 范围校验）；行内暂存 blur 原子对提交 + R7 已保存提示；**即时生效**（watcher 真变化才刷→全 tab 扇出重读；阶段 4 修复 resolver 按值冻结——R6b 值捕获同型第三发）；reset 扩至 11 字段
+- T43 ⌘⌥M 严格焦点循环三档 + 键位发布（tooltip 随改键更新）；每 tab 模式持久化（重启保留）
+- T40a 证据：docs/evidence/T40a-device-sizes.md（iPhone 12-15 / iPad Pro·Air 11"，双档各两独立出处）
+
+**治理**
+- 阶段 0 gate ENTRY-APPROVED（🟢 入态）；plan-011 审核必改 6 吸收（含「T41 无需 scrim」与 E-4 记录矛盾的纠正、free 恢复源重设计）；阶段 4 NEEDS REVISION 一轮闭环（BL-1/SF-2/3/4）；声称与树核对再抓两处言过其实
+
+**诚实标注（遗留项）**
+- 用户复验 5 项移交；**三件装版期证据随复验采集**（UA 检测截图〔T40〕/同 workspace 双 tab 双模式 partition 实测〔L-3 销账〕/位置对照截图〔T41〕）——桌面 webview 不可脚本化截图的工具面限制如实记录；UA 切换=一次刷新（与还原同体验）；设备框为视觉约束（无触摸/dpr 模拟）；🟢 观察 3 条见 session-05
+
+---
 ## 2026-10-10 — Session 04.9 还原即自动刷新 + 稳定性盲区审计（alpha.20 → alpha.21 [用户 2 项反馈]）
 
 **新增**

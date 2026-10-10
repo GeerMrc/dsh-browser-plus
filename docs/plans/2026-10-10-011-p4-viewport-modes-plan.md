@@ -52,6 +52,8 @@
 - UA 为元素级但 partition 共享——同 workspace 双 tab 双模式的相互影响以实测为准，如实记录（必要时文档化「UA 按 partition 生效」限制）。
 - 设备框为视觉约束（宽度+居中+边框），不做触摸事件模拟/媒体查询欺骗（dvh/dpr 不变）——移动版式由站点响应式自身决定。
 
+> 执行结果（阶段 6 回填）：T40a（f8f20c1）/T40（ba79ee3）/T41（31ea14c）/T42（2ad02f2）/T43（dc6c585）→ 阶段 4 独立审核 **NEEDS REVISION** 一轮闭环（47f985e：BL-1 resolver 按值冻结〔R6b 同型第三发，一行委托修复〕+ SF-2 懒捕获竞态〔probe 实证 per-guest touched 修复〕+ SF-3 尺寸行 R7 反馈渲染 + SF-4 三件装版期证据归宿钉死 + NOTEs）→ 332/332 六门绿 → alpha.22 装版（cmp 三态合一 + viewport 特征 18 处亲验 + host schema 命中 + 重启存活）。**装版期三件证据（UA 检测截图/partition 双 tab 实测/位置对照截图）移交用户复验采集**（桌面 webview 无法脚本化截图——工具面限制如实记录；L-3 清偿随 partition 实测完成）→ 复验 5 项移交用户。
+
 ## 不做的事
 - 不做触摸事件模拟、dpr/dvh 欺骗、devtools emulate 全套（超出「显示尺寸模式」范围）。
 - 不改 partition/lease 结构（UA 影响范围实测后如实文档）。
