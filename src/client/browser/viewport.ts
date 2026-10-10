@@ -3,6 +3,11 @@
 /** The three size modes; free fills the pane with the app-default UA. */
 export type BrowserPlusViewportMode = 'free' | 'mobile' | 'pad'
 
+/** The one cycle order every trigger shares (button click and ⌘⌥M). */
+export function nextViewportMode(mode: BrowserPlusViewportMode): BrowserPlusViewportMode {
+  return mode === 'free' ? 'mobile' : mode === 'mobile' ? 'pad' : 'free'
+}
+
 /** Mode UA overrides (Safari forms — the responsive layouts sites key on). */
 export const BROWSER_PLUS_VIEWPORT_UAS: Record<BrowserPlusViewportMode, string | undefined> = {
   free: undefined,

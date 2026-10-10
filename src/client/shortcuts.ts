@@ -4,6 +4,7 @@ import type { ShortcutCatalogEntry, ShortcutCommand, ShortcutCommandId } from '@
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { BrowserPlusInjected } from './browser/controller.ts'
+import { nextViewportMode } from './browser/viewport.ts'
 import type { BrowserPlusKey } from './locales.ts'
 
 /** Session-keyed controller registry lifted to plugin scope so shortcut resolves can reach live tabs (D-2). */
@@ -99,9 +100,7 @@ export function createNavResolve(deps: {
 export function viewportModeCycleCommand(registry: BrowserPlusNavRegistry): (controller: BrowserPlusInjected, tabId: TabId) => void {
   return (controller, tabId) => {
     const state = controller.keyedHooks.browserState(tabId)?.getSnapshot()
-    const mode = state?.viewport.mode
-    const next = mode === 'free' ? 'mobile' : mode === 'mobile' ? 'pad' : 'free'
-    controller.setViewportMode(tabId, next)
+    controller.setViewportMode(tabId, nextViewportMode(state?.viewport.mode ?? 'free'))
   }
 }
 

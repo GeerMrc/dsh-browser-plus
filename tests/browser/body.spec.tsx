@@ -23,7 +23,9 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconRefreshOutlineRegular: () => null,
   IconRightUpOutlineRegular: () => null,
   IconGlobeOutlineRegular: () => null,
-  IconCompactOutlineRegular: () => null,
+  IconCompactOutlineRegular: () => <span data-icon="compact" />,
+  IconFullscreenOutlineRegular: () => <span data-icon="fullscreen" />,
+  IconCompareSplitOutlineRegular: () => <span data-icon="compare-split" />,
 }))
 import { BrowserPlusBody } from '../../src/client/view/BrowserPlusBody.tsx'
 import type { BrowserPlusControllerState, BrowserPlusInjected, BrowserPlusMountRequest } from '../../src/client/browser/controller.ts'
@@ -403,14 +405,14 @@ describe('translate toolbar icon (T35 three states + convergence)', () => {
   })
 })
 
-describe('viewport mode toolbar dropdown (plan-011 T41)', () => {
-  const renderBody = (stateOverrides: State = {}, injectedOverrides: Record<string, unknown> = {}) => {
+describe('viewport mode click-cycle button (plan-012 T44)', () => {
+  const renderBody = (stateOverrides: State = {}) => {
     const made = makeProps(stateOverrides)
-    const output = render(<BrowserPlusBody {...({ ...made.props, ...injectedOverrides } as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const output = render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     return { props: made.props, output }
   }
 
-  it('sits between the address box and the translate icon; free renders unpressed with no badge', () => {
+  it('sits between the address box and the translate icon; free shows the fullscreen icon unpressed', () => {
     renderBody()
     const button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
     const addressBox = document.querySelector('.bp-addressBox')!
@@ -418,44 +420,40 @@ describe('viewport mode toolbar dropdown (plan-011 T41)', () => {
     expect(addressBox.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(button.compareDocumentPosition(translate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(button.getAttribute('data-pressed')).toBeNull()
-    expect(screen.queryByText('toolbar.viewport.badge.mobile')).toBeNull()
+    expect(button.querySelector('[data-icon="fullscreen"]')).not.toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull() // no dropdown in the default render
   })
 
-  it('a constrained mode shows the badge and clamps the viewport div', () => {
+  it('each click advances the shared cycle seam on the owning tab', () => {
+    const { props: free } = renderBody()
+    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    expect(free.setViewportMode).toHaveBeenCalledWith('tab-1', 'mobile')
+    cleanup()
+    const { props: mobile } = renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
+    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    expect(mobile.setViewportMode).toHaveBeenCalledWith('tab-1', 'pad')
+    cleanup()
+    const { props: pad } = renderBody({ viewport: { mode: 'pad', width: 820, height: 1180 } })
+    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    expect(pad.setViewportMode).toHaveBeenCalledWith('tab-1', 'free')
+  })
+
+  it('mobile and pad each render their own icon; constrained modes stay pressed', () => {
     renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
-    const button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    let button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    expect(button.querySelector('[data-icon="compact"]')).not.toBeNull()
     expect(button.getAttribute('data-pressed')).toBe('true')
-    expect(screen.getByText('toolbar.viewport.badge.mobile')).not.toBeNull()
-    const viewport = screen.getByLabelText('type.label')
-    expect(viewport.getAttribute('data-mode')).toBe('mobile')
-    // clamp semantics: fixed device size + pane ceilings, centered
-    expect(String(viewport.getAttribute('style'))).toContain('width: 390px')
-    expect(String(viewport.getAttribute('style'))).toContain('max-width: 100%')
-    expect(String(viewport.getAttribute('style'))).toContain('height: 844px')
-    expect(String(viewport.getAttribute('style'))).toContain('max-height: 100%')
-    expect(viewport.className).toContain('bp-viewportDevice')
+    cleanup()
+    renderBody({ viewport: { mode: 'pad', width: 820, height: 1180 } })
+    button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    expect(button.querySelector('[data-icon="compare-split"]')).not.toBeNull()
+    expect(button.getAttribute('data-pressed')).toBe('true')
   })
 
-  it('opens the three-option menu with the current mode highlighted; selecting dispatches setViewportMode', () => {
-    const { props } = renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
-    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
-    const menu = screen.getByRole('menu')
-    expect(menu).not.toBeNull()
-    const items = screen.getAllByRole('menuitem')
-    expect(items.map(item => item.getAttribute('aria-label'))).toEqual(['free', 'mobile', 'pad'])
-    expect(screen.getByRole('menuitem', { name: 'mobile' }).getAttribute('data-selected')).toBe('true')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'pad' }))
-    expect(props.setViewportMode).toHaveBeenCalledWith('tab-1', 'pad')
-    expect(screen.queryByRole('menu')).toBeNull()
-  })
-
-  it('an open dropdown closes via the scrim on guest-area clicks', () => {
+  it('the tooltip names the current and next mode with the shortcut keys', () => {
     renderBody()
-    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
-    expect(screen.getByRole('menu')).not.toBeNull()
-    const scrim = document.querySelector('[data-bp-menu-scrim]')!
-    expect(scrim).not.toBeNull()
-    fireEvent.pointerDown(scrim)
-    expect(screen.queryByRole('menu')).toBeNull()
+    const wrapper = screen.getByRole('button', { name: 'toolbar.viewport.title' }).closest('[data-tooltip-wrapper]') as HTMLElement | null
+    expect(wrapper?.getAttribute('data-tooltip-label')).toContain('toolbar.viewport.free')
+    expect(wrapper?.getAttribute('data-tooltip-label')).toContain('toolbar.viewport.mobile')
   })
 })
