@@ -3,7 +3,7 @@
 > 验收契约。用户录屏参考（iShot_2026-10-10_16.51.49.mp4）未能解析帧内容——按文字描述执行，图标观感列复验项。
 > 前序：Session 05（alpha.22）。
 > 2.5：用户消息即工单且含「制定计划与任务清单，再逐一推进执行与高可用交付」——执行授权在案。
-> 计划审核（阶段 2，独立 Agent）：待跑。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION** 必改 5（①「删除 scrim」勘定为**只删 viewportMenuOpen 分支**——scrim 块同时服务右键菜单（F1 例经 context menu 驱动），删净会红；精确清单=删 state :75/aria-expanded :204/viewport Menu 块 :239-254/scrim 的 viewportMenuOpen 操作数与 setter；②循环序共享 seam：viewport.ts 导出纯函数 `nextViewportMode(mode)`，shortcuts 与按钮两消费方（防 onClick 内联第二份拷贝；nav-shortcuts spec 重构后保持绿）；③locale 键枚举（死键/双语门）：删 toolbar.viewport.badge.mobile/pad（唯一消费者随角标亡）；toolbar.viewport.free/mobile/pad **保留**（tooltip 新键引用）；新增 tooltip 键（含 {current}/{next} 参数插值先例 locales.ts:67）+ 2 组标题 + 尺寸对象行标题（选项标签复用 toolbar.viewport.mobile/pad）；④body.spec mock 工厂补两图标 stub 且**发射 data-icon 标记**（全 null mock 下三态断言不可证）；「无 role=menu」限定默认渲染（context Menu 仍挂载）；⑤spec 破坏面清单+对象初值：删 body badge 例/三选菜单例/下拉 scrim 例；settings 四输入断言改**两输入**（对象初值 **mobile** 钉死，pad 行条件不渲染）；inputs[3] 用例改写）+ should-fix 吸收（IconPanelLeft 为官方侧栏收起图标〔SidebarRight.tsx:291 等四处〕弱 pad 隐喻——pad 初选改 **IconCompareSplitOutlineRegular**（双竖分屏），PanelLeft 记为备选、复验定夺；free=Fullscreen/mobile=Compact 维持；数字输入采官方 SettingsValueField 先例 **type=text+inputMode=numeric**（无原生 spinner）+ 72px；组标题照 ModelsSection.module.css 先例 h2 16px/24px/500 label-primary，token 已在白名单**预期零新增**；对象切换卸载兜提交镜像 key 例；spec 命名用「plan-012 T44」前缀防撞号；「翻译 7 行」勘正 6 行）→ 全部吸收，视为 **APPROVED**。
 
 ## 用户反馈 → 现状差距（审核）
 
