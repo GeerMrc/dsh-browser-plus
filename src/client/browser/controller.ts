@@ -9,6 +9,7 @@ import { currentBrowserPlusTarget, type BrowserPlusTabState, type BrowserPlusTra
 import { DEFAULT_VIEWPORT_SIZES, type BrowserPlusViewportMode } from './viewport.ts'
 import type { BrowserPlusBookmarksFace } from '../bookmarks.ts'
 import { injectPageLanguage } from '../translate/language-inject.ts'
+import { clearSiteData } from '../translate/clear-site.ts'
 import type { BrowserPlusStore } from './store.ts'
 import { parseBrowserAddress, type BrowserPlusAddressFailure, type BrowserPlusTarget } from './url.ts'
 import { BrowserPlusTranslateEngine, type BrowserPlusTranslateFaceLike } from '../translate/engine.ts'
@@ -260,6 +261,24 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
    * (T54) — the user asked for the automatic reload. A navigation already in
    * flight IS that fresh document; reloading then would hijack the click.
    */
+  /**
+   * Clear the current origin's JS-reachable data and reload (T52): the reload
+   * is the visible confirmation; failures (no guest) settle silently — the
+   * next successful navigation re-enables the entry.
+   */
+  async clearSiteData(): Promise<void> {
+    if (this.disposed || this.pageChannel === undefined) return
+    const frame = this.store.getSnapshot().frame
+    if (frame.target === undefined || frame.address !== 'observed') return
+    try {
+      await clearSiteData(this.pageChannel)
+    } catch (_error) {
+      // The guest may already be gone; nothing to clear.
+      return
+    }
+    if (!this.disposed && !this.store.getSnapshot().frame.loading) this.reload()
+  }
+
   restoreOriginal(): void {
     // Converge BEFORE any frame interaction (T49 discipline): no later edge
     // may resurrect what the user just reverted.
@@ -528,6 +547,8 @@ export interface BrowserPlusInjected {
   toggleTranslate(tabId: TabId): void
   /** Revert translations and disable re-translation for the tab. @param tabId - owning tab. */
   restoreOriginal(tabId: TabId): void
+  /** Clear this tab's current-origin JS-reachable site data, then reload. @param tabId - owning tab. */
+  clearSiteData(tabId: TabId): void
   /** Switch the tab's viewport size mode (P4). @param tabId - owning tab. @param mode - target mode. */
   setViewportMode(tabId: TabId, mode: BrowserPlusViewportMode): void
   /** Re-apply custom sizes to a constrained tab (T42 instant effect). @param tabId - owning tab. @param width - constraint width. @param height - constraint height. */
@@ -606,6 +627,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     onContextMenu: (id, listener) => controller(id)?.onContextMenu(listener) ?? (() => {}),
     toggleTranslate: (id) => { controller(id)?.toggleTranslate() },
     restoreOriginal: (id) => { controller(id)?.restoreOriginal() },
+    clearSiteData: (id) => { void controller(id)?.clearSiteData() },
     setViewportMode: (id, mode) => { controller(id)?.setViewportMode(mode) },
     setViewportSize: (id, width, height) => { controller(id)?.setViewportSize(width, height) },
     refreshViewportSizes: (id) => { controller(id)?.refreshViewportSizes() },

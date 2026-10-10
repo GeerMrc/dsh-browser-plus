@@ -57,7 +57,7 @@ type ChromeFaceProps = Omit<BrowserPlusInjected, 'keyedHooks'>
     readonly useBrowserState: (key: string) => BrowserPlusControllerState | undefined
   }
 
-function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, setViewportMode, onContextMenu, navShortcut, bookmarks, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
+function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, setViewportMode, clearSiteData, onContextMenu, navShortcut, bookmarks, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
   const { tab } = useTabInfo()
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
@@ -187,6 +187,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
     ...(translation === undefined ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
     bookmarks: bookmarkList.map(item => ({ url: item.url, title: item.title })),
+    canClearSiteData: true,
     shortcuts: {
       back: navShortcut?.('browserPlus.nav.back'),
       forward: navShortcut?.('browserPlus.nav.forward'),
@@ -203,6 +204,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     else if (id === 'restoreOriginal') restoreOriginal(tab.id)
     else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
     else if (id === 'clear') bookmarks.clear()
+    else if (id === 'clearSiteData') clearSiteData(tab.id)
     else if (id.startsWith('bm:')) {
       const bookmark = bookmarkList[Number(id.slice('bm:'.length))]
       if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)

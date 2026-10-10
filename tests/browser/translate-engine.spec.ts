@@ -272,3 +272,19 @@ describe('engine page size per provider (T47)', () => {
     }
   })
 })
+
+describe('clear-site-data (plan-015 T52)', () => {
+  it('clears localStorage, cookies, and caches for the current origin through the page channel', async () => {
+    document.body.innerHTML = ''
+    localStorage.setItem('keep-me', 'x')
+    document.cookie = 'session=abc;path=/'
+    localStorage.setItem('pref', 'y')
+    const channel = { runInPage: async (code: string): Promise<unknown> => (0, eval)(code), insertCss: vi.fn(async (css: string) => css.length.toString()) }
+    const { clearSiteData } = await import('../../src/client/translate/clear-site.ts')
+    const cleared = await clearSiteData(channel as never)
+    expect(cleared).toBeGreaterThan(0)
+    expect(localStorage.getItem('keep-me')).toBeNull()
+    expect(localStorage.getItem('pref')).toBeNull()
+    expect(document.cookie).not.toContain('session=')
+  })
+})

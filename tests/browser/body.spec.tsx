@@ -93,6 +93,7 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     refreshViewportSizes: vi.fn(),
     refreshAllViewportSizes: vi.fn(),
     bookmarks: makeBookmarksFace(),
+    clearSiteData: vi.fn(),
   }
   const props = {
     ...injected,
@@ -557,5 +558,20 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     expect(clear.getAttribute('data-danger')).toBe('true')
     fireEvent.click(clear)
     expect((made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks.clear).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('clear site data menu entry (plan-015 T52)', () => {
+  it('the entry dispatches clearSiteData on the owning tab', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://example.com/', title: 'Example' } } })
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    const entry = screen.getByRole('menuitem', { name: 'clearSiteData' })
+    expect((entry as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(entry)
+    expect(made.injected.clearSiteData).toHaveBeenCalledWith('tab-1')
   })
 })

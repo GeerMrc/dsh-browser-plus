@@ -34,7 +34,7 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
 }
 
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */
-export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.bookmarks.clear'
+export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.bookmarks.clear' | 'menu.clearSiteData'
 
 /** Translate face for menu labels; the params argument carries the target language. */
 export type BrowserPlusMenuTranslate = (key: BrowserPlusMenuKey, params?: Record<string, string>) => string
@@ -57,6 +57,8 @@ export interface BrowserPlusMenuState {
   readonly shortcuts?: Readonly<Record<'back' | 'forward' | 'reload' | 'translate', { readonly keys: readonly string[]; readonly aria?: string } | undefined>>
   /** Global bookmarks (plan-015 T50): absent surfaces hide the submenu. */
   readonly bookmarks?: readonly { readonly url: string; readonly title: string }[]
+  /** Site-data clearing is wired (plan-015 T52): absent surfaces hide it. */
+  readonly canClearSiteData?: boolean
 }
 
 /**
@@ -103,5 +105,6 @@ export function buildBrowserPlusMenuEntries(t: BrowserPlusMenuTranslate, state: 
     { id: 'reload', label: t('reload'), disabled: !state.hasTarget, ...(shortcut('reload') === undefined ? {} : { shortcut: shortcut('reload') }) },
     ...translateEntry,
     { id: 'openExternal', label: t('external'), disabled: !state.canOpenExternal },
+    ...(state.canClearSiteData === true ? [{ id: 'clearSiteData', label: t('menu.clearSiteData'), disabled: !state.hasTarget }] : []),
   ]
 }
