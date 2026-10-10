@@ -1,0 +1,154 @@
+// P4 viewport mode engine (plan-011 T40): per-tab mode state machine, UA
+// application timing (pre-load attribute / live switch / lazy default
+// capture), the two-branch setMode contract (setUserAgent always, reload only
+// when not loading), frame-level storage before a guest exists, and the
+// tamper-guarded persisted flag round trip.
+import { describe, expect, it, vi } from 'vitest'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import { createBrowserPlusControllers, type BrowserPlusInjected } from '../../src/client/browser/controller.ts'
+import { emptyBrowserPlusFrame, type BrowserPlusFrame } from '../../src/client/browser/frame.ts'
+import type { BrowserPlusPage, BrowserPlusPageFactory } from '../../src/client/browser/page.ts'
+import { browserPlusAddressCheckpoint, type BrowserPlusTabState } from '../../src/client/browser/persistence.ts'
+import { createBrowserPlusStore } from '../../src/client/browser/store.ts'
+import { BROWSER_PLUS_VIEWPORT_UAS, captureDefaultViewportUserAgent, type BrowserPlusViewportMode } from '../../src/client/browser/viewport.ts'
+import type { BrowserPlusTranslateFaceLike } from '../../src/client/translate/engine.ts'
+
+const TAB = 'tab-v' as TabId
+const SIZE = { mobile: { width: 390, height: 844 }, pad: { width: 820, height: 1180 } }
+
+interface ViewportFrame extends BrowserPlusFrame {
+  readonly viewportCalls: { mode: BrowserPlusViewportMode; userAgent: string | undefined; reload: boolean }[]
+  observe(url: string): void
+  beginNavigation(): void
+}
+
+const makeViewportLab = (overrides: { initial?: BrowserPlusTabState } = {}): {
+  injected: BrowserPlusInjected
+  frame: ViewportFrame
+  store: ReturnType<ReturnType<typeof createBrowserPlusStore>['create']>
+} => {
+  const listeners = new Set<() => void>()
+  let snapshot = emptyBrowserPlusFrame()
+  const viewportCalls: { mode: BrowserPlusViewportMode; userAgent: string | undefined; reload: boolean }[] = []
+  let persist: ((state: BrowserPlusTabState) => void) | undefined
+  let currentMode: BrowserPlusViewportMode = 'free'
+  const frame: ViewportFrame = Object.assign(makeBaseFrame(), {
+    viewport: {
+      setMode: (mode: BrowserPlusViewportMode, size: { width: number; height: number }): void => {
+        const userAgent = mode === 'free' ? 'app-default-ua' : BROWSER_PLUS_VIEWPORT_UAS[mode]
+        viewportCalls.push({ mode, userAgent, reload: !snapshot.loading })
+        currentMode = mode
+        void size
+      },
+      currentMode: (): BrowserPlusViewportMode => currentMode,
+    },
+    getSnapshot: () => snapshot,
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    observe: (url: string) => {
+      snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+      persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
+      for (const listener of [...listeners]) listener()
+    },
+    beginNavigation: () => {
+      snapshot = { ...snapshot, loading: true }
+      for (const listener of [...listeners]) listener()
+    },
+    viewportCalls,
+  })
+  const factory: BrowserPlusPageFactory = options => {
+    persist = options.persist
+    return { frame: frame as unknown as BrowserPlusFrame, presentation: { mount: () => () => {} } }
+  }
+  const store = createBrowserPlusStore().create('spec')
+  const face: BrowserPlusTranslateFaceLike = { translate: async () => ({ ok: true, value: { translations: ['好'], provider: 'google-free' } }) }
+  const injected = createBrowserPlusControllers(store.actions, factory, () => true, {
+    face: () => face,
+    settings: () => ({ enabled: true, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' }) as never,
+  })
+  injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: overrides.initial, initialUrl: undefined, openTab: () => {} })
+  return { injected, frame, store }
+}
+
+function makeBaseFrame(): BrowserPlusFrame {
+  const calls: string[] = []
+  return {
+    loadUrl: () => { calls.push('load') },
+    goBack: () => { calls.push('back') },
+    goForward: () => { calls.push('forward') },
+    reload: () => { calls.push('reload') },
+    dispose: async () => { calls.push('dispose') },
+    getSnapshot: () => emptyBrowserPlusFrame(),
+    subscribe: () => () => {},
+  }
+}
+
+describe('viewport mode engine (plan-011 T40)', () => {
+  it('defaults to free with no mode applied and nothing persisted', () => {
+    const lab = makeViewportLab()
+    const state = lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+    expect(state.viewport.mode).toBe('free')
+    expect(lab.frame.viewportCalls).toHaveLength(0)
+    expect(lab.store.getSnapshot().byTab[TAB]?.viewport).toBeUndefined()
+  })
+
+  it('setViewportMode cycles through mobile/pad with UA applied and reload only when not loading', () => {
+    const lab = makeViewportLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.setViewportMode(TAB, 'mobile')
+    expect(lab.frame.viewportCalls.at(-1)).toEqual({ mode: 'mobile', userAgent: BROWSER_PLUS_VIEWPORT_UAS.mobile, reload: true })
+    lab.injected.setViewportMode(TAB, 'pad')
+    expect(lab.frame.viewportCalls.at(-1)).toEqual({ mode: 'pad', userAgent: BROWSER_PLUS_VIEWPORT_UAS.pad, reload: true })
+    // loading in flight: the UA still applies, the reload is withheld
+    lab.frame.beginNavigation()
+    lab.injected.setViewportMode(TAB, 'free')
+    expect(lab.frame.viewportCalls.at(-1)).toEqual({ mode: 'free', userAgent: 'app-default-ua', reload: false })
+    // state and persistence ride the per-tab flag
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport.mode).toBe('free')
+    expect(lab.store.getSnapshot().byTab[TAB]?.viewport).toEqual({ mode: 'free' })
+  })
+
+  it('a persisted mode seeds the controller and applies on mount', () => {
+    const lab = makeViewportLab({ initial: { ...browserPlusAddressCheckpoint({ kind: 'https', url: 'https://a.example/', title: 'a' }, 1), viewport: { mode: 'pad' } } })
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport.mode).toBe('pad')
+    expect(lab.frame.viewportCalls.at(-1)?.mode).toBe('pad')
+  })
+
+  it('a tampered persisted mode falls back to free', () => {
+    const lab = makeViewportLab({ initial: { ...browserPlusAddressCheckpoint({ kind: 'https', url: 'https://a.example/', title: 'a' }, 1), viewport: { mode: 'watch' as never } } })
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport.mode).toBe('free')
+    expect(lab.frame.viewportCalls).toHaveLength(0)
+  })
+
+  it('mode sizes come from the viewport settings resolver', () => {
+    const lab = makeViewportLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.setViewportMode(TAB, 'mobile')
+    // width/height in state match the resolver's mobile size (T42 live read)
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport).toEqual({ mode: 'mobile', ...SIZE.mobile })
+  })
+
+  it('setViewportSize re-applies to a constrained tab without a reload or mode change', () => {
+    const lab = makeViewportLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.setViewportMode(TAB, 'mobile')
+    const calls = lab.frame.viewportCalls.length
+    lab.injected.setViewportSize(TAB, 400, 900)
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport).toEqual({ mode: 'mobile', width: 400, height: 900 })
+    expect(lab.frame.viewportCalls.length).toBe(calls) // pure host CSS: no carrier round trip
+  })
+})
+
+describe('viewport UA table + lazy default capture (plan-011 T40)', () => {
+  it('mobile and pad carry iOS/iPadOS Safari UA strings; free carries no override', () => {
+    expect(BROWSER_PLUS_VIEWPORT_UAS.mobile).toContain('iPhone')
+    expect(BROWSER_PLUS_VIEWPORT_UAS.mobile).toContain('Safari')
+    expect(BROWSER_PLUS_VIEWPORT_UAS.pad).toContain('iPad')
+    expect(BROWSER_PLUS_VIEWPORT_UAS.free).toBeUndefined()
+  })
+
+  it('captures the default UA once from the first override-free guest and reuses it', () => {
+    const first = captureDefaultViewportUserAgent('captured-default')
+    expect(first).toBe('captured-default')
+    expect(captureDefaultViewportUserAgent('later-mode-ua')).toBe('captured-default') // one-shot
+  })
+})

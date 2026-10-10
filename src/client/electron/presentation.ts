@@ -17,6 +17,8 @@ export interface WebviewElement extends HTMLElement {
   isLoading(): boolean
   executeJavaScript(code: string): Promise<unknown>
   insertCSS(css: string): Promise<string>
+  setUserAgent(userAgent: string): void
+  getUserAgent(): string
 }
 
 /** Physical attachment notifications; hiding a retained Sidebar body emits neither. */
@@ -51,7 +53,7 @@ export class ElectronPlusPresentation implements BrowserPlusPresentation {
    * @param reservation - main-approved partition and bootstrap lease.
    * @returns a detached, configured webview.
    */
-  createElement(reservation: DesktopBrowserReservation): WebviewElement {
+  createElement(reservation: DesktopBrowserReservation, userAgent?: string): WebviewElement {
     const element = document.createElement('webview') as WebviewElement
     element.className = browserPlusClasses.webview
     // The data attribute participates in desktop keyboard shortcut routing; keep the official name.
@@ -60,6 +62,9 @@ export class ElectronPlusPresentation implements BrowserPlusPresentation {
     element.setAttribute('partition', reservation.partition)
     element.setAttribute('allowpopups', '')
     element.setAttribute('src', 'about:blank#' + reservation.lease)
+    // Applied before the first navigation (P4): a persisted non-free mode
+    // must not leak the desktop UA into the guest's first document.
+    if (userAgent !== undefined) element.setAttribute('useragent', userAgent)
     return element
   }
 

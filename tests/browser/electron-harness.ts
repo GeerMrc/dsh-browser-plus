@@ -19,7 +19,7 @@ export interface FakeWebview extends WebviewElement {
 }
 
 export function createFakeWebview(): FakeWebview {
-  const native = { url: 'about:blank', title: '', loading: false, canGoBack: false, canGoForward: false }
+  const native = { url: 'about:blank', title: '', loading: false, canGoBack: false, canGoForward: false, userAgent: 'fake-desktop-ua' }
   const base = document.createElement('section')
   const webview = base as unknown as FakeWebview
   Object.assign(webview, {
@@ -41,6 +41,8 @@ export function createFakeWebview(): FakeWebview {
       document.head.append(style)
       return 'bp-style'
     }),
+    setUserAgent: vi.fn((ua: string) => { native.userAgent = ua }),
+    getUserAgent: () => native.userAgent,
     setNative: (state: typeof native) => { Object.assign(native, state) },
     emit: (name: string, props?: Record<string, unknown>) => {
       base.dispatchEvent(Object.assign(new Event(name), props))

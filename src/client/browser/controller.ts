@@ -5,7 +5,8 @@ import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusFrameState } from './frame.ts'
 import type { BrowserPlusHostPoint } from './menu.ts'
 import type { BrowserPlusPage, BrowserPlusPageFactory } from './page.ts'
-import { currentBrowserPlusTarget, type BrowserPlusTabState, type BrowserPlusTranslateTabFlag } from './persistence.ts'
+import { currentBrowserPlusTarget, type BrowserPlusTabState, type BrowserPlusTranslateTabFlag, type BrowserPlusViewportTabFlag } from './persistence.ts'
+import { DEFAULT_VIEWPORT_SIZES, type BrowserPlusViewportMode } from './viewport.ts'
 import type { BrowserPlusStore } from './store.ts'
 import { parseBrowserAddress, type BrowserPlusAddressFailure, type BrowserPlusTarget } from './url.ts'
 import { BrowserPlusTranslateEngine, type BrowserPlusTranslateFaceLike } from '../translate/engine.ts'
@@ -36,6 +37,13 @@ export interface BrowserPlusTranslationState {
   readonly error: { readonly code: string; readonly message: string } | undefined
 }
 
+/** Resolved viewport constraint for the current tab (P4); free carries zeros. */
+export interface BrowserPlusViewportState {
+  readonly mode: BrowserPlusViewportMode
+  readonly width: number
+  readonly height: number
+}
+
 /** Live tab state; navigation comes from its provider and draft validation stays local. */
 export interface BrowserPlusControllerState {
   readonly frame: BrowserPlusFrameState
@@ -44,6 +52,7 @@ export interface BrowserPlusControllerState {
   readonly addressFailure: BrowserPlusAddressFailure | undefined
   readonly addressRevision: number
   readonly translation: BrowserPlusTranslationState
+  readonly viewport: BrowserPlusViewportState
 }
 
 /** Construction inputs for one tab occurrence. */
@@ -57,6 +66,8 @@ export interface BrowserPlusControllerOptions {
   readonly openTab: (url: string) => void
   /** Translation face and settings; absent deps disable translation commands. */
   readonly translate?: BrowserPlusTranslateDeps
+  /** Live viewport size resolver (T42 settings); defaults to the T40a sizes. */
+  readonly viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }
 }
 
 /** Compare URLs ignoring the fragment: a hash-only in-page edge is the same document (T55). */
@@ -78,6 +89,8 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   private readonly abort = (): void => { void this.dispose() }
   private readonly contextMenuListeners = new Set<(point: BrowserPlusHostPoint) => void>()
   private translateFlag: BrowserPlusTranslateTabFlag | undefined
+  private viewportFlag: BrowserPlusViewportTabFlag | undefined
+  private readonly viewportSizes: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }
   private translateCancel: AbortController | undefined
   /** Why the current in-flight run was cancelled; per-run, reset with translateCancel. */
   private runCancelReason: 'user' | 'navigation' | undefined
@@ -97,12 +110,18 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       ? undefined
       : options.initial?.translate
     this.translateDeps = options.translate
+    this.viewportSizes = options.viewportSizes ?? (() => DEFAULT_VIEWPORT_SIZES)
+    // Durable data is untrusted: a tampered persisted mode drops to free.
+    this.viewportFlag = options.initial?.viewport !== undefined
+      && options.initial.viewport.mode !== 'free' && options.initial.viewport.mode !== 'mobile' && options.initial.viewport.mode !== 'pad'
+      ? undefined
+      : options.initial?.viewport
     this.page = options.createPage({
       initial: options.initial,
       persist: (state) => {
         if (this.disposed) return
         this.checkpoint = state
-        this.actions.replace(options.tabId, this.withTranslateFlag(state))
+        this.actions.replace(options.tabId, this.withTabFlags(state))
       },
       openRequested: (value) => {
         if (this.disposed) return
@@ -123,7 +142,13 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       frame: this.page.frame.getSnapshot(),
       restoreTarget: currentBrowserPlusTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0,
       translation: { status: 'off', mode: this.translateFlag?.mode ?? 'fulltext', target: undefined, progress: undefined, error: undefined },
+      viewport: this.viewportStateOf(this.viewportFlag?.mode ?? 'free'),
     })
+    if (this.viewportFlag !== undefined && this.viewportFlag.mode !== 'free') {
+      // Persisted non-free mode: apply before/onto the guest (the carrier
+      // presets createElement or applies live; plan-011 T40).
+      this.page.frame.viewport?.setMode(this.viewportFlag.mode, this.sizeOf(this.viewportFlag.mode))
+    }
     this.unsubscribe = this.page.frame.subscribe(() => {
       if (this.disposed) return
       const current = this.store.getSnapshot()
@@ -132,7 +157,8 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       this.store.set({ frame, restoreTarget: frame.target === undefined ? currentBrowserPlusTarget(this.checkpoint) : undefined,
         addressFailure: changed ? undefined : current.addressFailure,
         addressRevision: current.addressRevision + Number(changed),
-        translation: current.translation })
+        translation: current.translation,
+        viewport: current.viewport })
       this.invalidateTranslationOnNavigationStart(current.frame.loading, frame.loading)
       this.maybeAutoRetranslate()
     })
@@ -232,8 +258,44 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     this.translateFlag = { enabled: false, mode: this.store.getSnapshot().translation.mode }
     this.translateUrl = undefined
     this.setTranslation({ status: 'off', mode: this.translateFlag.mode, target: undefined, progress: undefined, error: undefined })
-    this.persistFlag()
+    this.persistTabFlags()
     if (!this.disposed && !this.store.getSnapshot().frame.loading) this.page.frame.reload()
+  }
+
+  private sizeOf(mode: BrowserPlusViewportMode): { width: number; height: number } {
+    return mode === 'free' ? { width: 0, height: 0 } : this.viewportSizes()[mode]
+  }
+
+  private viewportStateOf(mode: BrowserPlusViewportMode): BrowserPlusViewportState {
+    return { mode, ...this.sizeOf(mode) }
+  }
+
+  /**
+   * Switch this tab's viewport size mode (P4): state and the per-tab flag
+   * converge synchronously, then the carrier applies the UA immediately and
+   * reloads only when no navigation is in flight — never through command()
+   * (the addressRevision bump would wipe a half-typed address draft).
+   * @param mode - target mode.
+   */
+  setViewportMode(mode: BrowserPlusViewportMode): void {
+    if (this.disposed) return
+    this.viewportFlag = { mode }
+    this.store.set({ ...this.store.getSnapshot(), viewport: this.viewportStateOf(mode) })
+    this.persistTabFlags()
+    this.page.frame.viewport?.setMode(mode, this.sizeOf(mode))
+  }
+
+  /**
+   * Re-apply custom sizes to a constrained tab (T42 instant effect): pure
+   * host-CSS state update — no mode change, no carrier round trip.
+   * @param width - new constraint width.
+   * @param height - new constraint height (cap semantics live in the view).
+   */
+  setViewportSize(width: number, height: number): void {
+    if (this.disposed) return
+    const current = this.store.getSnapshot().viewport
+    if (current.mode === 'free') return
+    this.store.set({ ...this.store.getSnapshot(), viewport: { mode: current.mode, width, height } })
   }
 
   /**
@@ -257,13 +319,13 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     // in the dying document and the settle carries no retrigger): converge
     // the flag and let the load-complete edge start the clean run (T54).
     if (this.store.getSnapshot().frame.loading) {
-      this.persistFlag()
+      this.persistTabFlags()
       return
     }
     this.translateCancel = new AbortController()
     this.runCancelReason = undefined
     this.setTranslation({ status: 'running', mode, target: settings.target, progress: undefined, error: undefined })
-    this.persistFlag()
+    this.persistTabFlags()
     const result = await engine.run(mode, settings, {
       onProgress: progress => {
         if (this.disposed) return
@@ -282,7 +344,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       // async so no later frame edge resurrects the run, and never retrigger.
       this.translateFlag = { enabled: false, mode }
       this.translateUrl = undefined
-      this.persistFlag()
+      this.persistTabFlags()
       if (result.applied !== undefined && result.applied > 0) {
         // Pages already written into the document get reverted (T50): the
         // user's stop means "back to the original page", not a half-translated freeze.
@@ -343,13 +405,17 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     this.store.set({ ...this.store.getSnapshot(), translation })
   }
 
-  private withTranslateFlag(state: BrowserPlusTabState): BrowserPlusTabState {
-    return this.translateFlag === undefined ? state : { ...state, translate: this.translateFlag }
+  private withTabFlags(state: BrowserPlusTabState): BrowserPlusTabState {
+    return {
+      ...state,
+      ...(this.translateFlag === undefined ? {} : { translate: this.translateFlag }),
+      ...(this.viewportFlag === undefined ? {} : { viewport: this.viewportFlag }),
+    }
   }
 
-  private persistFlag(): void {
+  private persistTabFlags(): void {
     if (this.disposed || this.checkpoint === undefined) return
-    this.actions.replace(this.options.tabId, this.withTranslateFlag(this.checkpoint))
+    this.actions.replace(this.options.tabId, this.withTabFlags(this.checkpoint))
   }
 
   /**
@@ -372,7 +438,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   }
 
   private publishSaved(): void {
-    if (this.checkpoint !== undefined) this.actions.replace(this.options.tabId, this.withTranslateFlag(this.checkpoint))
+    if (this.checkpoint !== undefined) this.actions.replace(this.options.tabId, this.withTabFlags(this.checkpoint))
   }
 
   private addressFailed(reason: BrowserPlusAddressFailure): void {
@@ -425,6 +491,10 @@ export interface BrowserPlusInjected {
   toggleTranslate(tabId: TabId): void
   /** Revert translations and disable re-translation for the tab. @param tabId - owning tab. */
   restoreOriginal(tabId: TabId): void
+  /** Switch the tab's viewport size mode (P4). @param tabId - owning tab. @param mode - target mode. */
+  setViewportMode(tabId: TabId, mode: BrowserPlusViewportMode): void
+  /** Re-apply custom sizes to a constrained tab (T42 instant effect). @param tabId - owning tab. @param width - constraint width. @param height - constraint height. */
+  setViewportSize(tabId: TabId, width: number, height: number): void
   /** Effective key labels from the shortcuts catalog, when served (tooltips and menu entries). */
   navShortcut?(id: string): { readonly keys: readonly string[]; readonly aria?: string } | undefined
 }
@@ -491,5 +561,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     onContextMenu: (id, listener) => controller(id)?.onContextMenu(listener) ?? (() => {}),
     toggleTranslate: (id) => { controller(id)?.toggleTranslate() },
     restoreOriginal: (id) => { controller(id)?.restoreOriginal() },
+    setViewportMode: (id, mode) => { controller(id)?.setViewportMode(mode) },
+    setViewportSize: (id, width, height) => { controller(id)?.setViewportSize(width, height) },
   }
 }

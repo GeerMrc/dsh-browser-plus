@@ -1,0 +1,41 @@
+/** Viewport size modes (P4, plan-011 T40): per-tab layout constraint + UA. */
+
+/** The three size modes; free fills the pane with the app-default UA. */
+export type BrowserPlusViewportMode = 'free' | 'mobile' | 'pad'
+
+/** Mode UA overrides (Safari forms — the responsive layouts sites key on). */
+export const BROWSER_PLUS_VIEWPORT_UAS: Record<BrowserPlusViewportMode, string | undefined> = {
+  free: undefined,
+  mobile: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  pad: 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+}
+
+let defaultViewportUserAgent: string | undefined
+
+/**
+ * Capture the app-default UA ONCE from the first override-free guest. The
+ * capture must not happen on a guest created under a persisted non-free mode
+ * (its createElement preset would feed the MODE UA back as "default"), and
+ * getUserAgent needs a loaded guest — so the carrier calls this from the
+ * first guest it creates WITHOUT the useragent attribute.
+ * @param userAgent - the override-free guest's UA.
+ * @returns the captured default (subsequent calls return the first capture).
+ */
+export function captureDefaultViewportUserAgent(userAgent: string): string {
+  defaultViewportUserAgent ??= userAgent
+  return defaultViewportUserAgent
+}
+
+/** Read the captured default; the host renderer's own UA as a bootstrap fallback. */
+export function defaultViewportUserAgentOr(navigatorUserAgent: string): string {
+  return defaultViewportUserAgent ?? navigatorUserAgent
+}
+
+/** T40a defaults (docs/evidence/T40a-device-sizes.md): iPhone 12-15 and iPad Pro/Air 11". */
+export const DEFAULT_VIEWPORT_SIZES = {
+  mobile: { width: 390, height: 844 },
+  pad: { width: 820, height: 1180 },
+} as const
+
+/** Clamp helper for constrained rendering (plan-011 should-fix). */
+export const clampViewportWidth = (configured: number, available: number): number => Math.min(configured, available)

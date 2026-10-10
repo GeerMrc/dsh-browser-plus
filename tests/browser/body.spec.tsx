@@ -51,6 +51,7 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     addressFailure: state.addressFailure,
     addressRevision: state.addressRevision ?? 0,
     translation: state.translation ?? { status: 'off', mode: 'fulltext', target: undefined, progress: undefined, error: undefined },
+    viewport: state.viewport ?? { mode: 'free', width: 0, height: 0 },
   }
   const injected: Omit<BrowserPlusInjected, 'keyedHooks'> = {
     mount: vi.fn((request: BrowserPlusMountRequest) => { void request; return () => {} }),
@@ -64,6 +65,8 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     toggleTranslate: vi.fn(),
     restoreOriginal: vi.fn(),
     onContextMenu: vi.fn((_tabId: TabId, _listener: (point: { x: number; y: number }) => void) => () => {}),
+    setViewportMode: vi.fn(),
+    setViewportSize: vi.fn(),
   }
   const props = {
     ...injected,

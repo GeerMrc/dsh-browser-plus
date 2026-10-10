@@ -3,6 +3,7 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import type { DesktopBrowserBridge, DesktopBrowserLeaseId } from '../../types.ts'
 import type { ElectronPlusPresentation, WebviewElement } from './presentation.ts'
 import { emptyBrowserPlusFrame, type BrowserPlusFrame, type BrowserPlusFrameState, type BrowserPlusPageChannel, type BrowserPlusLoadError } from '../browser/frame.ts'
+import { BROWSER_PLUS_VIEWPORT_UAS, captureDefaultViewportUserAgent, defaultViewportUserAgentOr } from '../browser/viewport.ts'
 import type { BrowserPlusPageOptions } from '../browser/page.ts'
 import { browserPlusAddressCheckpoint, currentBrowserPlusTarget } from '../browser/persistence.ts'
 import type { BrowserPlusHostPoint } from '../browser/menu.ts'
@@ -31,6 +32,8 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
   private pending: BrowserPlusTarget | undefined
   private revision = 0
   private firstDocument = true
+  /** Frame-level viewport mode (P4): stored before a guest exists; createElement presets it. */
+  private viewportMode: 'free' | 'mobile' | 'pad' = 'free'
   private checkpoint: BrowserPlusTarget | undefined
   private disposal: Promise<void> | undefined
   private attachment: AbortController | undefined
@@ -55,6 +58,18 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
   subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
 
   /** In-page execution against the live guest; rejects while no guest is attached. */
+  /** Viewport size-mode control (P4): UA applies immediately; reload only when idle. */
+  readonly viewport: BrowserPlusFrame['viewport'] = {
+    setMode: (mode, size) => {
+      this.viewportMode = mode
+      void size // the constraint renders host-side (React viewport div); the carrier only owns the UA
+      const element = this.element
+      if (element === undefined) return // lazily-created guests pick the mode up via the createElement preset
+      element.setUserAgent(mode === 'free' ? defaultViewportUserAgentOr(globalThis.navigator.userAgent) : BROWSER_PLUS_VIEWPORT_UAS[mode]!)
+      if (!this.store.getSnapshot().loading) this.reload()
+    },
+  }
+
   readonly page: BrowserPlusPageChannel = {
     runInPage: async (code: string): Promise<unknown> => {
       const element = this.element
@@ -168,13 +183,18 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
     this.lease = reservation.lease
     this.guestLifetime = new AbortController()
     const signal = AbortSignal.any([attachmentSignal, this.guestLifetime.signal])
-    const element = this.presentation.createElement(reservation)
+    const presetUserAgent = this.viewportMode === 'free' ? undefined : BROWSER_PLUS_VIEWPORT_UAS[this.viewportMode]
+    const element = this.presentation.createElement(reservation, presetUserAgent)
     this.element = element
     const unsubscribeOpen = this.bridge.onOpenRequested(reservation.lease, (url) => {
       if (this.element === element && !signal.aborted) this.options.openRequested(url)
     })
     signal.addEventListener('abort', unsubscribeOpen, { once: true })
     element.addEventListener('dom-ready', () => {
+      // Lazy default capture (plan-011 stage-2 fix 1): only from a guest
+      // created WITHOUT the useragent preset — a preset guest carries a mode
+      // UA that must never become the "default".
+      if (presetUserAgent === undefined) captureDefaultViewportUserAgent(element.getUserAgent())
       this.ready = true
       this.observe(this.store.getSnapshot().address !== 'requested')
       this.loadPending()

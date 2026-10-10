@@ -210,3 +210,39 @@ describe('page channel carrier face (T31/S1: delegation and live-guest guard)', 
     await lab.frame.dispose()
   })
 })
+
+describe('viewport size-mode carrier (plan-011 T40)', () => {
+  it('a mode set before any guest exists presets createElement with the mode UA', async () => {
+    const lab = makeLab()
+    lab.frame.viewport!.setMode('mobile', { width: 390, height: 844 })
+    lab.frame.attach()
+    lab.frame.loadUrl(TARGET)
+    await vi.waitFor(() => { expect(lab.presentation.createElement).toHaveBeenCalled() })
+    const [, userAgent] = (lab.presentation.createElement as ReturnType<typeof vi.fn>).mock.calls.at(-1)!
+    expect(userAgent).toContain('iPhone')
+    await lab.frame.dispose()
+  })
+
+  it('setMode applies the UA immediately and reloads only when idle', async () => {
+    const lab = makeLab()
+    await lab.boot()
+    lab.frame.viewport!.setMode('pad', { width: 820, height: 1180 })
+    expect(lab.webview.setUserAgent).toHaveBeenLastCalledWith(expect.stringContaining('iPad'))
+    expect(lab.webview.reload).toHaveBeenCalledTimes(1)
+    lab.webview.setNative({ loading: true })
+    lab.webview.emit('did-start-loading')
+    lab.frame.viewport!.setMode('mobile', { width: 390, height: 844 })
+    expect(lab.webview.setUserAgent).toHaveBeenLastCalledWith(expect.stringContaining('iPhone'))
+    expect(lab.webview.reload).toHaveBeenCalledTimes(1) // navigation in flight: UA-only
+    await lab.frame.dispose()
+  })
+
+  it('free restores the lazily captured default, never a mode UA', async () => {
+    const lab = makeLab()
+    await lab.boot() // override-free guest: dom-ready captures 'fake-desktop-ua'
+    lab.frame.viewport!.setMode('mobile', { width: 390, height: 844 })
+    lab.frame.viewport!.setMode('free', { width: 0, height: 0 })
+    expect(lab.webview.setUserAgent).toHaveBeenLastCalledWith('fake-desktop-ua')
+    await lab.frame.dispose()
+  })
+})

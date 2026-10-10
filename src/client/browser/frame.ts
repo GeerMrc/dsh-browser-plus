@@ -20,6 +20,18 @@ export interface BrowserPlusFrameState {
   readonly sandboxEnabled: boolean | undefined
 }
 
+/** Viewport size-mode control (P4): constraint + UA, applied by the carrier. */
+export interface BrowserPlusViewportControl {
+  /**
+   * Switch the mode. The UA applies immediately (element-level, effective for
+   * subsequent loads); the carrier reloads the current document only when no
+   * navigation is in flight (the pending document already carries the new UA).
+   * @param mode - target mode; free restores the lazily captured app default.
+   * @param size - constraint size for non-free modes (CSS px).
+   */
+  setMode(mode: 'free' | 'mobile' | 'pad', size: { width: number; height: number }): void
+}
+
 /** Optional embedding-sandbox control, not an Electron process-sandbox switch. */
 export interface BrowserPlusSandboxControl {
   /** @param enabled - whether the provider's embedding sandbox is enforced. */
@@ -37,6 +49,8 @@ export interface BrowserPlusPageChannel {
 /** Navigation owns page lifetime; mounting and hiding belong to the presentation. */
 export interface BrowserPlusFrame extends HostObservable<BrowserPlusFrameState> {
   readonly sandbox?: BrowserPlusSandboxControl
+  /** Present when the carrier supports viewport size modes (P4). */
+  readonly viewport?: BrowserPlusViewportControl
   /** Present when the carrier can execute in the live guest (Electron webview). */
   readonly page?: BrowserPlusPageChannel
   /** @param target - validated HTTP(S) address; loading failures are published in state. */
