@@ -164,7 +164,7 @@ type TranslateLabStore = ReturnType<ReturnType<typeof createBrowserPlusStore>['c
 interface TranslateLab {
   readonly injected: ReturnType<typeof createBrowserPlusControllers>
   readonly channel: { calls: string[] }
-  readonly frame: ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void }
+  readonly frame: ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void; failLoad(): void }
   readonly store: TranslateLabStore
   setFace(face: BrowserPlusTranslateFaceLike | undefined): void
   setSettings(settings: Record<string, unknown>): void
@@ -191,7 +191,7 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; r
     },
     insertCss: async () => 'k',
   }
-  const frame = makeFrame() as ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void; emitChange(): void }
+  const frame = makeFrame() as ReturnType<typeof makeFrame> & { observe(url: string): void; beginNavigation(): void; finishNavigation(url: string): void; failLoad(): void; emitChange(): void }
   const listeners = new Set<() => void>()
   let snapshot = emptyBrowserPlusFrame()
   Object.assign(frame, {
@@ -211,6 +211,10 @@ function makeTranslateLab(overrides: { readonly initial?: BrowserPlusTabState; r
     finishNavigation: (url: string) => {
       snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
       persist?.(browserPlusAddressCheckpoint({ kind: 'https', url, title: url }, 1))
+      for (const listener of [...listeners]) listener()
+    },
+    failLoad: () => {
+      snapshot = { ...snapshot, loading: false, error: { code: -3, description: 'ERR_ABORTED' } }
       for (const listener of [...listeners]) listener()
     },
   })
@@ -285,6 +289,9 @@ describe('per-tab translation state machine (T33)', () => {
     expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('off')
     release?.()
     await new Promise(resolve => setTimeout(resolve, 0))
+    // Tail: the cancel settled at the engine's loop-head abort check before
+    // the face was ever reached, so the late release resolves nothing.
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().translation.status).toBe('off')
   })
 
   it('navigating to a new url auto-retranslates an enabled tab', async () => {
@@ -607,7 +614,6 @@ describe('multi-tab isolation contract (plan-009 T52: one tab\'s translation nev
               return { nodes: [{ id: extracts, text: 'hello' }], done: true }
             }
             if (code.includes('.apply(')) return { applied: 1 }
-            if (code.includes('.restore()')) return { restored: 1 }
             return undefined
           },
           insertCss: async () => 'k',
@@ -754,5 +760,66 @@ describe('restore reloads the page (plan-010 T54: revert = fresh original docume
     lab.frame.finishNavigation('https://a.example/')
     await settleAll()
     expect(state(lab).translation.status).toBe('done') // the load edge starts the clean run
+  })
+})
+
+describe('gateway-contract and edge guards (plan-010 T55 audit fixes)', () => {
+  const state = (lab: TranslateLab) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+  const settleAll = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+  it('a cancelled OUTCOME (the real gateway abort contract, not a rejection) still reverts applied pages', async () => {
+    const lab = makeTranslateLab({ pages: 2 })
+    lab.frame.observe('https://a.example/')
+    let calls = 0
+    lab.setFace({
+      // The production gateway resolves an aborted invocation as
+      // {ok:false, code:'gateway/cancelled'} — never a rejection. The lab
+      // default models aborts as rejections, which hid the audit's BLOCKER.
+      translate: (_request, signal) => {
+        calls += 1
+        if (calls === 1) return Promise.resolve({ ok: true, value: { translations: ['你好-1'], provider: 'google-free' } })
+        return new Promise(resolve => {
+          signal?.addEventListener('abort', () => {
+            resolve({ ok: false, error: { code: 'gateway/cancelled', message: 'translation cancelled' } })
+          }, { once: true })
+        }) as never
+      },
+    })
+    lab.injected.toggleTranslate(TAB)
+    await settleAll() // page 1 applied; parked on face call 2
+    lab.injected.toggleTranslate(TAB) // user stop -> abort -> cancelled OUTCOME
+    await settleAll()
+    expect(lab.frame.calls).toContain('reload') // the applied page reverts via a fresh document
+    expect(state(lab).translation.status).toBe('off')
+    expect(lab.store.getSnapshot().byTab[TAB]!.translate).toEqual({ enabled: false, mode: 'fulltext' })
+  })
+
+  it('a hash-only in-page edge never retriggers a finished translation (no duplicate spans, no wasted cycle)', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done')
+    const extracts = lab.channel.calls.filter(code => code.includes('.extract(')).length
+    lab.frame.finishNavigation('https://a.example/#h2') // same document, fragment only
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done')
+    expect(lab.channel.calls.filter(code => code.includes('.extract(')).length).toBe(extracts)
+  })
+
+  it('a failed main-frame load never auto-runs against the errored document', async () => {
+    const lab = makeTranslateLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.toggleTranslate(TAB)
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done')
+    const extracts = lab.channel.calls.filter(code => code.includes('.extract(')).length
+    lab.frame.beginNavigation()
+    lab.frame.failLoad() // did-fail-load shape: loading false, error set, stale target
+    await settleAll()
+    expect(lab.channel.calls.filter(code => code.includes('.extract(')).length).toBe(extracts)
+    lab.frame.finishNavigation('https://a.example/')
+    await settleAll()
+    expect(state(lab).translation.status).toBe('done') // the next successful navigation still retranslates
   })
 })

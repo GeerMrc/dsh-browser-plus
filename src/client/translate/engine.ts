@@ -117,7 +117,16 @@ export class BrowserPlusTranslateEngine {
             ...(settings.provider === 'deepl' && settings.deeplKey !== undefined ? { deeplKey: settings.deeplKey } : {}),
             ...(settings.provider === 'dsh-llm' && settings.llmModel !== undefined ? { llmModel: settings.llmModel } : {}),
           }, signal)
-          if (!outcome.ok) return { ok: false, error: { code: outcome.error.code, message: outcome.error.message } }
+          if (!outcome.ok) {
+            // The production gateway resolves an aborted invocation as a
+            // cancelled OUTCOME, never a rejection — attach the applied count
+            // on that shape too or the controller's revert-on-stop gate never
+            // fires outside tests (plan-010 T55 BLOCKER).
+            if (outcome.error.code === 'gateway/cancelled' || signal?.aborted === true) {
+              return { ok: false, error: { code: outcome.error.code, message: outcome.error.message }, applied: done }
+            }
+            return { ok: false, error: { code: outcome.error.code, message: outcome.error.message } }
+          }
           const entries = page.nodes.map((node, index) => ({ id: node.id, text: outcome.value.translations[index] ?? node.text }))
           await this.channel.runInPage(`window.__browserPlusTr.apply(${JSON.stringify(mode)}, ${JSON.stringify(entries)})`)
           done += page.nodes.length

@@ -59,6 +59,12 @@ export interface BrowserPlusControllerOptions {
   readonly translate?: BrowserPlusTranslateDeps
 }
 
+/** Compare URLs ignoring the fragment: a hash-only in-page edge is the same document (T55). */
+const sameDocumentUrl = (a: string | undefined, b: string | undefined): boolean => {
+  if (a === undefined || b === undefined) return false
+  return a.split('#')[0] === b.split('#')[0]
+}
+
 /** Owns input validation and page lifetime without inspecting the carrier type. */
 export class BrowserPlusController implements HostObservable<BrowserPlusControllerState> {
   private readonly page: BrowserPlusPage
@@ -325,8 +331,11 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (this.translateEngine === undefined) return
     const frame = this.store.getSnapshot().frame
     if (frame.loading) return
+    // A failed load left an errored document: translating it is waste and
+    // noise — the next successful navigation retriggers on its own (T55).
+    if (frame.error !== undefined) return
     if (frame.target === undefined || frame.address !== 'observed') return
-    if (frame.target.url === this.translateUrl) return
+    if (sameDocumentUrl(frame.target.url, this.translateUrl)) return
     void this.startTranslation(this.translateFlag.mode)
   }
 
