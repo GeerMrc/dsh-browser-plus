@@ -138,22 +138,4 @@ export class BrowserPlusTranslateEngine {
     }
   }
 
-  /**
-   * Switch the translated document between layout modes with zero translation
-   * round trips: the page re-applies its cached translations.
-   * @param mode - target layout.
-   * @returns how many cached segments were re-applied.
-   */
-  async migrate(mode: BrowserPlusTranslateMode): Promise<{ migrated: number; mode: string }> {
-    if (mode === 'bilingual') await this.channel.insertCss(BROWSER_PLUS_BILINGUAL_CSS)
-    return await this.channel.runInPage(`window.__browserPlusTr.migrate(${JSON.stringify(mode)})`) as { migrated: number; mode: string }
-  }
-
-  /**
-   * Restore every original text in the current document.
-   * @returns how many nodes were reverted (0 when nothing was translated).
-   */
-  async restore(): Promise<{ restored: number }> {
-    return await this.channel.runInPage('window.__browserPlusTr.restore()') as { restored: number }
-  }
 }

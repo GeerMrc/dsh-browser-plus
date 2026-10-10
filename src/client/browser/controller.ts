@@ -207,37 +207,27 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       return
     }
     if (current.status === 'done') {
-      void this.restoreOriginal()
+      this.restoreOriginal()
       return
     }
     void this.startTranslation(this.translateDeps?.settings().mode ?? 'fulltext')
   }
 
-  /** Revert the current document to its originals and switch the flag off. */
-  async restoreOriginal(): Promise<void> {
-    const engine = this.translateEngine
-    if (engine !== undefined) {
-      try {
-        await engine.restore()
-      } catch (error) {
-        // The guest may resist restoration (script gone after a DOM rebuild,
-        // CSP, webview gone): the page still shows translations, so the state
-        // must keep telling that truth instead of pretending off (T51). The
-        // freshness marker still points at THIS document so the next
-        // navigation edge clears the errored done — otherwise the badge
-        // wedges (the fresh document has no page script, so every retry
-        // restore would throw and the toggle could never leave done).
-        console.warn('browser-plus translation restore failed', error)
-        this.translateUrl = this.store.getSnapshot().frame.target?.url
-        this.setTranslation({ ...this.store.getSnapshot().translation, status: 'done',
-          error: { code: 'browserPlusTranslate/restore-failed', message: error instanceof Error ? error.message : String(error) } })
-        return
-      }
-    }
+  /**
+   * Revert to the pristine original document and switch the flag off. A
+   * fresh document is the only reliable revert: the injected script's node
+   * cache detaches on SPA rebuilds, so in-page restore misses visible text
+   * (T54) — the user asked for the automatic reload. A navigation already in
+   * flight IS that fresh document; reloading then would hijack the click.
+   */
+  restoreOriginal(): void {
+    // Converge BEFORE any frame interaction (T49 discipline): no later edge
+    // may resurrect what the user just reverted.
     this.translateFlag = { enabled: false, mode: this.store.getSnapshot().translation.mode }
     this.translateUrl = undefined
     this.setTranslation({ status: 'off', mode: this.translateFlag.mode, target: undefined, progress: undefined, error: undefined })
     this.persistFlag()
+    if (!this.disposed && !this.store.getSnapshot().frame.loading) this.page.frame.reload()
   }
 
   /**
@@ -257,6 +247,13 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     const settings = deps.settings()
     if (!settings.enabled) return
     this.translateFlag = { enabled: true, mode }
+    // A run against a document being replaced dies with it (the script lands
+    // in the dying document and the settle carries no retrigger): converge
+    // the flag and let the load-complete edge start the clean run (T54).
+    if (this.store.getSnapshot().frame.loading) {
+      this.persistFlag()
+      return
+    }
     this.translateCancel = new AbortController()
     this.runCancelReason = undefined
     this.setTranslation({ status: 'running', mode, target: settings.target, progress: undefined, error: undefined })
@@ -283,7 +280,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       if (result.applied !== undefined && result.applied > 0) {
         // Pages already written into the document get reverted (T50): the
         // user's stop means "back to the original page", not a half-translated freeze.
-        void this.restoreOriginal()
+        this.restoreOriginal()
         return
       }
       this.setTranslation({ status: 'off', mode, target: settings.target, progress: undefined, error: undefined })
@@ -484,6 +481,6 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     reload: (id) => { controller(id)?.reload() },
     onContextMenu: (id, listener) => controller(id)?.onContextMenu(listener) ?? (() => {}),
     toggleTranslate: (id) => { controller(id)?.toggleTranslate() },
-    restoreOriginal: (id) => { void controller(id)?.restoreOriginal() },
+    restoreOriginal: (id) => { controller(id)?.restoreOriginal() },
   }
 }

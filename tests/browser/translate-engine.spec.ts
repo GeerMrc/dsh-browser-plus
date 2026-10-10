@@ -155,19 +155,6 @@ describe('BrowserPlusTranslateEngine (fulltext)', () => {
     expect(result).toEqual({ ok: false, error: { code: 'gateway/cancelled', message: expect.any(String) }, applied: ENGINE_PAGE_SEGMENTS })
   })
 
-  it('restores originals through the page api', async () => {
-    document.body.innerHTML = ''
-    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
-    fill(2)
-    const engine = new BrowserPlusTranslateEngine(channel(), () => faceWith(async request => ({
-      ok: true as const, value: { translations: request.segments.map(() => '译'), provider: 'google-free' as const },
-    })))
-    await engine.run('fulltext', settings)
-    expect(document.body.children[0]!.textContent).toBe('译')
-    const restored = await engine.restore()
-    expect(restored.restored).toBe(2)
-    expect(document.body.children[0]!.textContent).toBe('segment 0')
-  })
 
   it('keeps the engine page size below the host batch cap', () => {
     expect(ENGINE_PAGE_SEGMENTS).toBeLessThan(200)
@@ -202,28 +189,6 @@ describe('bilingual mode + migration (T32, X2-D1)', () => {
     expect(document.querySelectorAll('[data-bp-tr]').length).toBe(2)
   })
 
-  it('migrate reuses cached translations without calling the face again', async () => {
-    document.body.innerHTML = ''
-    ;(0, eval)(BROWSER_PLUS_PAGE_SCRIPT)
-    fill(2)
-    const translate = vi.fn(async (request: { segments: readonly string[] }) => ({
-      ok: true as const,
-      value: { translations: request.segments.map(segment => `t:${segment}`), provider: 'google-free' as const },
-    }))
-    const ch = channel()
-    const engine = new BrowserPlusTranslateEngine(ch, () => faceWith(translate))
-    await engine.run('fulltext', settings)
-    expect(translate).toHaveBeenCalledTimes(1)
-    const migrated = await engine.migrate('bilingual')
-    expect(migrated).toEqual({ migrated: 2, mode: 'bilingual' })
-    expect(translate).toHaveBeenCalledTimes(1)
-    expect(document.querySelectorAll('[data-bp-tr]').length).toBe(2)
-    expect((document.body.children[0] as HTMLParagraphElement).childNodes[0]!.nodeValue).toBe('segment 0')
-    const back = await engine.migrate('fulltext')
-    expect(back).toEqual({ migrated: 2, mode: 'fulltext' })
-    expect(translate).toHaveBeenCalledTimes(1)
-    expect((document.body.children[0] as HTMLParagraphElement).textContent).toBe('t:segment 0')
-  })
 })
 
 describe('D-5 (stage-5): mode crosses into page code strings only as an escaped literal', () => {
