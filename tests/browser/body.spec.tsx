@@ -406,15 +406,15 @@ describe('translate toolbar icon (T35 three states + convergence)', () => {
 })
 
 describe('viewport mode click-cycle button (plan-012 T44)', () => {
-  const renderBody = (stateOverrides: State = {}) => {
+  const renderBody = (stateOverrides: State = {}, injectedOverrides: Record<string, unknown> = {}) => {
     const made = makeProps(stateOverrides)
-    const output = render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const output = render(<BrowserPlusBody {...({ ...made.props, ...injectedOverrides } as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     return { props: made.props, output }
   }
 
   it('sits between the address box and the translate icon; free shows the fullscreen icon unpressed', () => {
     renderBody()
-    const button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    const button = screen.getByRole('button', { name: /toolbar\.viewport\.hint/ })
     const addressBox = document.querySelector('.bp-addressBox')!
     const translate = screen.getByRole('button', { name: /^toolbar\.translate\.off/ })
     expect(addressBox.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -426,34 +426,36 @@ describe('viewport mode click-cycle button (plan-012 T44)', () => {
 
   it('each click advances the shared cycle seam on the owning tab', () => {
     const { props: free } = renderBody()
-    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    fireEvent.click(screen.getByRole('button', { name: /toolbar\.viewport\.hint/ }))
     expect(free.setViewportMode).toHaveBeenCalledWith('tab-1', 'mobile')
     cleanup()
     const { props: mobile } = renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
-    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    fireEvent.click(screen.getByRole('button', { name: /toolbar\.viewport\.hint/ }))
     expect(mobile.setViewportMode).toHaveBeenCalledWith('tab-1', 'pad')
     cleanup()
     const { props: pad } = renderBody({ viewport: { mode: 'pad', width: 820, height: 1180 } })
-    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    fireEvent.click(screen.getByRole('button', { name: /toolbar\.viewport\.hint/ }))
     expect(pad.setViewportMode).toHaveBeenCalledWith('tab-1', 'free')
   })
 
   it('mobile and pad each render their own icon; constrained modes stay pressed', () => {
     renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
-    let button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    let button = screen.getByRole('button', { name: /toolbar\.viewport\.hint/ })
     expect(button.querySelector('[data-icon="compact"]')).not.toBeNull()
     expect(button.getAttribute('data-pressed')).toBe('true')
     cleanup()
     renderBody({ viewport: { mode: 'pad', width: 820, height: 1180 } })
-    button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    button = screen.getByRole('button', { name: /toolbar\.viewport\.hint/ })
     expect(button.querySelector('[data-icon="compare-split"]')).not.toBeNull()
     expect(button.getAttribute('data-pressed')).toBe('true')
   })
 
-  it('the tooltip names the current and next mode with the shortcut keys', () => {
-    renderBody()
-    const wrapper = screen.getByRole('button', { name: 'toolbar.viewport.title' }).closest('[data-tooltip-wrapper]') as HTMLElement | null
+  it('the tooltip names the current and next mode; the shortcut keys ride the same wrapper', () => {
+    renderBody({}, { navShortcut: (id: string) => (id === 'browserPlus.viewport.mode' ? { keys: ['⌘', '⌥', 'M'] } : undefined) })
+    const button = screen.getByRole('button', { name: /toolbar\.viewport\.hint/ })
+    const wrapper = button.closest('[data-tooltip-wrapper]') as HTMLElement | null
     expect(wrapper?.getAttribute('data-tooltip-label')).toContain('toolbar.viewport.free')
     expect(wrapper?.getAttribute('data-tooltip-label')).toContain('toolbar.viewport.mobile')
+    expect(wrapper?.getAttribute('data-tooltip-shortcut')).toBe('⌘⌥M') // tooltip mock joins the fixture keys
   })
 })

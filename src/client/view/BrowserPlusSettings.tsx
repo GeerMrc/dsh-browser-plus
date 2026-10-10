@@ -1,4 +1,4 @@
-/** Settings section body: About, translate group (enabled/mode/target/provider/key), reset. */
+/** Settings section body: About, the translation group (enabled/mode/target/provider/key), the page-size group (object + conditional size row), reset. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Button, IconQuestionOutlineRegular, Input, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'

@@ -707,6 +707,7 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     const { form } = renderSection({ viewport: viewportDefaults })
     const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     expect(width.getAttribute('inputmode')).toBe('numeric')
+    expect(width.getAttribute('type')).toBe('text') // official precedent: no native spinner
     expect(width.closest('span')?.className).toContain('bp-settingNumber') // the class lands on the Input wrap
     fireEvent.change(width, { target: { value: '400' } })
     expect(form.mutate).not.toHaveBeenCalled()

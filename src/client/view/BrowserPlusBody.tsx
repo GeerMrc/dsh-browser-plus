@@ -211,7 +211,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         <Tooltip label={t('toolbar.viewport.hint', { current: viewportModeLabel(viewport?.mode), next: viewportModeLabel(nextViewportMode(viewport?.mode ?? 'free')) })}
           shortcutKeys={navShortcut?.('browserPlus.viewport.mode')?.keys} side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
-            <button type="button" className={css.tool} aria-label={t('toolbar.viewport.title')}
+            <button type="button" className={css.tool}
+              aria-label={t('toolbar.viewport.hint', { current: viewportModeLabel(viewport?.mode), next: viewportModeLabel(nextViewportMode(viewport?.mode ?? 'free')) })}
               data-pressed={viewport !== undefined && viewport.mode !== 'free' ? 'true' : undefined}
               onClick={cycleViewport}>
               {viewportIconOf(viewport?.mode)}
@@ -288,8 +289,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         // Guest webview pointer events never reach the host DOM, so a Menu's
         // own outside-pointerdown close can never fire for page clicks; this
         // fixed z-auto scrim (rendered after .bp-content, under the z-1100
-        // portaled menu) is the page-area close surface (hotfix F1, reused by
-        // the viewport dropdown — plan-011 stage-2 must-fix 2).
+        // portaled menu) is the page-area close surface (hotfix F1).
         <div
           data-bp-menu-scrim=""
           style={{ position: 'fixed', inset: 0 }}
