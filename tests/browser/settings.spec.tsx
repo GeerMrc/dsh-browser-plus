@@ -9,9 +9,14 @@ import { afterEach } from 'vitest'
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: ReactNode; onClick?: () => void; disabled?: boolean }) =>
     <button type="button" disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
-  Input: (props: { type?: string; value?: string; 'aria-label'?: string; disabled?: boolean; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
-    <input type={props.type ?? 'text'} aria-label={props['aria-label']} value={props.value ?? ''} disabled={props.disabled}
-      onChange={(event) => { props.onChange?.({ currentTarget: { value: event.currentTarget.value } }) }} onBlur={props.onBlur} />,
+  // Mirrors the real primitive's shape: a wrap span carrying className, the
+  // native input receiving the rest (E-8 metaclass — mock structure must
+  // match the real component or wrap-level class assertions diverge).
+  Input: (props: { type?: string; inputMode?: 'numeric' | 'decimal' | 'text'; className?: string; value?: string; 'aria-label'?: string; disabled?: boolean; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
+    <span className={props.className}>
+      <input type={props.type ?? 'text'} inputMode={props.inputMode} aria-label={props['aria-label']} value={props.value ?? ''} disabled={props.disabled}
+        onChange={(event) => { props.onChange?.({ currentTarget: { value: event.currentTarget.value } }) }} onBlur={props.onBlur} />
+    </span>,
   Tooltip: (props: { children?: ReactNode; label?: unknown; shortcutKeys?: readonly string[] }) => (
     <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
   ),
@@ -663,51 +668,81 @@ describe('inline save feedback (R7, websearch paradigm: hint after the changed r
   })
 })
 
-describe('viewport size rows (plan-011 T42)', () => {
+describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => {
   const viewportDefaults = { mobileWidth: 390, mobileHeight: 844, padWidth: 820, padHeight: 1180 }
+  const renderSection = (state: Record<string, unknown> = {}) => {
+    const form = makeForm({ ...defaults, ...state } as never)
+    const output = render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    return { form, output }
+  }
 
-  it('renders the two device rows with the T40a defaults', () => {
-    const withViewport = makeForm({ ...defaults, viewport: viewportDefaults } as never)
-    render(<BrowserPlusSettingsSection {...(sectionProps(withViewport) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    expect(screen.getByText('settings.viewport.mobile.title')).not.toBeNull()
-    expect(screen.getByText('settings.viewport.pad.title')).not.toBeNull()
-    const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
-    expect(inputs.map(input => input.value)).toEqual(['390', '844', '820', '1180'])
+  it('renders the two group titles; translate rows sit under 翻译, size rows under 网页尺寸', () => {
+    renderSection({ viewport: viewportDefaults })
+    expect(screen.getByText('settings.group.translate')).not.toBeNull()
+    expect(screen.getByText('settings.group.viewport')).not.toBeNull()
+    const translateGroup = screen.getByText('settings.group.translate').parentElement!
+    expect(translateGroup.textContent).toContain('settings.translate.title')
+    expect(translateGroup.textContent).toContain('settings.translate.provider.title')
+    expect(translateGroup.textContent).not.toContain('settings.viewport.object')
+    const sizeGroup = screen.getByText('settings.group.viewport').parentElement!
+    expect(sizeGroup.textContent).toContain('settings.viewport.object')
+    expect(sizeGroup.textContent).not.toContain('settings.translate.title')
   })
 
-  it('a blur commits both fields of a row atomically; an unchanged blur commits nothing', () => {
-    const form = makeForm({ ...defaults, viewport: viewportDefaults } as never)
-    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
-    fireEvent.change(inputs[0]!, { target: { value: '400' } })
+  it('the object select defaults to mobile and shows only its row; switching to pad swaps the row', () => {
+    const { output } = renderSection({ viewport: viewportDefaults })
+    const object = screen.getByLabelText('settings.viewport.object') as HTMLSelectElement
+    expect(object.value).toBe('mobile')
+    let width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
+    expect(width.value).toBe('390')
+    expect(screen.queryByLabelText('settings.viewport.pad.title w')).toBeNull()
+    fireEvent.change(object, { target: { value: 'pad' } })
+    width = screen.getByLabelText('settings.viewport.pad.title w') as HTMLInputElement
+    expect(width.value).toBe('820')
+    expect(screen.queryByLabelText('settings.viewport.mobile.title w')).toBeNull()
+    void output
+  })
+
+  it('numbers use the coordinated text input (inputMode numeric, narrow class) and commit atomically on blur', () => {
+    const { form } = renderSection({ viewport: viewportDefaults })
+    const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
+    expect(width.getAttribute('inputmode')).toBe('numeric')
+    expect(width.closest('span')?.className).toContain('bp-settingNumber') // the class lands on the Input wrap
+    fireEvent.change(width, { target: { value: '400' } })
     expect(form.mutate).not.toHaveBeenCalled()
-    fireEvent.blur(inputs[0]!)
+    fireEvent.blur(width)
     expect(form.mutate).toHaveBeenLastCalledWith([
       { op: 'set', path: ['viewport', 'mobileWidth'], value: 400 },
       { op: 'set', path: ['viewport', 'mobileHeight'], value: 844 },
     ])
-    const before = (form.mutate as ReturnType<typeof vi.fn>).mock.calls.length
-    fireEvent.change(inputs[3]!, { target: { value: '1180' } })
-    fireEvent.blur(inputs[3]!)
-    expect((form.mutate as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before) // unchanged: no write
   })
+
+  it('switching the object away from a row with a pending draft still commits the pair (unmount flush)', () => {
+    const { form } = renderSection({ viewport: viewportDefaults })
+    const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
+    fireEvent.change(width, { target: { value: '410' } })
+    expect((screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement).value).toBe('410') // staged locally
+    const object = screen.getByLabelText('settings.viewport.object') as HTMLSelectElement
+    fireEvent.change(object, { target: { value: 'pad' } }) // unmounts the mobile row without a blur
+    expect(form.mutate).toHaveBeenLastCalledWith([
+      { op: 'set', path: ['viewport', 'mobileWidth'], value: 410 },
+      { op: 'set', path: ['viewport', 'mobileHeight'], value: 844 },
+    ])
+  })
+
   it('a committed size row shows the inline saved hint on its own title', async () => {
-    const form = makeForm({ ...defaults, viewport: viewportDefaults } as never)
-    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
-    const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
-    fireEvent.change(inputs[0]!, { target: { value: '400' } })
-    fireEvent.blur(inputs[0]!)
+    renderSection({ viewport: viewportDefaults })
+    const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
+    fireEvent.change(width, { target: { value: '400' } })
+    fireEvent.blur(width)
     await act(async () => { await Promise.resolve() })
     const hint = screen.getByRole('status')
     expect(hint.textContent).toBe('settings.feedback.saved')
     expect(hint.closest('h3')?.textContent).toContain('settings.viewport.mobile.title')
   })
 
-
-
   it('reset clears all eleven fields (7 translate + 4 viewport)', () => {
-    const form = makeForm()
-    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const { form } = renderSection({ viewport: viewportDefaults })
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([

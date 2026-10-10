@@ -76,12 +76,18 @@ function StagedSizeRow({ title, width, height, onCommit, disabled, label, hint }
   hint: ReactNode
 }): ReactNode {
   const [draft, setDraft] = useState<{ width: string; height: string } | undefined>(undefined)
+  // Latest-value refs: the unmount cleanup must read the CURRENT draft, not
+  // the first render's closure (the StagedKeyInput lesson — a [] -deps effect
+  // captures stale state otherwise).
+  const draftRef = useRef(draft)
+  draftRef.current = draft
   const lastRef = useRef({ width, height })
   lastRef.current = { width, height }
   const commitRef = useRef(onCommit)
   commitRef.current = onCommit
   const flush = (): void => {
-    const current = draft
+    const current = draftRef.current
+    draftRef.current = undefined
     setDraft(undefined)
     if (current === undefined) return
     const width = Number.parseInt(current.width, 10)
@@ -95,11 +101,13 @@ function StagedSizeRow({ title, width, height, onCommit, disabled, label, hint }
       <h3 className={css.settingTitle}>{title}{hint}</h3>
     </div>
     <div className={css.settingControl}>
-      <Input type="number" aria-label={`${label} w`} value={draft?.width ?? String(width)} disabled={disabled}
+      {/* Official SettingsValueField precedent: text + inputMode numeric — no
+          native spinner, and the narrow class fits the 4-digit schema cap. */}
+      <Input type="text" inputMode="numeric" className={css.settingNumber} aria-label={`${label} w`} value={draft?.width ?? String(width)} disabled={disabled}
         onBlur={flush}
         onChange={(event) => { setDraft({ width: event.currentTarget.value, height: draft?.height ?? String(lastRef.current.height) }) }} />
       <span style={{ margin: '0 4px' }}>×</span>
-      <Input type="number" aria-label={`${label} h`} value={draft?.height ?? String(height)} disabled={disabled}
+      <Input type="text" inputMode="numeric" className={css.settingNumber} aria-label={`${label} h`} value={draft?.height ?? String(height)} disabled={disabled}
         onBlur={flush}
         onChange={(event) => { setDraft({ width: draft?.width ?? String(lastRef.current.width), height: event.currentTarget.value }) }} />
     </div>
@@ -183,6 +191,8 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
   useEffect(() => { void loadModels().then(loaded => { setModels(loaded) }, () => { setModels([]) }) }, [loadModels])
   const version = typeof __BROWSER_PLUS_VERSION__ === 'string' ? __BROWSER_PLUS_VERSION__ : ''
   const language = (id: string): string => t(`language.${id}` as BrowserPlusKey)
+  const [sizeObject, setSizeObject] = useState<'mobile' | 'pad'>('mobile')
+  const viewportNode = snapshot.value?.viewport
   return (<div>
     <section className={css.setting}>
       <div>
@@ -190,6 +200,8 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <p className={css.settingDesc}>{t('settings.about.description')} {t('settings.version', { version })}</p>
       </div>
     </section>
+    <div>
+    <h2 className={css.settingGroupTitle}>{t('settings.group.translate')}</h2>
     <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.translate.title')}<InfoHint label={t('settings.translate.description')} /><SaveFeedbackHint feedback={feedback} field="enabled" t={t} /></h3>
@@ -273,8 +285,30 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           onCommitDraft={(draft) => { setTranslateField('deeplKey', draft) }} disabled={!snapshot.writable} />
       </div>
     </section> : null}
-    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.mobile.title')} label={t('settings.viewport.mobile.title')} hint={<SaveFeedbackHint feedback={feedback} field="viewport-mobile" t={t} />}
-      width={snapshot.value?.viewport?.mobileWidth ?? 390} height={snapshot.value?.viewport?.mobileHeight ?? 844}
+    </div>
+    <div>
+    <h2 className={css.settingGroupTitle}>{t('settings.group.viewport')}</h2>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.viewport.object')}</h3>
+      </div>
+      <div className={css.settingControl}>
+        <select className={css.settingSelect} aria-label={t('settings.viewport.object')}
+          value={sizeObject} disabled={!snapshot.writable}
+          onChange={(event) => { setSizeObject(event.currentTarget.value === 'pad' ? 'pad' : 'mobile') }}>
+          <option value="mobile">{t('toolbar.viewport.mobile')}</option>
+          <option value="pad">{t('toolbar.viewport.pad')}</option>
+        </select>
+      </div>
+    </section>
+    {/* Conditional branch, not a reused row: switching the object UNMOUNTS the
+        current row — its cleanup flushes a pending draft to the right fields
+        before the new object's row mounts (a reused row would leak the draft
+        across objects). */}
+    {translate !== undefined && sizeObject === 'mobile' ? <StagedSizeRow title={t('settings.viewport.mobile.title')}
+      label={t('settings.viewport.mobile.title')}
+      hint={<SaveFeedbackHint feedback={feedback} field="viewport-mobile" t={t} />}
+      width={viewportNode?.mobileWidth ?? 390} height={viewportNode?.mobileHeight ?? 844}
       disabled={!snapshot.writable}
       onCommit={(width, height) => {
         commitOps('viewport-mobile', [
@@ -282,8 +316,10 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           { op: 'set', path: ['viewport', 'mobileHeight'], value: height },
         ])
       }} /> : null}
-    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.pad.title')} label={t('settings.viewport.pad.title')} hint={<SaveFeedbackHint feedback={feedback} field="viewport-pad" t={t} />}
-      width={snapshot.value?.viewport?.padWidth ?? 820} height={snapshot.value?.viewport?.padHeight ?? 1180}
+    {translate !== undefined && sizeObject === 'pad' ? <StagedSizeRow title={t('settings.viewport.pad.title')}
+      label={t('settings.viewport.pad.title')}
+      hint={<SaveFeedbackHint feedback={feedback} field="viewport-pad" t={t} />}
+      width={viewportNode?.padWidth ?? 820} height={viewportNode?.padHeight ?? 1180}
       disabled={!snapshot.writable}
       onCommit={(width, height) => {
         commitOps('viewport-pad', [
@@ -291,6 +327,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           { op: 'set', path: ['viewport', 'padHeight'], value: height },
         ])
       }} /> : null}
+    </div>
     <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.reset.title')}<SaveFeedbackHint feedback={feedback} field="reset" t={t} /></h3>
