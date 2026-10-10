@@ -12,10 +12,10 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Tooltip: (props: { children?: unknown; label?: unknown; shortcutKeys?: readonly string[] }) => (
     <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
   ),
-  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; shortcut?: { keys: readonly string[] } }[]; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
+  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; shortcut?: { keys: readonly string[] } }[]; selectedId?: string; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
     props.open
       ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) =>
-          <button key={item.id} role="menuitem" aria-label={item.id} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}{item.shortcut === undefined ? '' : `·${item.shortcut.keys.join('')}`}</button>)}</div>
+          <button key={item.id} role="menuitem" aria-label={item.id} data-selected={props.selectedId === item.id ? 'true' : undefined} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}{item.shortcut === undefined ? '' : `·${item.shortcut.keys.join('')}`}</button>)}</div>
       : null,
   IconChevronLeftOutlineRegular: () => null,
   IconChevronRightOutlineRegular: () => null,
@@ -23,6 +23,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconRefreshOutlineRegular: () => null,
   IconRightUpOutlineRegular: () => null,
   IconGlobeOutlineRegular: () => null,
+  IconCompactOutlineRegular: () => null,
 }))
 import { BrowserPlusBody } from '../../src/client/view/BrowserPlusBody.tsx'
 import type { BrowserPlusControllerState, BrowserPlusInjected, BrowserPlusMountRequest } from '../../src/client/browser/controller.ts'
@@ -397,5 +398,62 @@ describe('translate toolbar icon (T35 three states + convergence)', () => {
     fireEvent.click(icon)
     expect(injected.restoreOriginal).toHaveBeenCalledWith('tab-1')
     expect(injected.toggleTranslate).not.toHaveBeenCalled()
+  })
+})
+
+describe('viewport mode toolbar dropdown (plan-011 T41)', () => {
+  const renderBody = (stateOverrides: State = {}, injectedOverrides: Record<string, unknown> = {}) => {
+    const made = makeProps(stateOverrides)
+    const output = render(<BrowserPlusBody {...({ ...made.props, ...injectedOverrides } as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return { props: made.props, output }
+  }
+
+  it('sits between the address box and the translate icon; free renders unpressed with no badge', () => {
+    renderBody()
+    const button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    const addressBox = document.querySelector('.bp-addressBox')!
+    const translate = screen.getByRole('button', { name: /^toolbar\.translate\.off/ })
+    expect(addressBox.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(button.compareDocumentPosition(translate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(button.getAttribute('data-pressed')).toBeNull()
+    expect(screen.queryByText('toolbar.viewport.badge.mobile')).toBeNull()
+  })
+
+  it('a constrained mode shows the badge and clamps the viewport div', () => {
+    renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
+    const button = screen.getByRole('button', { name: 'toolbar.viewport.title' })
+    expect(button.getAttribute('data-pressed')).toBe('true')
+    expect(screen.getByText('toolbar.viewport.badge.mobile')).not.toBeNull()
+    const viewport = screen.getByLabelText('type.label')
+    expect(viewport.getAttribute('data-mode')).toBe('mobile')
+    // clamp semantics: fixed device size + pane ceilings, centered
+    expect(String(viewport.getAttribute('style'))).toContain('width: 390px')
+    expect(String(viewport.getAttribute('style'))).toContain('max-width: 100%')
+    expect(String(viewport.getAttribute('style'))).toContain('height: 844px')
+    expect(String(viewport.getAttribute('style'))).toContain('max-height: 100%')
+    expect(viewport.className).toContain('bp-viewportDevice')
+  })
+
+  it('opens the three-option menu with the current mode highlighted; selecting dispatches setViewportMode', () => {
+    const { props } = renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
+    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    const menu = screen.getByRole('menu')
+    expect(menu).not.toBeNull()
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map(item => item.getAttribute('aria-label'))).toEqual(['free', 'mobile', 'pad'])
+    expect(screen.getByRole('menuitem', { name: 'mobile' }).getAttribute('data-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'pad' }))
+    expect(props.setViewportMode).toHaveBeenCalledWith('tab-1', 'pad')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('an open dropdown closes via the scrim on guest-area clicks', () => {
+    renderBody()
+    fireEvent.click(screen.getByRole('button', { name: 'toolbar.viewport.title' }))
+    expect(screen.getByRole('menu')).not.toBeNull()
+    const scrim = document.querySelector('[data-bp-menu-scrim]')!
+    expect(scrim).not.toBeNull()
+    fireEvent.pointerDown(scrim)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })

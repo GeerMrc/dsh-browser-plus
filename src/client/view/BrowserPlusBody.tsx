@@ -8,6 +8,7 @@ import {
   Button,
   IconChevronLeftOutlineRegular,
   IconChevronRightOutlineRegular,
+  IconCompactOutlineRegular,
   IconGlobeOutlineRegular,
   IconLinkOutlineRegular,
   IconRefreshOutlineRegular, Menu, Tooltip,
@@ -55,7 +56,7 @@ type ChromeFaceProps = Omit<BrowserPlusInjected, 'keyedHooks'>
     readonly useBrowserState: (key: string) => BrowserPlusControllerState | undefined
   }
 
-function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, onContextMenu, navShortcut, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
+function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, setViewportMode, onContextMenu, navShortcut, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
   const { tab } = useTabInfo()
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
@@ -70,6 +71,9 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
   const addressRef = useRef<HTMLInputElement>(null)
   const [menuPoint, setMenuPoint] = useState<BrowserPlusHostPoint | undefined>(undefined)
+  const viewport = state?.viewport
+  const [viewportMenuOpen, setViewportMenuOpen] = useState(false)
+  const viewportMenuItems = (['free', 'mobile', 'pad'] as const).map(id => ({ id, label: t(`toolbar.viewport.${id}` as BrowserPlusKey) }))
 
   useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
 
@@ -194,6 +198,18 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
+        <Tooltip label={t('toolbar.viewport.title')} side="bottom" delayMs={500}>
+          <span className={css.toolWrap}>
+            <button type="button" className={css.tool} aria-label={t('toolbar.viewport.title')}
+              aria-expanded={viewportMenuOpen}
+              data-pressed={viewport !== undefined && viewport.mode !== 'free' ? 'true' : undefined}
+              onClick={() => { setViewportMenuOpen(true) }}>
+              <IconCompactOutlineRegular />
+              {viewport !== undefined && viewport.mode !== 'free'
+                && <span className={css.toolBadge}>{t(viewport.mode === 'mobile' ? 'toolbar.viewport.badge.mobile' : 'toolbar.viewport.badge.pad')}</span>}
+            </button>
+          </span>
+        </Tooltip>
         <Tooltip label={translateLabel}
           shortcutKeys={translation?.status === 'running' ? undefined : navShortcut?.('browserPlus.translate.toggle')?.keys}
           side="bottom" delayMs={500}>
@@ -220,6 +236,22 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           </span>
         </Tooltip>
       </form>
+      {viewportMenuOpen && (
+        <Menu
+          open
+          portal
+          autoFocus
+          anchor={<span aria-hidden />}
+          items={viewportMenuItems}
+          selectedId={viewport?.mode}
+          align="start"
+          onClose={() => { setViewportMenuOpen(false) }}
+          onSelect={(id) => {
+            setViewportMenuOpen(false)
+            if (id === 'free' || id === 'mobile' || id === 'pad') setViewportMode(tab.id, id)
+          }}
+        />
+      )}
       <Menu
         open={menuPoint !== undefined}
         portal
@@ -235,7 +267,19 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         : t('load.failed')}</div>}
       {failure !== undefined && <div className={css.failure} role="alert">{t(`error.${failure}`)}</div>}
       <div className={css.content} aria-busy={frame.loading}>
-        <div id={viewportId} className={css.viewport} aria-label={t('type.label')} />
+        <div id={viewportId}
+          className={[css.viewport, viewport !== undefined && viewport.mode !== 'free' ? css.viewportDevice : ''].join(' ')}
+          aria-label={t('type.label')}
+          data-mode={viewport?.mode}
+          style={viewport === undefined || viewport.mode === 'free' ? undefined : {
+            // Fixed device size clamped by the pane (width min(w, available)
+            // expressed as width + maxWidth — identical semantics, serializable)
+            width: viewport.width,
+            maxWidth: '100%',
+            height: viewport.height,
+            maxHeight: '100%',
+            margin: 'auto',
+          }} />
         {restoreTarget !== undefined && <section className={css.restore} aria-label={t('restore.previous')}>
           <p className={css.restoreLabel}>{t('restore.previous')}</p>
           <p className={css.restoreTitle}>{restoreTarget.title}</p>
@@ -248,16 +292,17 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           <div className={css.start}>{t(target === undefined ? 'start.idle' : 'start.loading')}</div>
         </div>}
       </div>
-      {menuPoint !== undefined && (
-        // Guest webview pointer events never reach the host DOM, so the Menu's
+      {(menuPoint !== undefined || viewportMenuOpen) && (
+        // Guest webview pointer events never reach the host DOM, so a Menu's
         // own outside-pointerdown close can never fire for page clicks; this
         // fixed z-auto scrim (rendered after .bp-content, under the z-1100
-        // portaled menu) is the page-area close surface (hotfix F1).
+        // portaled menu) is the page-area close surface (hotfix F1, reused by
+        // the viewport dropdown — plan-011 stage-2 must-fix 2).
         <div
           data-bp-menu-scrim=""
           style={{ position: 'fixed', inset: 0 }}
-          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined) }}
-          onWheel={() => { setMenuPoint(undefined) }}
+          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined); setViewportMenuOpen(false) }}
+          onWheel={() => { setMenuPoint(undefined); setViewportMenuOpen(false) }}
         />
       )}
     </div>
