@@ -27,6 +27,8 @@ import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
 import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled } from './device-icons.tsx'
 import { containsUrl, flattenBookmarks } from '../bookmarks.ts'
+import { bookmarkDisplayStore } from '../bookmark-display.ts'
+import { BookmarkManager } from './BookmarkManager.tsx'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
 
@@ -78,6 +80,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   // blur would unmount Go mid-click on Win/Linux — the button takes focus on
   // mousedown and the click would land on the star underneath).
   const [addressFocused, setAddressFocused] = useState(false)
+  const [managerOpen, setManagerOpen] = useState(false)
+  const bookmarkDisplay = useSyncExternalStore(
+    (onStoreChange) => bookmarkDisplayStore.subscribe(onStoreChange),
+    () => bookmarkDisplayStore.getSnapshot(),
+  ).display
   // T49 seam: the T20 recovery effect parks its neutralizer here so the submit
   // handler (a different closure) can release the caret and stop retries.
   const addressReleaseRef = useRef<{ input: HTMLInputElement; release: () => void } | undefined>(undefined)
@@ -212,6 +219,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
     else if (id === 'clearSiteData') clearSiteData(tab.id)
     else if (id === 'newIsolatedTab') tab.actions.openTab('browser', { params: { isolated: true }, revealIfOpened: false })
+    else if (id === 'bookmarkManager') setManagerOpen(true)
     else if (id.startsWith('bm_')) {
       const bookmark = bookmarkRows.find(row => row.id === id)
       if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
@@ -301,6 +309,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           </span>
         </Tooltip>
       </form>
+      {bookmarkDisplay === 'bar' ? <div className={css.bookmarkBar} role="toolbar" aria-label={t('menu.bookmarks')}>
+        {bookmarkRows.map(row => <button key={row.id} type="button" className={css.bookmarkBarItem} title={row.label}
+          onClick={() => { loadUrl(tab.id, row.url) }}>{row.label.split(' — ')[0] ?? row.label}</button>)}
+      </div> : null}
+      <BookmarkManager open={managerOpen} onClose={() => { setManagerOpen(false) }} bookmarks={bookmarks} t={t} />
       <Menu
         open={menuPoint !== undefined}
         portal

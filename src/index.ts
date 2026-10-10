@@ -26,6 +26,8 @@ export interface BrowserPlusHostConfig {
   web: {
     /** Preferred page language injected into guest pages ('' = follow the DSH locale). */
     language: string
+    /** Bookmark display surface: 'menu' (context tree) or 'bar' (address-adjacent). */
+    bookmarkDisplay: string
   }
   viewport: {
     /** Mobile-mode constraint width (T40a default 390 = iPhone 12-15 baseline). */
@@ -56,6 +58,7 @@ export const Config = z.object({
   }),
   web: z.object({
     language: z.string().default('').volatile(),
+    bookmarkDisplay: z.string().default('menu').volatile(),
   }),
   viewport: z.object({
     mobileWidth: z.number().min(240).max(4096).default(390).volatile(),

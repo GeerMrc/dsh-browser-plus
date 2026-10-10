@@ -119,7 +119,7 @@ describe('settings section component (T23)', () => {
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(ops).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
     ])
   })
 
@@ -271,14 +271,14 @@ describe('settings section component (T34 rows)', () => {
 
 
 
-  it('reset clears all twelve fields (7 translate + 4 viewport + web language)', () => {
+  it('reset clears all thirteen fields (7 translate + 4 viewport + web language)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
     ])
   })
 })
@@ -321,7 +321,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     expect(ops).toContainEqual({ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  })
   })
 
-  it('reset is one atomic mutate clearing all twelve fields by multi-segment paths', () => {
+  it('reset is one atomic mutate clearing all thirteen fields by multi-segment paths', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
@@ -329,7 +329,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(ops).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
     ])
   })
 })
@@ -766,13 +766,13 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(hint.closest('h3')?.textContent).toContain('settings.viewport.mobile.title')
   })
 
-  it('reset clears all twelve fields (7 translate + 4 viewport + web language)', () => {
+  it('reset clears all thirteen fields (7 translate + 4 viewport + web language)', () => {
     const { form } = renderSection({ viewport: viewportDefaults })
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
     ])
   })
 })

@@ -26,8 +26,19 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconRightUpOutlineRegular: () => null,
   IconGlobeOutlineRegular: () => null,
   IconCompactOutlineRegular: () => null,
+  Input: (props: { value?: string; 'aria-label'?: string; placeholder?: string; className?: string; disabled?: boolean; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
+    <input aria-label={props['aria-label']} placeholder={props.placeholder} className={props.className} value={props.value ?? ''} disabled={props.disabled}
+      onChange={(event) => { props.onChange?.({ currentTarget: { value: event.currentTarget.value } }) }} onBlur={props.onBlur} />,
+  Modal: (props: { open: boolean; title?: string; onClose: () => void; children?: unknown; footer?: unknown }) =>
+    props.open
+      ? <div role="dialog" aria-label={props.title}><div data-modal-body="">{props.children as ReactNode}</div>
+          <button type="button" data-testid="modal-close" onClick={props.onClose} />
+          <div data-testid="modal-footer">{props.footer as ReactNode}</div>
+        </div>
+      : null,
 }))
 import { BrowserPlusBody } from '../../src/client/view/BrowserPlusBody.tsx'
+import { bookmarkDisplayStore } from '../../src/client/bookmark-display.ts'
 import type { BrowserPlusControllerState, BrowserPlusInjected, BrowserPlusMountRequest } from '../../src/client/browser/controller.ts'
 import type { BrowserPlusTabState } from '../../src/client/browser/persistence.ts'
 import { emptyBrowserPlusFrame } from '../../src/client/browser/frame.ts'
@@ -633,5 +644,49 @@ describe('address icon slot alternation (plan-016 T54)', () => {
     const go = document.querySelector('[data-slot="go"]') as HTMLButtonElement
     fireEvent.blur(input, { relatedTarget: go })
     expect(document.querySelector('[data-slot="go"]')).not.toBeNull()
+  })
+})
+
+describe('bookmark manager + display preference (plan-016 T57)', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const renderIt = () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([{ url: 'https://b.example/', title: 'B Site' }])
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return { made, listeners }
+  }
+  const openManager = (made: ReturnType<typeof makeProps>, listeners: Array<(point: { x: number; y: number }) => void>): void => {
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
+  }
+
+  it('the context menu opens the manager modal; the tree rows render with staged inputs', () => {
+    const { made, listeners } = renderIt()
+    openManager(made, listeners)
+    const dialog = screen.getByRole('dialog', { name: 'bookmark.manager.title' })
+    expect(dialog).not.toBeNull()
+    expect(screen.getByText('https://b.example/')).not.toBeNull()
+    expect(screen.getByLabelText('bookmark.note')).not.toBeNull()
+    expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
+    fireEvent.click(screen.getByTestId('modal-close'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('bar mode renders the bookmark bar under the toolbar; menu mode does not', () => {
+    bookmarkDisplayStore.set({ display: 'bar' })
+    try {
+      const { made } = renderIt()
+      const item = screen.getByRole('button', { name: /B Site/ })
+      expect(item.className).toContain('bp-bookmarkBarItem')
+      fireEvent.click(item)
+      expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://b.example/')
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+    }
+    renderIt()
+    expect(screen.queryByRole('toolbar', { name: 'bookmarks' })).toBeNull()
   })
 })

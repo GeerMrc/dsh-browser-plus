@@ -14,7 +14,7 @@ declare const __BROWSER_PLUS_VERSION__: string | undefined
 const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
 
 /** Rows that can carry a save hint (each translate field, the size rows, the reset row itself). */
-type FeedbackField = (typeof RESET_FIELDS)[number] | 'web-language' | 'viewport-mobile' | 'viewport-pad' | 'reset'
+type FeedbackField = (typeof RESET_FIELDS)[number] | 'web-language' | 'bookmark-display' | 'viewport-mobile' | 'viewport-pad' | 'reset'
 
 /** Auto-dismiss cadence for the inline save hint (R7, websearch paradigm). */
 const AUTO_CLEAR_FEEDBACK_MS = 1500
@@ -204,6 +204,19 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     <h2 className={css.settingGroupTitle}>{t('settings.group.web')}</h2>
     <section className={css.setting}>
       <div>
+        <h3 className={css.settingTitle}>{t('settings.user.bookmarkDisplay')}</h3>
+      </div>
+      <div className={css.settingControl}>
+        <select className={css.settingSelect} aria-label={t('settings.user.bookmarkDisplay')}
+          value={snapshot.value?.web?.bookmarkDisplay === 'bar' ? 'bar' : 'menu'} disabled={!snapshot.writable}
+          onChange={(event) => { commitOps('bookmark-display', [{ op: 'set', path: ['web', 'bookmarkDisplay'], value: event.currentTarget.value }]) }}>
+          <option value="menu">{t('settings.user.bookmarkDisplay.menu')}</option>
+          <option value="bar">{t('settings.user.bookmarkDisplay.bar')}</option>
+        </select>
+      </div>
+    </section>
+    <section className={css.setting}>
+      <div>
         <h3 className={css.settingTitle}>{t('settings.web.language.title')}<InfoHint label={t('settings.web.language.hint')} /></h3>
       </div>
       <div className={css.settingControl}>
@@ -359,6 +372,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           commitOps('reset', [
             ...RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })),
             { op: 'unset' as const, path: ['web', 'language'] },
+            { op: 'unset' as const, path: ['web', 'bookmarkDisplay'] },
             ...VIEWPORT_FIELDS.map(field => ({ op: 'unset' as const, path: ['viewport', field] })),
           ])
         }}>

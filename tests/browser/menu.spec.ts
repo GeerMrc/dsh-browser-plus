@@ -36,15 +36,16 @@ describe('buildBrowserPlusMenuEntries (T21 dynamic label framework)', () => {
       { id: 'reload', label: 'reload', disabled: false },
       { id: 'openExternal', label: 'external', disabled: false },
       { id: 'newIsolatedTab', label: 'menu.newIsolatedTab', disabled: false },
+      { id: 'bookmarkManager', label: 'menu.bookmarkManager', disabled: false },
     ])
   })
 
   it('derives disabled from navigation facts (toolbar-parity conditions)', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { canGoBack: false, canGoForward: false, hasTarget: false, canOpenExternal: false }))
-    expect(entries).toHaveLength(5)
-    // newIsolatedTab stays enabled with no target — isolation needs no page
-    expect(entries.filter((entry) => entry.id !== 'newIsolatedTab').every((entry) => entry.disabled === true)).toBe(true)
-    expect(entries.find((entry) => entry.id === 'newIsolatedTab')?.disabled).toBe(false)
+    expect(entries).toHaveLength(6)
+    // newIsolatedTab + bookmarkManager stay enabled with no target
+    expect(entries.filter((entry) => entry.id !== 'newIsolatedTab' && entry.id !== 'bookmarkManager').every((entry) => entry.disabled === true)).toBe(true)
+    expect(entries.find((entry) => entry.id === 'bookmarkManager')?.disabled).toBe(false)
   })
 
   it('unknown address keeps openExternal disabled while a target enables reload', () => {
@@ -65,12 +66,12 @@ describe('buildBrowserPlusMenuEntries translate entries (T35 two-state)', () => 
 
   it('without translate state the four entries stay (degraded surfaces)', () => {
     const entries = buildBrowserPlusMenuEntries(t, base)
-    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'openExternal', 'newIsolatedTab'])
+    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
   })
 
   it('off state emits 翻译为〈目标语言〉 with the target label injected', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'off', targetLabel: '简体中文' } }))
-    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'translate', 'openExternal', 'newIsolatedTab'])
+    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'translate', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
     expect(entries[3]).toMatchObject({ id: 'translate', label: 'translate{"language":"简体中文"}', disabled: false })
   })
 
@@ -86,7 +87,7 @@ describe('buildBrowserPlusMenuEntries translate entries (T35 two-state)', () => 
 
   it('done state flips to the restore-original entry', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'done', targetLabel: 'en' } }))
-    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'restoreOriginal', 'openExternal', 'newIsolatedTab'])
+    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'restoreOriginal', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
     expect(entries[3]).toMatchObject({ id: 'restoreOriginal', label: 'restoreOriginal', disabled: false })
   })
 
