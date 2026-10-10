@@ -40,6 +40,8 @@
 - 三态图标为现有官方图标库内的语义近似（库无 phone/tablet 专属图标）——观感以复验为准，可一键换选（映射表单点）。
 - 尺寸对象下拉是 UI 展开态（不新增持久化字段）；数据模型仍四字段，向后兼容不变。
 
+> 执行结果（阶段 6 回填）：T44（9bb1a7a：单击循环+三态图标〔Fullscreen/Compact/CompareSplit，PanelLeft 因撞官方侧栏图标记备选〕+共享 seam nextViewportMode+scrim 范围化删除）/T45+T46（a9e6515：分组〔ModelsSection 先例 h2〕+对象下拉条件行〔**分支而非复用**——切对象卸载兜提交，红例抓出复用行会跨对象泄漏草稿〕+官方 SettingsValueField 先例数字输入；实现期修复 StagedSizeRow 卸载闭包陈旧 draft〔StagedKeyInput 教训未搬运〕+ mock 镜像真实 Input wrap 形态〔E-8 元类〕）→ 阶段 4 **PASS-WITH-SHOULD-FIX** 四项落地（afac719：陈旧注释/aria-label 对称〔动态 hint 作可达名〕/模块 doc〔CJK 门禁抓中文注释〕/键位与 type=text 断言补钉）→ 334/334 六门绿 → alpha.23 装版（cmp 三态合一 + T44×8/T45×6 特征亲验 + 重启存活）→ 复验 2 项移交用户。
+
 ## 不做的事
 - 不改模式引擎/UA/持久化（T40 契约不动——仅换触发 UI）。
 - 不引入自定义 SVG 图标（风格一致性优先，仅用官方图库）。
