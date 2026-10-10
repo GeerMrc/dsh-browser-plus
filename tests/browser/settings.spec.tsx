@@ -264,6 +264,8 @@ describe('settings section component (T34 rows)', () => {
     expect(form.mutate).toHaveBeenLastCalledWith([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  }])
   })
 
+
+
   it('reset clears all eleven fields (7 translate + 4 viewport)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
@@ -665,10 +667,6 @@ describe('viewport size rows (plan-011 T42)', () => {
   const viewportDefaults = { mobileWidth: 390, mobileHeight: 844, padWidth: 820, padHeight: 1180 }
 
   it('renders the two device rows with the T40a defaults', () => {
-    const form = makeForm({ ...defaults, translate: { ...defaults.translate }, viewport: viewportDefaults } as never)
-    void form
-    const form2 = makeForm()
-    ;(form2 as unknown as { cached: unknown }).cached = undefined
     const withViewport = makeForm({ ...defaults, viewport: viewportDefaults } as never)
     render(<BrowserPlusSettingsSection {...(sectionProps(withViewport) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     expect(screen.getByText('settings.viewport.mobile.title')).not.toBeNull()
@@ -693,6 +691,19 @@ describe('viewport size rows (plan-011 T42)', () => {
     fireEvent.blur(inputs[3]!)
     expect((form.mutate as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before) // unchanged: no write
   })
+  it('a committed size row shows the inline saved hint on its own title', async () => {
+    const form = makeForm({ ...defaults, viewport: viewportDefaults } as never)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+    fireEvent.change(inputs[0]!, { target: { value: '400' } })
+    fireEvent.blur(inputs[0]!)
+    await act(async () => { await Promise.resolve() })
+    const hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.saved')
+    expect(hint.closest('h3')?.textContent).toContain('settings.viewport.mobile.title')
+  })
+
+
 
   it('reset clears all eleven fields (7 translate + 4 viewport)', () => {
     const form = makeForm()
@@ -705,3 +716,4 @@ describe('viewport size rows (plan-011 T42)', () => {
     ])
   })
 })
+

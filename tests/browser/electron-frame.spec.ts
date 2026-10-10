@@ -246,3 +246,17 @@ describe('viewport size-mode carrier (plan-011 T40)', () => {
     await lab.frame.dispose()
   })
 })
+
+describe('viewport default-UA capture edge guards (plan-011 stage-4 SF-2)', () => {
+  it('a setMode in the creation->dom-ready window never feeds the default capture', async () => {
+    const lab = makeLab()
+    lab.frame.attach()
+    lab.frame.loadUrl(TARGET)
+    await vi.waitFor(() => { expect(lab.presentation.createElement).toHaveBeenCalled() })
+    lab.frame.viewport!.setMode('mobile', { width: 390, height: 844 }) // before dom-ready
+    lab.webview.emit('dom-ready')
+    lab.frame.viewport!.setMode('free', { width: 0, height: 0 })
+    expect(lab.webview.setUserAgent).toHaveBeenLastCalledWith(expect.not.stringContaining('iPhone')) // the mode UA must never become the default
+    await lab.frame.dispose()
+  })
+})

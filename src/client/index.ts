@@ -109,7 +109,11 @@ export function apply(ctx: Context): void {
           return existing
         }
         const controller = Object.assign(createBrowserPlusControllers(actions as BoundActions<BrowserPlusStore>, factory(sessionId),
-          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId), translateDeps, servedViewport),
+          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId), translateDeps,
+          // Delegating wrapper, never the variable itself: controllers created
+          // before the settings form ever serves must still see later sizes
+          // (stage-4 BL-1 — the same value-capture staleness class as R6b).
+          () => servedViewport()),
         { navShortcut: (id: string) => navShortcutStore.getSnapshot()[id] })
         navRegistry.set(sessionId, controller)
         return controller

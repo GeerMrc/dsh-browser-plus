@@ -53,9 +53,12 @@ describe('host entry (apply.host face)', () => {
     expect(viewportDict.padHeight!.meta.default).toBe(1180)
     for (const [name, field] of Object.entries(viewportDict)) {
       expect(field.meta.volatile, name).toBe(true)
-      expect(field.meta.min, name).toBeGreaterThanOrEqual(240)
       expect(field.meta.max, name).toBe(4096)
     }
+    expect(viewportDict.mobileWidth!.meta.min).toBe(240)
+    expect(viewportDict.mobileHeight!.meta.min).toBe(320)
+    expect(viewportDict.padWidth!.meta.min).toBe(480)
+    expect(viewportDict.padHeight!.meta.min).toBe(640)
   })
 
   it('every field is volatile (user-editable live; profile-patch persisted)', () => {

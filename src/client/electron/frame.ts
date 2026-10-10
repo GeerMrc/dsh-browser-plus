@@ -34,6 +34,8 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
   private firstDocument = true
   /** Frame-level viewport mode (P4): stored before a guest exists; createElement presets it. */
   private viewportMode: 'free' | 'mobile' | 'pad' = 'free'
+  /** A setMode touched THIS guest before dom-ready: its UA must not feed the default capture (SF-2). */
+  private guestUserAgentTouched = false
   private checkpoint: BrowserPlusTarget | undefined
   private disposal: Promise<void> | undefined
   private attachment: AbortController | undefined
@@ -62,6 +64,7 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
   readonly viewport: BrowserPlusFrame['viewport'] = {
     setMode: (mode, size) => {
       this.viewportMode = mode
+      this.guestUserAgentTouched = true
       void size // the constraint renders host-side (React viewport div); the carrier only owns the UA
       const element = this.element
       if (element === undefined) return // lazily-created guests pick the mode up via the createElement preset
@@ -184,6 +187,7 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
     this.guestLifetime = new AbortController()
     const signal = AbortSignal.any([attachmentSignal, this.guestLifetime.signal])
     const presetUserAgent = this.viewportMode === 'free' ? undefined : BROWSER_PLUS_VIEWPORT_UAS[this.viewportMode]
+    this.guestUserAgentTouched = false
     const element = this.presentation.createElement(reservation, presetUserAgent)
     this.element = element
     const unsubscribeOpen = this.bridge.onOpenRequested(reservation.lease, (url) => {
@@ -192,9 +196,10 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
     signal.addEventListener('abort', unsubscribeOpen, { once: true })
     element.addEventListener('dom-ready', () => {
       // Lazy default capture (plan-011 stage-2 fix 1): only from a guest
-      // created WITHOUT the useragent preset — a preset guest carries a mode
-      // UA that must never become the "default".
-      if (presetUserAgent === undefined) captureDefaultViewportUserAgent(element.getUserAgent())
+      // created WITHOUT the useragent preset AND untouched by any setMode in
+      // the creation->dom-ready window — a mode UA must never become the
+      // "default" (stage-4 SF-2 probe).
+      if (presetUserAgent === undefined && !this.guestUserAgentTouched) captureDefaultViewportUserAgent(element.getUserAgent())
       this.ready = true
       this.observe(this.store.getSnapshot().address !== 'requested')
       this.loadPending()

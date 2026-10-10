@@ -66,13 +66,14 @@ function SaveFeedbackHint({ feedback, field, t }: {
 const VIEWPORT_FIELDS = ['mobileWidth', 'mobileHeight', 'padWidth', 'padHeight'] as const
 
 /** One device-size row: staged width/height inputs committing as one atomic pair on blur. */
-function StagedSizeRow({ title, width, height, onCommit, disabled, label }: {
+function StagedSizeRow({ title, width, height, onCommit, disabled, label, hint }: {
   title: string
   width: number
   height: number
   onCommit: (width: number, height: number) => void
   disabled: boolean
   label: string
+  hint: ReactNode
 }): ReactNode {
   const [draft, setDraft] = useState<{ width: string; height: string } | undefined>(undefined)
   const lastRef = useRef({ width, height })
@@ -91,7 +92,7 @@ function StagedSizeRow({ title, width, height, onCommit, disabled, label }: {
   useEffect(() => () => { flush() }, []) // unmount without blur still commits a pending pair
   return <section className={css.setting}>
     <div>
-      <h3 className={css.settingTitle}>{title}</h3>
+      <h3 className={css.settingTitle}>{title}{hint}</h3>
     </div>
     <div className={css.settingControl}>
       <Input type="number" aria-label={`${label} w`} value={draft?.width ?? String(width)} disabled={disabled}
@@ -272,7 +273,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           onCommitDraft={(draft) => { setTranslateField('deeplKey', draft) }} disabled={!snapshot.writable} />
       </div>
     </section> : null}
-    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.mobile.title')} label={t('settings.viewport.mobile.title')}
+    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.mobile.title')} label={t('settings.viewport.mobile.title')} hint={<SaveFeedbackHint feedback={feedback} field="viewport-mobile" t={t} />}
       width={snapshot.value?.viewport?.mobileWidth ?? 390} height={snapshot.value?.viewport?.mobileHeight ?? 844}
       disabled={!snapshot.writable}
       onCommit={(width, height) => {
@@ -281,7 +282,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           { op: 'set', path: ['viewport', 'mobileHeight'], value: height },
         ])
       }} /> : null}
-    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.pad.title')} label={t('settings.viewport.pad.title')}
+    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.pad.title')} label={t('settings.viewport.pad.title')} hint={<SaveFeedbackHint feedback={feedback} field="viewport-pad" t={t} />}
       width={snapshot.value?.viewport?.padWidth ?? 820} height={snapshot.value?.viewport?.padHeight ?? 1180}
       disabled={!snapshot.writable}
       onCommit={(width, height) => {

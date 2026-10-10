@@ -37,9 +37,6 @@ export const DEFAULT_VIEWPORT_SIZES = {
   pad: { width: 820, height: 1180 },
 } as const
 
-/** Clamp helper for constrained rendering (plan-011 should-fix). */
-export const clampViewportWidth = (configured: number, available: number): number => Math.min(configured, available)
-
 /** A served config form face (the settings snapshot seam). */
 interface FormLike {
   getSnapshot(): { value: { viewport?: { mobileWidth: number; mobileHeight: number; padWidth: number; padHeight: number } } | undefined }
