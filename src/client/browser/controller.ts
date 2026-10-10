@@ -439,7 +439,11 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   private maybeInjectPageLanguage(frame: BrowserPlusFrameState): void {
     const language = this.pageLanguage?.()
     if (language === undefined || language === '' || this.pageChannel === undefined) return
-    if (frame.loading || frame.target === undefined || frame.address !== 'observed') return
+    // T55: inject at navigation COMMIT (did-navigate observe) — not after the
+    // load settles — so client-side language detection scripts read the
+    // override earlier; the pre-commit rising edge injects once into the
+    // about-to-die document, which is harmless (side-effect-free script).
+    if (frame.target === undefined || frame.address !== 'observed') return
     const url = frame.target.url
     if (this.injectedLanguageUrl === url && this.injectedLanguageValue === language) return
     this.injectedLanguageUrl = url

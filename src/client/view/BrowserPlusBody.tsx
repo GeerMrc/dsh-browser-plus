@@ -73,6 +73,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
   const addressRef = useRef<HTMLInputElement>(null)
   const [menuPoint, setMenuPoint] = useState<BrowserPlusHostPoint | undefined>(undefined)
+  // T54: box-level focusin/focusout mirrors CSS focus-within (an input-level
+  // blur would unmount Go mid-click on Win/Linux — the button takes focus on
+  // mousedown and the click would land on the star underneath).
+  const [addressFocused, setAddressFocused] = useState(false)
   // T49 seam: the T20 recovery effect parks its neutralizer here so the submit
   // handler (a different closure) can release the caret and stop retries.
   const addressReleaseRef = useRef<{ input: HTMLInputElement; release: () => void } | undefined>(undefined)
@@ -231,7 +235,9 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
             <button type="button" className={css.tool} aria-label={t('reload')} aria-keyshortcuts={tab.refreshShortcut?.aria} disabled={target === undefined || mountEpoch === 0} onClick={() => { reload(tab.id) }}><IconRefreshOutlineRegular /></button>
           </span>
         </Tooltip>
-        <div className={css.addressBox}>
+        <div className={css.addressBox}
+          onFocus={() => { setAddressFocused(true) }}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setAddressFocused(false) }}>
           <input
             ref={addressRef}
             className={[css.address, unknown ? css.addressUnknown : ''].join(' ')}
@@ -242,17 +248,18 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
             onChange={(event) => { setEdit({ revision: state?.addressRevision ?? 0, value: event.currentTarget.value }) }}
           />
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
-          <button type="button" className={css.addressStar} aria-label={t(bookmarked ? 'bookmark.remove' : 'bookmark.add')}
-            data-bookmarked={bookmarked ? 'true' : undefined}
-            disabled={currentUrl === undefined}
-            onClick={() => {
-              if (currentUrl === undefined) return
-              if (bookmarked) bookmarks.remove(currentUrl)
-              else bookmarks.add(currentUrl, target?.title ?? currentUrl)
-            }}>
-            {bookmarked ? <IconStarFilled /> : <IconStarOutline />}
-          </button>
-          <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
+          {addressFocused
+            ? <button type="submit" data-slot="go" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
+            : <button type="button" data-slot="star" className={css.addressStar} aria-label={t(bookmarked ? 'bookmark.remove' : 'bookmark.add')}
+                data-bookmarked={bookmarked ? 'true' : undefined}
+                disabled={currentUrl === undefined}
+                onClick={() => {
+                  if (currentUrl === undefined) return
+                  if (bookmarked) bookmarks.remove(currentUrl)
+                  else bookmarks.add(currentUrl, target?.title ?? currentUrl)
+                }}>
+                {bookmarked ? <IconStarFilled /> : <IconStarOutline />}
+              </button>}
         </div>
         <Tooltip label={t('toolbar.viewport.hint', { current: viewportModeLabel(viewport?.mode), next: viewportModeLabel(nextViewportMode(viewport?.mode ?? 'free')) })}
           shortcutKeys={navShortcut?.('browserPlus.viewport.mode')?.keys} side="bottom" delayMs={500}>

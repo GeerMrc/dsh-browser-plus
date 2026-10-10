@@ -525,6 +525,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
 
   it('shows an unbookmarked star for an unlisted URL; clicking adds with the frame title', () => {
     const { props } = renderWith({}, [])
+    fireEvent.blur(screen.getByLabelText('address.placeholder'), { relatedTarget: null })
     const star = screen.getByRole('button', { name: 'bookmark.add' })
     expect(star.getAttribute('data-bookmarked')).toBeNull()
     fireEvent.click(star)
@@ -533,6 +534,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
 
   it('a listed URL shows the filled star; clicking removes', () => {
     const { props } = renderWith({}, [{ url: 'https://a.example/', title: 'A Example', addedAt: 1 }])
+    fireEvent.blur(screen.getByLabelText('address.placeholder'), { relatedTarget: null })
     const star = screen.getByRole('button', { name: 'bookmark.remove' })
     expect(star.getAttribute('data-bookmarked')).toBe('true')
     fireEvent.click(star)
@@ -595,5 +597,37 @@ describe('new isolated tab entry (plan-015 T53)', () => {
     act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
     fireEvent.click(screen.getByRole('menuitem', { name: 'newIsolatedTab' }))
     expect(made.tab.actions.openTab).toHaveBeenCalledWith('browser', { params: { isolated: true }, revealIfOpened: false })
+  })
+})
+
+describe('address icon slot alternation (plan-016 T54)', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const renderIt = () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([])
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return made
+  }
+
+  it('the focused box shows the Go slot (T20 mount focus included); blur swaps to the star slot', () => {
+    renderIt()
+    const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+    // T20 focuses the blank-created tab's input at mount — Go shows (Chrome new-tab parity)
+    expect(document.querySelector('[data-slot="go"]')).not.toBeNull()
+    expect(document.querySelector('[data-slot="star"]')).toBeNull()
+    fireEvent.blur(input, { relatedTarget: null })
+    expect(document.querySelector('[data-slot="star"]')).not.toBeNull()
+    expect(document.querySelector('[data-slot="go"]')).toBeNull()
+    fireEvent.focus(input)
+    expect(document.querySelector('[data-slot="go"]')).not.toBeNull()
+  })
+
+  it('blur into a child of the box keeps the Go slot (relatedTarget containment)', () => {
+    renderIt()
+    const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+    fireEvent.focus(input)
+    const go = document.querySelector('[data-slot="go"]') as HTMLButtonElement
+    fireEvent.blur(input, { relatedTarget: go })
+    expect(document.querySelector('[data-slot="go"]')).not.toBeNull()
   })
 })
