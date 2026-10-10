@@ -4,6 +4,20 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-10 — Session 04.9 还原即自动刷新 + 稳定性盲区审计（alpha.20 → alpha.21 [用户 2 项反馈]）
+
+**新增**
+- T54 还原=自动刷新一次（用户建议采纳）：SPA 站点 DOM 重建后注入脚本节点缓存脱离文档，in-page restore 计数照常但可见译文还原不到——还原改为同步收敛 + 页面 reload（天然还原全部原文）；导航已在飞时不刷新（挂起的新文档就是还原，防劫持用户点击）；刷新中立即再开翻译是模式切换一等路径——flag 先收敛，加载完成自动起跑；还原直调 reload 不经地址命令（地址栏半输草稿不丢）；engine.restore/migrate 与页面脚本四成员及三个 write-only registries 三层死码清理（净 −171 行）
+- T55 独立对抗审核（用户点名）成果：验收三线 CERTIFIED（刷新稳定重译/停止不复活/多窗口互不干扰）；**BLOCKER 修复**——真实网关把 abort 解析为 cancelled outcome 而非 rejection，engine 仅在 catch 附 applied → 生产中「取消即还原」从未生效（审核探针实证半译页面）；现在 cancelled-outcome 形状同样附 applied，并以真实 abort 契约（resolve-on-abort）补 spec（E-8/9/11 假件元类第四发）
+- 守卫增强：hash-only 站内边沿不再整页重译（防浪费+双语重复 span）；加载失败页不再自动翻译（下次成功导航自然重译）
+
+**治理**
+- plan-010 阶段 2 审核必改 4 全吸收（loading 门/死码扩展/loading 门 for toggle-ON/直调不 bump revision）；T55 四探针实证（用后即删套件复验）
+
+**诚实标注（遗留项）**
+- 用户复验 2 项移交（还原=自动刷新观感 + 三线抽查）；hash 变化后新 SPA 视图不自动翻译（有意取舍，手动可译）；🟢 观察 5 条见 session-04.9
+
+---
 ## 2026-10-09 — Session 04.8 翻译状态稳定性（alpha.19 → alpha.20 [刷新/多窗口状态保持 + toggle 还原，用户报障驱动]）
 
 **新增**

@@ -36,6 +36,8 @@
 
 阶段 2 独立审核一轮（必改吸收后视为 APPROVED）→ T54 TDD → T55 独立复审 + 闭环 → alpha.21 装版 → 阶段 6 收尾（session-04.9/STATUS/roadmap/CHANGELOG）+ 汇报（复验移交：还原即刷新观感 + 三条稳定性验收复核结论）。
 
+> 执行结果（阶段 6 回填）：T54（ff49a0b：还原=自动刷新 + loading 门 + 直调不劫持地址草稿 + 死码三层清理，净 −171 行）→ T55 独立对抗审核（用户点名）：验收 A/B/C 三线 **CERTIFIED** + 抓出 **BLOCKER**（真实网关把 abort 折叠为 cancelled outcome 非 rejection——engine 仅在 catch 附 applied，生产中 T50「取消即还原」从未生效；probe 实证半译页面）+ SHOULD-FIX 2（hash-only 边沿整页重译+双语重复 span）+ 3（frame.error 无守卫对错误文档自动跑）→ 三发现全落地（10938b9，含真实 abort 契约 spec 与 E-8/9/11 元类第四发登记）→ alpha.21 装版（cmp 三态合一 + sameDocumentUrl 特征亲验）→ 复验 2 项移交用户。
+
 ## 不做的事
 
 - 不做检测式"部分还原才刷新"（SPA 盲区使检测不可靠，且与用户明示相悖）。

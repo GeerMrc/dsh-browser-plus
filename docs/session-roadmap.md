@@ -40,6 +40,7 @@
 | **04.6** | 用户 7 项反馈增量：刷新状态/翻译中图标/模型通道/条件区/ⓘ/官方样式/短标签 | T39-T45 | docs/plans/2026-10-09-007-translation-ux-plan.md R1-R9 | 1 天 | ✅ 2026-10-09（Session 04.6；R1-R9 全 PASS；alpha.16+hotfix R6 alpha.17；复验 7 项移交） |
 | **04.7** | 用户 3 项反馈增量：橙色 token 层级/LLM 分批渐进管线/设置保存反馈（+R7 Toast→行内） | T46-T48 | docs/plans/2026-10-09-008-translation-ux-round2-plan.md R1-R6 | 1 天 | ✅ 2026-10-09（Session 04.7+R7；alpha.18→19；复验 3 项移交） |
 | **04.8** | 用户报障 2 项：刷新/多窗口翻译状态不稳定 + toggle 不稳定还原 | T49-T53 | docs/plans/2026-10-09-009-translation-state-stability-plan.md | 1 天 | ✅ 2026-10-09（Session 04.8；plan 三轮 APPROVED；阶段 4/5 闭环；alpha.20；复验 2 项移交） |
+| **04.9** | 用户反馈 2 项：还原不彻底（改自动刷新）+ 稳定性盲区独立审核 | T54-T55 | docs/plans/2026-10-10-010-restore-reload-plan.md | 0.5 天 | ✅ 2026-10-10（Session 04.9；审计 A/B/C CERTIFIED + BLOCKER 闭环；alpha.21；复验 2 项移交） |
 
 ## M-P4 尺寸模式
 
