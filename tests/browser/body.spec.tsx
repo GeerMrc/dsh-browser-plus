@@ -672,7 +672,9 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     openManager(made, listeners)
     const dialog = screen.getByRole('dialog', { name: 'bookmark.manager.title' })
     expect(dialog).not.toBeNull()
-    expect(screen.getByText('https://b.example/')).not.toBeNull()
+    // R12: the URL column is gone — the capped title's hover carries the full URL
+    const title = document.querySelector('.bp-managerTitle') as HTMLElement | null
+    expect(title?.title).toBe('https://b.example/')
     expect(screen.getByLabelText('bookmark.note')).not.toBeNull()
     expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'bookmark.manager.done' }))
@@ -795,9 +797,9 @@ describe('R10: star picker + bar folder subtree', () => {
       const folder = document.querySelector('button[aria-expanded]') as HTMLButtonElement
       expect(folder).not.toBeNull()
       fireEvent.click(folder)
-      const deep = screen.getByRole('menuitem', { name: 'b-deep' })
+      const deep = screen.getByRole('menuitem', { name: 'b-deep' }) as HTMLButtonElement
       expect(deep.textContent).toContain('AI-HF / Deep') // nested path visible
-      expect(deep.textContent).toContain('deep.example')
+      expect(deep.title).toContain('https://deep.example/') // hover carries the full URL
       expect((screen.getByRole('menuitem', { name: '__empty:f-empty' }) as HTMLButtonElement).disabled).toBe(true) // empty subfolder visible, disabled
       fireEvent.click(deep)
       expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://deep.example/')
@@ -828,12 +830,12 @@ describe('R11 polish: bar short labels, star-picker scrim, manager input cap', (
     return made
   }
 
-  it('bar bookmarks show at most 5 characters; hover carries note + full URL', () => {
+  it('bar bookmarks show the note (or title) capped at 10 chars; hover carries note + full URL (R12)', () => {
     bookmarkDisplayStore.set({ display: 'bar' })
     try {
       renderIt([{ id: 'b-long', kind: 'bookmark', title: 'LongTitleHere', url: 'https://long.example/', note: 'team docs' }])
-      const item = screen.getByRole('button', { name: /LongT/ }) as HTMLButtonElement
-      expect(item.textContent).toBe('LongT') // 5 chars max
+      const item = screen.getByRole('button', { name: 'team docs' }) as HTMLButtonElement
+      expect(item.textContent).toBe('team docs') // note wins, <= 10 chars
       expect(item.title).toContain('team docs') // note first
       expect(item.title).toContain('https://long.example/') // then the full URL
     } finally {
@@ -865,5 +867,24 @@ describe('R11 polish: bar short labels, star-picker scrim, manager input cap', (
     const renames = screen.getAllByLabelText('bookmark.rename') as HTMLInputElement[]
     expect(renames.length).toBeGreaterThan(0)
     for (const rename of renames) expect(rename.getAttribute('maxlength')).toBe('10')
+  })
+})
+
+describe('R12: manager title cap + no horizontal overflow', () => {
+  it('bookmark titles cap at 10 chars with ellipsis; the hover carries the full URL', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [{ id: 'b1', kind: 'bookmark' as const, title: 'AVeryLongPageTitle', url: 'https://long.example/x' }] } }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
+    const title = document.querySelector('.bp-managerTitle') as HTMLElement
+    expect(title.textContent).toBe(`${'AVeryLongPageTitle'.slice(0, 10)}…`) // 10 chars + ellipsis
+    expect(title.title).toBe('https://long.example/x')
+    const body = document.querySelector('.bp-managerBody') as HTMLElement
+    expect(body.scrollWidth <= body.clientWidth).toBe(true) // no horizontal overflow (R12 goal)
   })
 })

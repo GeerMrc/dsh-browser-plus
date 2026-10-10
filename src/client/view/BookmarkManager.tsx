@@ -81,8 +81,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
             <IconTool label={t('bookmark.delete')} onClick={() => { bookmarks.removeNode(child.id) }}><IconMinus /></IconTool>
           </div>
         : <div key={child.id} className={css.managerRow} style={pad}>
-            <span className={css.managerLabel} title={child.url ?? ''}>{child.title}</span>
-            <span className={css.managerUrl}>{child.url ?? ''}</span>
+            <span className={css.managerTitle} title={child.url ?? ''}>{child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</span>
             <StagedText value={child.note ?? ''} placeholder={t('bookmark.note')} onCommit={next => { bookmarks.setNote(child.id, next) }} />
             <select className={css.settingSelect} aria-label={t('bookmark.moveTo')} value={node.id}
               onChange={(event) => { bookmarks.moveNode(child.id, event.currentTarget.value) }}>

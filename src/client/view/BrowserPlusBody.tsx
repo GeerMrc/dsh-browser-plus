@@ -46,17 +46,27 @@ export type BrowserPlusBodyProps = PropsRuntime<'sidebar.right.pane.tab'>
   & PropsLocale<'browserPlus'>
   & InjectFace<BrowserPlusInjected>
 
+/** Chrome-bar rhythm (R12): a bookmark shows its NOTE when present (the
+ * user's own words beat a page title), else the title — at most 10
+ * characters with an ellipsis; the native hover tooltip carries the note
+ * plus the FULL URL (the Menu primitive cannot, hence the custom dropdown). */
+function bookmarkShortLabel(node: { title: string; url?: string; note?: string }): string {
+  const base = node.note !== undefined && node.note !== '' ? node.note : node.title
+  return base.length > 10 ? `${base.slice(0, 10)}…` : base
+}
+function bookmarkHoverTitle(node: { title: string; url?: string; note?: string }): string {
+  return node.note !== undefined && node.note !== '' ? `${node.note}\n${node.url ?? ''}` : node.url ?? ''
+}
+
 /** One bar-dropdown row set: subtree bookmarks with RELATIVE paths; EMPTY
  * subfolders stay visible as disabled rows; an all-empty folder shows the
  * localized empty note — never a blank popup. */
-function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] } | undefined, emptyLabel: string | undefined): readonly { id: string; label: string; disabled?: boolean }[] {
-  const items: { id: string; label: string; disabled?: boolean }[] = []
+function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] } | undefined, emptyLabel: string | undefined): readonly { id: string; label: string; shortLabel?: string; disabled?: boolean }[] {
+  const items: { id: string; label: string; shortLabel?: string; disabled?: boolean }[] = []
   for (const child of folder?.children ?? []) {
     if (child.kind === 'bookmark' && child.url !== undefined) {
-      items.push({ id: child.id, label: `${child.title} — ${child.url}` })
+      items.push({ id: child.id, label: `${child.title} — ${child.url}`, shortLabel: `${bookmarkShortLabel(child)} · ${child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}` })
     } else if (child.kind === 'folder') {
-      // flatten from this subfolder's children: prefix the subfolder's own
-      // title so nested rows carry their relative path inside the dropdown
       const rows = flattenBookmarks({ root: { ...child, children: child.children ?? [] } })
       if (rows.length === 0) items.push({ id: `__empty:${child.id}`, label: child.title, disabled: true })
       else for (const row of rows) items.push({ id: row.id, label: `${child.title} / ${row.label}` })
@@ -64,6 +74,19 @@ function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] 
   }
   if (items.length === 0) items.push({ id: '__none', label: emptyLabel ?? '—', disabled: true })
   return items
+}
+
+/** Locate one node by id anywhere in the tree (dropdown hover tooltips). */
+function findNodeById(state: { root: BrowserPlusBookmarkNode }, id: string): BrowserPlusBookmarkNode | undefined {
+  const walk = (node: BrowserPlusBookmarkNode): BrowserPlusBookmarkNode | undefined => {
+    for (const child of node.children ?? []) {
+      if (child.id === id) return child
+      const deep = walk(child)
+      if (deep !== undefined) return deep
+    }
+    return undefined
+  }
+  return walk(state.root)
 }
 
 /** Render the parity chrome (requires an injected carrier face). */
@@ -358,27 +381,28 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
       {bookmarkDisplay === 'bar' ? <div className={css.bookmarkBar} role="toolbar" aria-label={t('menu.bookmarks')}>
         {(bookmarkTree.root.children ?? []).map(child => child.kind === 'bookmark' && child.url !== undefined
           ? <button key={child.id} type="button" className={css.bookmarkBarItem}
-              title={child.note !== undefined && child.note !== '' ? `${child.note}\n${child.url}` : child.url}
-              onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{child.title.slice(0, 5)}</button>
+              title={bookmarkHoverTitle(child)}
+              onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{bookmarkShortLabel(child)}</button>
           : <button key={child.id} type="button" className={css.bookmarkBarItem}
               aria-expanded={barFolderId === child.id}
               onClick={(event) => {
                 setBarFolderId(barFolderId === child.id ? undefined : child.id)
                 setBarFolderRect(event.currentTarget.getBoundingClientRect())
-              }}><IconFolder /> {child.title}</button>)}
+              }} title={child.title}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
       </div> : null}
-      {barFolderId !== undefined ? (
-        <Menu open portal autoFocus={false}
-          anchor={<span aria-hidden />}
-          items={barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty'))}
-          getAnchorRect={barFolderRect === undefined ? undefined : () => new DOMRect(barFolderRect.x, barFolderRect.bottom, 0, 0)}
-          onClose={() => { setBarFolderId(undefined) }}
-          onSelect={(id) => {
-            setBarFolderId(undefined)
-            const bookmark = bookmarkRows.find(row => row.id === id)
-            if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
-          }}
-        />
+      {barFolderId !== undefined && barFolderRect !== undefined ? (
+        <div className={css.barDrop} role="menu" style={{ left: barFolderRect.x, top: barFolderRect.bottom }}>
+          {barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty')).map(item => {
+            const row = bookmarkRows.find(entry => entry.id === item.id)
+            const node = row === undefined ? undefined : findNodeById(bookmarkTree, item.id)
+            return <button key={item.id} type="button" role="menuitem" aria-label={item.id} className={css.barDropItem}
+              disabled={item.disabled === true} title={node === undefined ? undefined : bookmarkHoverTitle(node)}
+              onClick={() => {
+                setBarFolderId(undefined)
+                if (row !== undefined) loadUrl(tab.id, row.url)
+              }}>{item.shortLabel ?? item.label}</button>
+          })}
+        </div>
       ) : null}
       {starPickerRect !== undefined ? (
         <Menu open portal autoFocus
