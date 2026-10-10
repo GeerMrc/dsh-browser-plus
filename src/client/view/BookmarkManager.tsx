@@ -6,7 +6,7 @@
  * rhythm. */
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusBookmarkNode, BrowserPlusBookmarksFace } from '../bookmarks.ts'
 import { IconClose, IconMinus, IconPlus } from './device-icons.tsx'
@@ -84,7 +84,9 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
             {/* Note first (R13-2): the user's own words lead the row; the
              * capped page title rides behind with its full URL on hover. */}
             <StagedText value={child.note ?? ''} placeholder={t('bookmark.note')} onCommit={next => { bookmarks.setNote(child.id, next) }} />
-            <span className={css.managerTitle} title={`${child.title}\n${child.url ?? ''}`}>{child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</span>
+            <Tooltip label={[child.title, child.url ?? ''].filter(part => part !== '').join(' · ')} side="top" delayMs={150}>
+              <span className={css.managerTitle}>{child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</span>
+            </Tooltip>
             <select className={css.settingSelect} aria-label={t('bookmark.moveTo')} value={node.id}
               onChange={(event) => { bookmarks.moveNode(child.id, event.currentTarget.value) }}>
               {folders.map(folder => <option key={folder.id} value={folder.id}>{folder.id === 'root' ? t('bookmark.root') : folder.title}</option>)}

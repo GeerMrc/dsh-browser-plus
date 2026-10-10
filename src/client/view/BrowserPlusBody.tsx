@@ -54,10 +54,9 @@ function bookmarkShortLabel(node: { title: string; url?: string; note?: string }
   const base = node.note !== undefined && node.note !== '' ? node.note : node.title
   return base.length > 10 ? `${base.slice(0, 10)}…` : base
 }
-function bookmarkHoverTitle(node: { title: string; url?: string; note?: string }): string {
-  const lines = [node.title, node.url ?? '']
-  if (node.note !== undefined && node.note !== '') lines.unshift(node.note)
-  return lines.join('\n')
+function bookmarkHoverLabel(node: { title: string; url?: string; note?: string }): string {
+  const parts = [node.note ?? '', node.title, node.url ?? '']
+  return parts.filter(part => part !== '').join(' · ')
 }
 
 /** One bar-dropdown row set: subtree bookmarks with RELATIVE paths; EMPTY
@@ -382,27 +381,29 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
       </form>
       {bookmarkDisplay === 'bar' ? <div className={css.bookmarkBar} role="toolbar" aria-label={t('menu.bookmarks')}>
         {(bookmarkTree.root.children ?? []).map(child => child.kind === 'bookmark' && child.url !== undefined
-          ? <button key={child.id} type="button" className={css.bookmarkBarItem}
-              title={bookmarkHoverTitle(child)}
-              onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{bookmarkShortLabel(child)}</button>
+          ? <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="bottom" delayMs={150}>
+              <button type="button" className={css.bookmarkBarItem}
+                onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{bookmarkShortLabel(child)}</button>
+            </Tooltip>
           : <button key={child.id} type="button" className={css.bookmarkBarItem}
               aria-expanded={barFolderId === child.id}
               onClick={(event) => {
                 setBarFolderId(barFolderId === child.id ? undefined : child.id)
                 setBarFolderRect(event.currentTarget.getBoundingClientRect())
-              }} title={child.title}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
+              }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
       </div> : null}
       {barFolderId !== undefined && barFolderRect !== undefined ? (
         <div className={css.barDrop} role="menu" style={{ left: barFolderRect.x, top: barFolderRect.bottom }}>
           {barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty')).map(item => {
             const row = bookmarkRows.find(entry => entry.id === item.id)
             const node = row === undefined ? undefined : findNodeById(bookmarkTree, item.id)
-            return <button key={item.id} type="button" role="menuitem" aria-label={item.id} className={css.barDropItem}
-              disabled={item.disabled === true} title={node === undefined ? undefined : bookmarkHoverTitle(node)}
+            const button = <button key={item.id} type="button" role="menuitem" aria-label={item.id} className={css.barDropItem}
+              disabled={item.disabled === true}
               onClick={() => {
                 setBarFolderId(undefined)
                 if (row !== undefined) loadUrl(tab.id, row.url)
               }}>{item.shortLabel ?? item.label}</button>
+            return node === undefined ? button : <Tooltip key={item.id} label={bookmarkHoverLabel(node)} side="right" delayMs={150}>{button}</Tooltip>
           })}
         </div>
       ) : null}
