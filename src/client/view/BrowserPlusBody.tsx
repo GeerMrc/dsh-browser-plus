@@ -55,7 +55,9 @@ function bookmarkShortLabel(node: { title: string; url?: string; note?: string }
   return base.length > 10 ? `${base.slice(0, 10)}…` : base
 }
 function bookmarkHoverTitle(node: { title: string; url?: string; note?: string }): string {
-  return node.note !== undefined && node.note !== '' ? `${node.note}\n${node.url ?? ''}` : node.url ?? ''
+  const lines = [node.title, node.url ?? '']
+  if (node.note !== undefined && node.note !== '') lines.unshift(node.note)
+  return lines.join('\n')
 }
 
 /** One bar-dropdown row set: subtree bookmarks with RELATIVE paths; EMPTY
@@ -65,7 +67,7 @@ function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] 
   const items: { id: string; label: string; shortLabel?: string; disabled?: boolean }[] = []
   for (const child of folder?.children ?? []) {
     if (child.kind === 'bookmark' && child.url !== undefined) {
-      items.push({ id: child.id, label: `${child.title} — ${child.url}`, shortLabel: `${bookmarkShortLabel(child)} · ${child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}` })
+      items.push({ id: child.id, label: `${child.title} — ${child.url}`, shortLabel: bookmarkShortLabel(child) })
     } else if (child.kind === 'folder') {
       const rows = flattenBookmarks({ root: { ...child, children: child.children ?? [] } })
       if (rows.length === 0) items.push({ id: `__empty:${child.id}`, label: child.title, disabled: true })

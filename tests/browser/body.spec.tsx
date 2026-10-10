@@ -674,7 +674,7 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     expect(dialog).not.toBeNull()
     // R12: the URL column is gone — the capped title's hover carries the full URL
     const title = document.querySelector('.bp-managerTitle') as HTMLElement | null
-    expect(title?.title).toBe('https://b.example/')
+    expect(title?.title.split(String.fromCharCode(10))).toEqual(['B Site', 'https://b.example/']) // hover = title/URL lines
     expect(screen.getByLabelText('bookmark.note')).not.toBeNull()
     expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'bookmark.manager.done' }))
@@ -798,7 +798,7 @@ describe('R10: star picker + bar folder subtree', () => {
       expect(folder).not.toBeNull()
       fireEvent.click(folder)
       const deep = screen.getByRole('menuitem', { name: 'b-deep' }) as HTMLButtonElement
-      expect(deep.textContent).toContain('AI-HF / Deep') // nested path visible
+      expect(deep.textContent).toContain('AI-HF / Deep') // nested path visible, ONE label
       expect(deep.title).toContain('https://deep.example/') // hover carries the full URL
       expect((screen.getByRole('menuitem', { name: '__empty:f-empty' }) as HTMLButtonElement).disabled).toBe(true) // empty subfolder visible, disabled
       fireEvent.click(deep)
@@ -835,9 +835,8 @@ describe('R11 polish: bar short labels, star-picker scrim, manager input cap', (
     try {
       renderIt([{ id: 'b-long', kind: 'bookmark', title: 'LongTitleHere', url: 'https://long.example/', note: 'team docs' }])
       const item = screen.getByRole('button', { name: 'team docs' }) as HTMLButtonElement
-      expect(item.textContent).toBe('team docs') // note wins, <= 10 chars
-      expect(item.title).toContain('team docs') // note first
-      expect(item.title).toContain('https://long.example/') // then the full URL
+      expect(item.textContent).toBe('team docs') // ONE segment: note wins, <= 10 chars (R13)
+      expect(item.title.split('\n')).toEqual(['team docs', 'LongTitleHere', 'https://long.example/']) // hover = note/title/URL lines
     } finally {
       bookmarkDisplayStore.set({ display: 'menu' })
     }
@@ -883,7 +882,10 @@ describe('R12: manager title cap + no horizontal overflow', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
     const title = document.querySelector('.bp-managerTitle') as HTMLElement
     expect(title.textContent).toBe(`${'AVeryLongPageTitle'.slice(0, 10)}…`) // 10 chars + ellipsis
-    expect(title.title).toBe('https://long.example/x')
+    expect(title.title.split('\n')).toEqual(['AVeryLongPageTitle', 'https://long.example/x']) // hover = title/URL
+    // R13-2: the note input renders BEFORE the title (note leads the row)
+    const note = screen.getByLabelText('bookmark.note') as HTMLInputElement
+    expect((note.closest('.bp-managerRow') as HTMLElement).firstElementChild?.contains(note)).toBe(true)
     const body = document.querySelector('.bp-managerBody') as HTMLElement
     expect(body.scrollWidth <= body.clientWidth).toBe(true) // no horizontal overflow (R12 goal)
   })
