@@ -2,7 +2,7 @@
 
 > 验收契约。定稿计划 §4 P4（T40a/T40/T41/T42/T43）+ R5/R6 相关面。官方仓无先例（ui-sidebar-browser 零 viewport 尺寸/UA 代码）——插件新功能，无 parity 参照。
 > 前序：Session 04.9 收官（alpha.21）；阶段 0 gate（独立 Agent，2026-10-10）：**ENTRY-APPROVED，入态 🟢**——树净于 21ba207、治理五面一致（STATUS/roadmap/CHANGELOG/session 记录/plan 戳）、版本三方吻合、零 🔴🟡 债务、末 5 提交无半落地；台账 🟢 项均不阻 P4，本轮须主动消费 **L-3（UA 共享 partition 实测，T40 清偿）**。
-> 2.5：计划模式批准待记。
+> 2.5：用户批准 2026-10-10（AskUserQuestion「批准，开始 P4 开发」）——T40a-T43 逐一 TDD。
 > 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION** 必改 6（①free 恢复 UA 的缓存源不健全——mobile 模式重启时 createElement 预设 useragent 会让"创建时缓存"捕获到模式 UA 且 getUserAgent 需 guest 已加载；改为 **override-free 懒捕获**：首个无属性创建的 guest 上取默认 UA（plugin/controller 级一次，navigator.userAgent 兜底），spec 钉「mobile 创建→切 free→UA=app 默认」②T41 结论与本仓 E-4 机制矛盾——guest 点击永不到 host DOM，工具栏锚定 Menu 的外点关闭对页面点击不可达；下拉打开时**复用 data-bp-menu-scrim**，验收加「点 guest 区域关闭」③T42「即时生效」被静默弱化——加 config 订阅重应用：当前受限 tab 立即套用新宽（纯 host CSS，无需 reload）④T42 高度字段无消费者——定为**高度上限语义**（cap 至 pane 高+垂直居中），字段为活约束⑤T41 补 frozen 证据产物：位置对照截图 + token 一致检查入本任务验收⑥setMode 通道纪律——**直调不经 command()**（addressRevision bump 丢地址草稿，同 plan-010 必改④）；loading 语义定为：setMode 立即 setUserAgent（元素级、后续加载生效）+ 仅 !loading 才 reload（与 T54 门同款），spec 钉两分支；另钉「setMode 在 guest 尚未创建时即存于 frame 级，createElement 预设覆盖懒建 guest」）+ should-fix 吸收（宽度 clamp min(configured, available)；partition 限制文档家=compatibility.md）→ 全部吸收，视为 **APPROVED**。
 
 ## 调研结论（Explore 事实单，file:line 在案）
