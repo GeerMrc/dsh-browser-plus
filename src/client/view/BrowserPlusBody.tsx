@@ -198,7 +198,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
-        <Tooltip label={t('toolbar.viewport.title')} side="bottom" delayMs={500}>
+        <Tooltip label={t('toolbar.viewport.title')} shortcutKeys={navShortcut?.('browserPlus.viewport.mode')?.keys} side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
             <button type="button" className={css.tool} aria-label={t('toolbar.viewport.title')}
               aria-expanded={viewportMenuOpen}

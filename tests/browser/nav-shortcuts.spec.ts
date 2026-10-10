@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { BrowserPlusInjected } from '../../src/client/browser/controller.ts'
-import { createControllerResolve, createNavResolve, publishNavShortcuts, translateToggleCommand } from '../../src/client/shortcuts.ts'
+import { createControllerResolve, createNavResolve, publishNavShortcuts, translateToggleCommand, viewportModeCycleCommand } from '../../src/client/shortcuts.ts'
 
 interface SessionLike { readonly sessionId: string; readonly tabId?: string }
 
@@ -128,5 +128,41 @@ describe('browserPlus.translate.toggle resolve (T35)', () => {
     const snapshot = store.getSnapshot()
     expect(Object.keys(snapshot).sort()).toEqual(['browserPlus.nav.back', 'browserPlus.nav.forward', 'browserPlus.translate.toggle'].filter(id => id in snapshot || id === 'browserPlus.translate.toggle').sort())
     expect(snapshot['browserPlus.translate.toggle']).toEqual({ keys: ['⌘', '⌥', 'T'], aria: 'Cmd+Option+T' })
+  })
+})
+
+describe('browserPlus.viewport.mode cycle (plan-011 T43)', () => {
+  const t = (key: string) => key
+  const targetOf = (target: SessionLike | undefined) => () => target
+  const live = { sessionId: 'sess-1', tabId: 'tab-1' } as SessionLike
+
+  const makeCycleLab = (mode: string) => {
+    const controller = {
+      setViewportMode: vi.fn(),
+      keyedHooks: { browserState: (key: string) => (key === 'tab-1' ? { getSnapshot: () => ({ viewport: { mode } }) } : undefined) },
+    }
+    const registry: Map<string, BrowserPlusInjected> = new Map([['sess-1', controller as unknown as BrowserPlusInjected]])
+    return { registry, controller }
+  }
+
+  it('cycles free -> mobile -> pad -> free on the live tab', () => {
+    for (const [from, to] of [['free', 'mobile'], ['mobile', 'pad'], ['pad', 'free']] as const) {
+      const { registry, controller } = makeCycleLab(from)
+      const resolve = createControllerResolve({ registry, t, commandTarget: targetOf(live) }, (injected, tabId) => {
+        viewportModeCycleCommand(registry)(injected, tabId)
+      })
+      const { inside } = sidebarHost()
+      const outcome = resolve(inside) as { status: string; run?: () => void }
+      expect(outcome.status).toBe('handled')
+      outcome.run!()
+      expect(controller.setViewportMode).toHaveBeenCalledWith('tab-1', to)
+    }
+  })
+
+  it('focus outside the sidebar surface passes (chat typing never resizes)', () => {
+    const { registry } = makeCycleLab('free')
+    const resolve = createControllerResolve({ registry, t, commandTarget: targetOf(live) }, viewportModeCycleCommand(registry))
+    const { outside } = sidebarHost()
+    expect(resolve(outside)).toEqual({ status: 'pass' })
   })
 })

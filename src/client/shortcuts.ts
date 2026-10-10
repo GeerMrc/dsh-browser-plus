@@ -24,7 +24,7 @@ const DOWNGRADE_MESSAGES = [
 ] as const
 
 /** Commands whose effective keys the catalog subscription republishes (menus/tooltips). */
-const PUBLISHED_COMMAND_IDS = ['browserPlus.nav.back', 'browserPlus.nav.forward', 'browserPlus.translate.toggle'] as const
+const PUBLISHED_COMMAND_IDS = ['browserPlus.nav.back', 'browserPlus.nav.forward', 'browserPlus.translate.toggle', 'browserPlus.viewport.mode'] as const
 
 /** @param error - thrown by shortcuts.register. @returns true when the command should degrade instead of fail loud. */
 function isDowngrade(error: unknown): boolean {
@@ -88,6 +88,21 @@ export function createNavResolve(deps: {
     if (command === 'goBack') controller.goBack(tabId)
     else controller.goForward(tabId)
   })
+}
+
+/**
+ * The viewport mode cycle's run body (P4/T43): free -> mobile -> pad -> free
+ * on the resolved tab, reading the live mode from its controller state.
+ * @param registry - session-keyed controller registry.
+ * @returns the run callback for the viewport.mode resolve.
+ */
+export function viewportModeCycleCommand(registry: BrowserPlusNavRegistry): (controller: BrowserPlusInjected, tabId: TabId) => void {
+  return (controller, tabId) => {
+    const state = controller.keyedHooks.browserState(tabId)?.getSnapshot()
+    const mode = state?.viewport.mode
+    const next = mode === 'free' ? 'mobile' : mode === 'mobile' ? 'pad' : 'free'
+    controller.setViewportMode(tabId, next)
+  }
 }
 
 /**
@@ -164,7 +179,9 @@ export function registerBrowserPlusShortcuts(ctx: Context, t: (key: BrowserPlusK
       defaults: desktopDefaults('KeyM', ['primary', 'alt']),
       regions: ['page', 'editable', 'terminal'],
       modals: [],
-      resolve: () => ({ status: 'pass' }),
+      resolve: ({ target: element }: { target?: Element | null }) =>
+        createControllerResolve({ registry, t, commandTarget: (anchor) => ctx.sidebarRight.commandTarget(anchor) },
+          viewportModeCycleCommand(registry))(element ?? null),
     },
     {
       id: 'browserPlus.nav.back' as ShortcutCommandId,
