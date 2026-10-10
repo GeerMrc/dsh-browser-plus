@@ -49,3 +49,19 @@ export function IconTablet({ size = 14 }: ViewportDeviceIconProps): ReactNode {
     <line x1="12" x2="12.01" y1="18" y2="18" />
   </svg>
 }
+
+/** Lucide `star` outline: the unbookmarked state (same 24/14 contract). */
+export function IconStarOutline({ size = 14 }: ViewportDeviceIconProps): ReactNode {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth={STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon="star-outline">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+  </svg>
+}
+
+/** Lucide `star` filled: the bookmarked state (fill carries the pressed tone). */
+export function IconStarFilled({ size = 14 }: ViewportDeviceIconProps): ReactNode {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor"
+    strokeWidth={STROKE_WIDTH} strokeLinejoin="round" aria-hidden="true" data-icon="star-filled">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+  </svg>
+}

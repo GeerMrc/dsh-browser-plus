@@ -7,6 +7,7 @@ import type { BrowserPlusHostPoint } from './menu.ts'
 import type { BrowserPlusPage, BrowserPlusPageFactory } from './page.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState, type BrowserPlusTranslateTabFlag, type BrowserPlusViewportTabFlag } from './persistence.ts'
 import { DEFAULT_VIEWPORT_SIZES, type BrowserPlusViewportMode } from './viewport.ts'
+import type { BrowserPlusBookmarksFace } from '../bookmarks.ts'
 import type { BrowserPlusStore } from './store.ts'
 import { parseBrowserAddress, type BrowserPlusAddressFailure, type BrowserPlusTarget } from './url.ts'
 import { BrowserPlusTranslateEngine, type BrowserPlusTranslateFaceLike } from '../translate/engine.ts'
@@ -510,6 +511,8 @@ export interface BrowserPlusInjected {
   refreshAllViewportSizes(): void
   /** Effective key labels from the shortcuts catalog, when served (tooltips and menu entries). */
   navShortcut?(id: string): { readonly keys: readonly string[]; readonly aria?: string } | undefined
+  /** Live global bookmark face (plan-015 T50); the apply scope owns the store. */
+  bookmarks: BrowserPlusBookmarksFace
 }
 
 /**
@@ -521,7 +524,8 @@ export interface BrowserPlusInjected {
  * @returns tab callbacks.
  */
 export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusStore>, createPage: BrowserPlusPageFactory,
-  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }): BrowserPlusInjected {
+  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }, bookmarks?: BrowserPlusBookmarksFace): BrowserPlusInjected {
+  const bookmarksFace: BrowserPlusBookmarksFace = bookmarks ?? { getSnapshot: () => ({ items: [] }), subscribe: () => () => {}, add: () => {}, remove: () => {}, clear: () => {} }
   let currentActions = actions
   const controllers = new Map<TabId, {
     readonly signal: AbortSignal
@@ -579,5 +583,6 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     setViewportSize: (id, width, height) => { controller(id)?.setViewportSize(width, height) },
     refreshViewportSizes: (id) => { controller(id)?.refreshViewportSizes() },
     refreshAllViewportSizes: () => { for (const { controller } of controllers.values()) controller.refreshViewportSizes() },
+    bookmarks: bookmarksFace,
   }
 }

@@ -2,7 +2,7 @@
 // external — official seven controls minus the iframe-only sandbox toggle),
 // unknown-address state, failure/error strips, restore overlay, and the
 // viewport container the guest mounts into. Styles via ADR-011 styles module.
-import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   Button,
@@ -25,7 +25,7 @@ import type { BrowserPlusKey } from '../locales.ts'
 import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
-import { IconMonitor, IconSmartphone, IconTablet } from './device-icons.tsx'
+import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled } from './device-icons.tsx'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
 
@@ -57,7 +57,7 @@ type ChromeFaceProps = Omit<BrowserPlusInjected, 'keyedHooks'>
     readonly useBrowserState: (key: string) => BrowserPlusControllerState | undefined
   }
 
-function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, setViewportMode, onContextMenu, navShortcut, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
+function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggleTranslate, restoreOriginal, setViewportMode, onContextMenu, navShortcut, bookmarks, useBrowserState, useTabInfo, useStore, t, actions }: ChromeFaceProps): ReactNode {
   const { tab } = useTabInfo()
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
@@ -75,6 +75,14 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   // T49 seam: the T20 recovery effect parks its neutralizer here so the submit
   // handler (a different closure) can release the caret and stop retries.
   const addressReleaseRef = useRef<{ input: HTMLInputElement; release: () => void } | undefined>(undefined)
+  // Arrow wrappers (E-8 discipline) over the LIVE face — a captured snapshot
+  // would stale across tabs (BL-1 class).
+  const bookmarkList = useSyncExternalStore(
+    (onStoreChange) => bookmarks.subscribe(onStoreChange),
+    () => bookmarks.getSnapshot(),
+  ).items
+  const currentUrl = target?.url
+  const bookmarked = currentUrl !== undefined && bookmarkList.some(item => item.url === currentUrl)
   const viewport = state?.viewport
   const viewportIconOf = (mode: BrowserPlusViewportMode | undefined) => mode === 'mobile'
     ? <IconSmartphone />
@@ -178,6 +186,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
     ...(translation === undefined ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
+    bookmarks: bookmarkList.map(item => ({ url: item.url, title: item.title })),
     shortcuts: {
       back: navShortcut?.('browserPlus.nav.back'),
       forward: navShortcut?.('browserPlus.nav.forward'),
@@ -193,6 +202,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     else if (id === 'translate') toggleTranslate(tab.id)
     else if (id === 'restoreOriginal') restoreOriginal(tab.id)
     else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
+    else if (id === 'clear') bookmarks.clear()
+    else if (id.startsWith('bm:')) {
+      const bookmark = bookmarkList[Number(id.slice('bm:'.length))]
+      if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
+    }
   }
 
   return (
@@ -224,6 +238,16 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
             onChange={(event) => { setEdit({ revision: state?.addressRevision ?? 0, value: event.currentTarget.value }) }}
           />
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
+          <button type="button" className={css.addressStar} aria-label={t(bookmarked ? 'bookmark.remove' : 'bookmark.add')}
+            data-bookmarked={bookmarked ? 'true' : undefined}
+            disabled={currentUrl === undefined}
+            onClick={() => {
+              if (currentUrl === undefined) return
+              if (bookmarked) bookmarks.remove(currentUrl)
+              else bookmarks.add(currentUrl, target?.title ?? currentUrl)
+            }}>
+            {bookmarked ? <IconStarFilled /> : <IconStarOutline />}
+          </button>
           <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
         </div>
         <Tooltip label={t('toolbar.viewport.hint', { current: viewportModeLabel(viewport?.mode), next: viewportModeLabel(nextViewportMode(viewport?.mode ?? 'free')) })}

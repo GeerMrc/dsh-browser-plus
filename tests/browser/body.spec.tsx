@@ -12,10 +12,12 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Tooltip: (props: { children?: unknown; label?: unknown; shortcutKeys?: readonly string[] }) => (
     <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
   ),
-  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; shortcut?: { keys: readonly string[] } }[]; selectedId?: string; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
+  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; danger?: boolean; shortcut?: { keys: readonly string[] }; submenu?: readonly { id: string; label: unknown; disabled?: boolean; danger?: boolean }[] }[]; selectedId?: string; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
     props.open
-      ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) =>
-          <button key={item.id} role="menuitem" aria-label={item.id} data-selected={props.selectedId === item.id ? 'true' : undefined} disabled={item.disabled} onClick={() => { props.onSelect?.(item.id) }}>{String(item.label)}{item.shortcut === undefined ? '' : `·${item.shortcut.keys.join('')}`}</button>)}</div>
+      ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) => [
+          <button key={item.id} role="menuitem" aria-label={item.id} data-selected={props.selectedId === item.id ? 'true' : undefined} data-danger={item.danger ? 'true' : undefined} disabled={item.disabled} onClick={() => { if (item.submenu === undefined) props.onSelect?.(item.id) }}>{String(item.label)}{item.shortcut === undefined ? '' : `·${item.shortcut.keys.join('')}`}</button>,
+          ...(item.submenu ?? []).map(child => <button key={`${item.id}:${child.id}`} role="menuitem" aria-label={`${item.id}:${child.id}`} data-danger={child.danger ? 'true' : undefined} disabled={child.disabled} onClick={() => { props.onSelect?.(child.id) }}>{String(child.label)}</button>),
+        ].flat())}</div>
       : null,
   IconChevronLeftOutlineRegular: () => null,
   IconChevronRightOutlineRegular: () => null,
@@ -41,6 +43,26 @@ function makeTab(params?: { url: string }) {
     title: 'Browser',
     refreshShortcut: undefined,
     actions: { openTab: vi.fn(), bindCommands: vi.fn(() => () => {}) },
+  }
+}
+
+interface BookmarksFaceLike {
+  getSnapshot: () => { items: readonly { url: string; title: string; addedAt: number }[] }
+  subscribe: (listener: () => void) => () => void
+  add: ReturnType<typeof vi.fn>
+  remove: ReturnType<typeof vi.fn>
+  clear: ReturnType<typeof vi.fn>
+}
+// Snapshot must be a CACHED reference — useSyncExternalStore loops on fresh
+// objects (the ConfigForm lesson in this very file).
+const makeBookmarksFace = (items: readonly { url: string; title: string; addedAt: number }[] = []): BookmarksFaceLike => {
+  const snapshot = { items }
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    add: vi.fn(),
+    remove: vi.fn(),
+    clear: vi.fn(),
   }
 }
 
@@ -70,6 +92,7 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     setViewportSize: vi.fn(),
     refreshViewportSizes: vi.fn(),
     refreshAllViewportSizes: vi.fn(),
+    bookmarks: makeBookmarksFace(),
   }
   const props = {
     ...injected,
@@ -487,5 +510,52 @@ describe('address focus release on submit (plan-015 T49)', () => {
     renderBody()
     const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
     expect(document.activeElement).toBe(input) // T20 recovery landed
+  })
+})
+
+describe('bookmarks: star + submenu (plan-015 T50)', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const renderWith = (state: State, items: readonly { url: string; title: string; addedAt: number }[]) => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false }, ...state })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace(items)
+    const output = render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return { props: made.props as unknown as { bookmarks: BookmarksFaceLike; onContextMenu: ReturnType<typeof vi.fn> }, output }
+  }
+
+  it('shows an unbookmarked star for an unlisted URL; clicking adds with the frame title', () => {
+    const { props } = renderWith({}, [])
+    const star = screen.getByRole('button', { name: 'bookmark.add' })
+    expect(star.getAttribute('data-bookmarked')).toBeNull()
+    fireEvent.click(star)
+    expect(props.bookmarks.add).toHaveBeenCalledWith('https://a.example/', 'A Example')
+  })
+
+  it('a listed URL shows the filled star; clicking removes', () => {
+    const { props } = renderWith({}, [{ url: 'https://a.example/', title: 'A Example', addedAt: 1 }])
+    const star = screen.getByRole('button', { name: 'bookmark.remove' })
+    expect(star.getAttribute('data-bookmarked')).toBe('true')
+    fireEvent.click(star)
+    expect(props.bookmarks.remove).toHaveBeenCalledWith('https://a.example/')
+  })
+
+  it('the context menu lists bookmarks in a submenu; selecting navigates; clear-all is danger', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([{ url: 'https://b.example/', title: 'B Site', addedAt: 2 }])
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
+    const entry = screen.getByRole('menuitem', { name: 'bookmarks' })
+    expect(entry).not.toBeNull()
+    const item = screen.getByRole('menuitem', { name: 'bookmarks:bm:0' })
+    expect(item.textContent).toContain('B Site')
+    fireEvent.click(item)
+    expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://b.example/')
+    act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
+    const clear = screen.getByRole('menuitem', { name: 'bookmarks:clear' })
+    expect(clear.getAttribute('data-danger')).toBe('true')
+    fireEvent.click(clear)
+    expect((made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks.clear).toHaveBeenCalledTimes(1)
   })
 })

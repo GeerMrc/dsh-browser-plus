@@ -34,7 +34,7 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
 }
 
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */
-export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal'
+export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.bookmarks.clear'
 
 /** Translate face for menu labels; the params argument carries the target language. */
 export type BrowserPlusMenuTranslate = (key: BrowserPlusMenuKey, params?: Record<string, string>) => string
@@ -55,6 +55,8 @@ export interface BrowserPlusMenuState {
   }
   /** Effective key labels per entry id, when the shortcuts catalog serves them. */
   readonly shortcuts?: Readonly<Record<'back' | 'forward' | 'reload' | 'translate', { readonly keys: readonly string[]; readonly aria?: string } | undefined>>
+  /** Global bookmarks (plan-015 T50): absent surfaces hide the submenu. */
+  readonly bookmarks?: readonly { readonly url: string; readonly title: string }[]
 }
 
 /**
@@ -84,7 +86,18 @@ export function buildBrowserPlusMenuEntries(t: BrowserPlusMenuTranslate, state: 
       ...(shortcut('translate') === undefined ? {} : { shortcut: shortcut('translate') }),
     }]
   })()
+  const bookmarksEntry = state.bookmarks === undefined ? [] : [{
+    id: 'bookmarks',
+    label: t('menu.bookmarks'),
+    // submenu is MenuItem[] in the primitives contract — separators are
+    // top-level only; the danger styling separates clear from the list.
+    submenu: [
+      ...state.bookmarks.map((bookmark, index) => ({ id: `bm:${String(index)}`, label: `${bookmark.title} — ${bookmark.url}` })),
+      { id: 'clear', label: t('menu.bookmarks.clear'), danger: true },
+    ],
+  }]
   return [
+    ...bookmarksEntry,
     { id: 'back', label: t('back'), disabled: !state.canGoBack, ...(shortcut('back') === undefined ? {} : { shortcut: shortcut('back') }) },
     { id: 'forward', label: t('forward'), disabled: !state.canGoForward, ...(shortcut('forward') === undefined ? {} : { shortcut: shortcut('forward') }) },
     { id: 'reload', label: t('reload'), disabled: !state.hasTarget, ...(shortcut('reload') === undefined ? {} : { shortcut: shortcut('reload') }) },

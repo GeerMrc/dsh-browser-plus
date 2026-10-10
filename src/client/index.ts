@@ -22,6 +22,7 @@ import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
 import { resolveTranslateSettings, type BrowserPlusTranslateConfigView } from './translate/settings.ts'
 import { createViewportSizesWatcher, DEFAULT_VIEWPORT_SIZES } from './browser/viewport.ts'
+import { createBrowserPlusBookmarksStore, type BrowserPlusBookmarksFace } from './bookmarks.ts'
 import { flattenModelCatalogOptions, type ModelCatalogWire } from './translate/model-catalog.ts'
 import { createElectronPlusPage } from './electron/pages.ts'
 import { browserPlusWorkspace } from './electron/workspace.ts'
@@ -45,6 +46,17 @@ export function apply(ctx: Context): void {
   const navRegistry = new Map<string, BrowserPlusInjected>()
   const navShortcutStore = createSnapshotStore<Record<string, BrowserPlusShortcutLabel>>({})
   registerBrowserPlusShortcuts(ctx, t, navRegistry, navShortcutStore)
+  // T50: the GLOBAL bookmark store lives at apply scope (root persistence key,
+  // cross-session) and reaches tabs as a LIVE face through the inject seam —
+  // a captured snapshot would stale across tabs (the BL-1 value-capture class).
+  const bookmarksStore = createBrowserPlusBookmarksStore().create()
+  const bookmarksFace: BrowserPlusBookmarksFace = {
+    getSnapshot: (): ReturnType<typeof bookmarksStore.getSnapshot> => bookmarksStore.getSnapshot(),
+    subscribe: (listener) => bookmarksStore.subscribe(listener),
+    add: (url, title) => { bookmarksStore.actions.add(url, title) },
+    remove: (url) => { bookmarksStore.actions.remove(url) },
+    clear: () => { bookmarksStore.actions.clear() },
+  }
   // T30: the translation Remote mounts lazily; the gate feeds the P3 engine.
   const translate = createTranslateGate()
   mountBrowserPlusTranslate(ctx, translate.setFace)
@@ -113,7 +125,7 @@ export function apply(ctx: Context): void {
           // Delegating wrapper, never the variable itself: controllers created
           // before the settings form ever serves must still see later sizes
           // (stage-4 BL-1 — the same value-capture staleness class as R6b).
-          () => servedViewport()),
+          () => servedViewport(), bookmarksFace),
         { navShortcut: (id: string) => navShortcutStore.getSnapshot()[id] })
         navRegistry.set(sessionId, controller)
         return controller
