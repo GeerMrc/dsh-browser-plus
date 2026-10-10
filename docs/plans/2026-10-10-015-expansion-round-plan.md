@@ -22,6 +22,11 @@
 - 回滚物三重：① tag（源码级）；② beta.1 tgz（仓库根，历轮同置）；③ 治理文档记录锚点与回滚步骤（`dsh plugin --profile desktop add <beta.1 tgz>` 即恢复；E-1 版本纪律满足）。
 - 收尾补登（CHANGELOG beta.1 条目 + STATUS 锚点标注）。
 
+## 阶段 0/0.5 执行结果（回填）
+
+- **T49（d790bf1）**：submit 路径释放光标与全选高亮（T20 pending 重试经 ref 停靠的 neutralizer 一并中和；空白 tab 初聚焦行为不变钉住）；338/338 六门绿。
+- **归档锚点（2026-10-10）**：`0.1.0-beta.1` 装版（cmp 三态合一+冒烟+重启存活）+ **git tag `v0.1.0-beta.1`**（本仓首个 tag）+ tgz 同置仓库根。**回滚操作**：`/Applications/DeepSeek\ Harness.app/Contents/Resources/runtime/cli/bin/dsh plugin --profile desktop add /Volumes/IPFSJK/Zcode/dsh-browser-plus/dsh-browser-plus-0.1.0-beta.1.tgz`（semver beta>alpha.26 满足 E-1 版本纪律，pnpm file: 判定更新）；源码级回滚 `git reset --hard v0.1.0-beta.1`。
+
 ## 阶段 1+：五项新功能（逐一 TDD）
 
 ### T50 收藏夹 MVP（Min 浏览器扁平模型先例）
