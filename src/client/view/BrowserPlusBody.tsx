@@ -72,6 +72,9 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
   const addressRef = useRef<HTMLInputElement>(null)
   const [menuPoint, setMenuPoint] = useState<BrowserPlusHostPoint | undefined>(undefined)
+  // T49 seam: the T20 recovery effect parks its neutralizer here so the submit
+  // handler (a different closure) can release the caret and stop retries.
+  const addressReleaseRef = useRef<{ input: HTMLInputElement; release: () => void } | undefined>(undefined)
   const viewport = state?.viewport
   const viewportIconOf = (mode: BrowserPlusViewportMode | undefined) => mode === 'mobile'
     ? <IconSmartphone />
@@ -96,10 +99,14 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     const input = addressRef.current
     if (input === null) return
     let landed = false
+    // T49: a user-initiated address submit releases the caret for good —
+    // pending recovery attempts must not steal it back.
+    let released = false
+    addressReleaseRef.current = { input, release: (): void => { released = true } }
     input.focus()
     input.select()
     const attempt = (): void => {
-      if (landed || !input.isConnected) return
+      if (landed || released || !input.isConnected) return
       input.focus()
       if (document.activeElement === input) landed = true
     }
@@ -115,6 +122,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
       for (const id of timers) window.clearTimeout(id)
       for (const id of frames) cancelAnimationFrame(id)
       document.removeEventListener('pointerdown', userTakesOver, { capture: true })
+      addressReleaseRef.current = undefined
     }
   }, [])
 
@@ -153,7 +161,19 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     : t('toolbar.translate.off', { language: languageLabel(translation?.target) })
   const failure = state?.addressFailure
   const error = frame.error
-  const submit = (event: FormEvent): void => { event.preventDefault(); loadUrl(tab.id, draft) }
+  const submit = (event: FormEvent): void => {
+    event.preventDefault()
+    // T49: release the caret/selection on submit; Chromium-style focus
+    // handoff to the page (best-effort element focus — desktop keyboard
+    // routing targets the webview dataset regardless of DOM focus).
+    const held = addressReleaseRef.current
+    if (held !== undefined && document.activeElement === held.input) {
+      held.release()
+      held.input.blur()
+      ;(document.getElementById(viewportId)?.firstElementChild as HTMLElement | null)?.focus?.()
+    }
+    loadUrl(tab.id, draft)
+  }
   const menuEntries = buildBrowserPlusMenuEntries(t, {
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,

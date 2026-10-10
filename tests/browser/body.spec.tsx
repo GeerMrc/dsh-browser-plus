@@ -457,3 +457,35 @@ describe('viewport mode click-cycle button (plan-012 T44)', () => {
     expect(wrapper?.getAttribute('data-tooltip-shortcut')).toBe('⌘⌥M') // tooltip mock joins the fixture keys
   })
 })
+
+describe('address focus release on submit (plan-015 T49)', () => {
+  const renderBody = (stateOverrides: State = {}) => {
+    const made = makeProps(stateOverrides)
+    const output = render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return { props: made.props, output }
+  }
+
+  it('submitting an address releases the caret and selection from the input', () => {
+    vi.useFakeTimers()
+    try {
+      renderBody({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https' as const, url: 'https://a.example/', title: 'a' }, address: 'observed' as const, loading: false } })
+      const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+      input.focus()
+      input.select()
+      expect(document.activeElement).toBe(input)
+      fireEvent.submit(input.closest('form')!)
+      expect(document.activeElement).not.toBe(input) // caret released
+      // the T20 pending recovery stays neutralized after the release
+      act(() => { vi.advanceTimersByTime(200) })
+      expect(document.activeElement).not.toBe(input)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the blank-tab initial focus behavior is unchanged (no submit, no release)', () => {
+    renderBody()
+    const input = screen.getByLabelText('address.placeholder') as HTMLInputElement
+    expect(document.activeElement).toBe(input) // T20 recovery landed
+  })
+})
