@@ -34,7 +34,7 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
 }
 
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */
-export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.bookmarks.clear' | 'menu.clearSiteData' | 'menu.newIsolatedTab'
+export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.clearSiteData' | 'menu.newIsolatedTab'
 
 /** Translate face for menu labels; the params argument carries the target language. */
 export type BrowserPlusMenuTranslate = (key: BrowserPlusMenuKey, params?: Record<string, string>) => string
@@ -55,8 +55,8 @@ export interface BrowserPlusMenuState {
   }
   /** Effective key labels per entry id, when the shortcuts catalog serves them. */
   readonly shortcuts?: Readonly<Record<'back' | 'forward' | 'reload' | 'translate', { readonly keys: readonly string[]; readonly aria?: string } | undefined>>
-  /** Global bookmarks (plan-015 T50): absent surfaces hide the submenu. */
-  readonly bookmarks?: readonly { readonly url: string; readonly title: string }[]
+  /** Flattened bookmark rows (plan-016 T56): id-addressed, path-prefixed labels. */
+  readonly bookmarks?: readonly { readonly id: string; readonly label: string; readonly url: string }[]
   /** Site-data clearing is wired (plan-015 T52): absent surfaces hide it. */
   readonly canClearSiteData?: boolean
 }
@@ -93,10 +93,9 @@ export function buildBrowserPlusMenuEntries(t: BrowserPlusMenuTranslate, state: 
     label: t('menu.bookmarks'),
     // submenu is MenuItem[] in the primitives contract — separators are
     // top-level only; the danger styling separates clear from the list.
-    submenu: [
-      ...state.bookmarks.map((bookmark, index) => ({ id: `bm:${String(index)}`, label: `${bookmark.title} — ${bookmark.url}` })),
-      { id: 'clear', label: t('menu.bookmarks.clear'), danger: true },
-    ],
+    // One rendered level (primitive limit): flattened, path-prefixed rows;
+    // destructive management lives in the bookmark manager (T57).
+    submenu: state.bookmarks.map(bookmark => ({ id: bookmark.id, label: bookmark.label })),
   }]
   return [
     ...bookmarksEntry,

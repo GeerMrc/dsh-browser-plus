@@ -26,6 +26,7 @@ import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
 import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled } from './device-icons.tsx'
+import { containsUrl, flattenBookmarks } from '../bookmarks.ts'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
 
@@ -82,12 +83,13 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const addressReleaseRef = useRef<{ input: HTMLInputElement; release: () => void } | undefined>(undefined)
   // Arrow wrappers (E-8 discipline) over the LIVE face — a captured snapshot
   // would stale across tabs (BL-1 class).
-  const bookmarkList = useSyncExternalStore(
+  const bookmarkTree = useSyncExternalStore(
     (onStoreChange) => bookmarks.subscribe(onStoreChange),
     () => bookmarks.getSnapshot(),
-  ).items
+  )
+  const bookmarkRows = flattenBookmarks(bookmarkTree)
   const currentUrl = target?.url
-  const bookmarked = currentUrl !== undefined && bookmarkList.some(item => item.url === currentUrl)
+  const bookmarked = currentUrl !== undefined && containsUrl(bookmarkTree, currentUrl)
   const viewport = state?.viewport
   const viewportIconOf = (mode: BrowserPlusViewportMode | undefined) => mode === 'mobile'
     ? <IconSmartphone />
@@ -191,7 +193,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
     ...(translation === undefined ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
-    bookmarks: bookmarkList.map(item => ({ url: item.url, title: item.title })),
+    bookmarks: bookmarkRows,
     canClearSiteData: true,
     shortcuts: {
       back: navShortcut?.('browserPlus.nav.back'),
@@ -208,11 +210,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     else if (id === 'translate') toggleTranslate(tab.id)
     else if (id === 'restoreOriginal') restoreOriginal(tab.id)
     else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
-    else if (id === 'clear') bookmarks.clear()
     else if (id === 'clearSiteData') clearSiteData(tab.id)
     else if (id === 'newIsolatedTab') tab.actions.openTab('browser', { params: { isolated: true }, revealIfOpened: false })
-    else if (id.startsWith('bm:')) {
-      const bookmark = bookmarkList[Number(id.slice('bm:'.length))]
+    else if (id.startsWith('bm_')) {
+      const bookmark = bookmarkRows.find(row => row.id === id)
       if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
     }
   }
@@ -255,8 +256,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                 disabled={currentUrl === undefined}
                 onClick={() => {
                   if (currentUrl === undefined) return
-                  if (bookmarked) bookmarks.remove(currentUrl)
-                  else bookmarks.add(currentUrl, target?.title ?? currentUrl)
+                  if (bookmarked) {
+                    const hit = bookmarkRows.find(row => row.url === currentUrl)
+                    if (hit !== undefined) bookmarks.removeNode(hit.id)
+                  } else bookmarks.addBookmark('root', currentUrl, target?.title ?? currentUrl)
                 }}>
                 {bookmarked ? <IconStarFilled /> : <IconStarOutline />}
               </button>}

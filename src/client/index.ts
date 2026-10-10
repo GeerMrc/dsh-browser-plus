@@ -50,12 +50,16 @@ export function apply(ctx: Context): void {
   // cross-session) and reaches tabs as a LIVE face through the inject seam —
   // a captured snapshot would stale across tabs (the BL-1 value-capture class).
   const bookmarksStore = createBrowserPlusBookmarksStore().create()
+  bookmarksStore.actions.touch() // force the migrated v2 tree to persist (T56)
   const bookmarksFace: BrowserPlusBookmarksFace = {
     getSnapshot: (): ReturnType<typeof bookmarksStore.getSnapshot> => bookmarksStore.getSnapshot(),
     subscribe: (listener) => bookmarksStore.subscribe(listener),
-    add: (url, title) => { bookmarksStore.actions.add(url, title) },
-    remove: (url) => { bookmarksStore.actions.remove(url) },
-    clear: () => { bookmarksStore.actions.clear() },
+    addBookmark: (parentId, url, title, note) => { bookmarksStore.actions.addBookmark(parentId, url, title, note) },
+    createFolder: (parentId, title) => { bookmarksStore.actions.createFolder(parentId, title) },
+    renameNode: (id, title) => { bookmarksStore.actions.renameNode(id, title) },
+    setNote: (id, note) => { bookmarksStore.actions.setNote(id, note) },
+    removeNode: (id) => { bookmarksStore.actions.removeNode(id) },
+    moveNode: (id, parentId) => { bookmarksStore.actions.moveNode(id, parentId) },
   }
   // T30: the translation Remote mounts lazily; the gate feeds the P3 engine.
   const translate = createTranslateGate()

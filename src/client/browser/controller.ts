@@ -592,7 +592,11 @@ export interface BrowserPlusInjected {
  */
 export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusStore>, createPage: BrowserPlusPageFactory,
   isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }, bookmarks?: BrowserPlusBookmarksFace, pageLanguage?: () => string, isolated?: boolean): BrowserPlusInjected {
-  const bookmarksFace: BrowserPlusBookmarksFace = bookmarks ?? { getSnapshot: () => ({ items: [] }), subscribe: () => () => {}, add: () => {}, remove: () => {}, clear: () => {} }
+  const bookmarksFace: BrowserPlusBookmarksFace = bookmarks ?? {
+    getSnapshot: () => ({ root: { id: 'root', kind: 'folder', title: '', children: [] } }),
+    subscribe: () => () => {},
+    addBookmark: () => {}, createFolder: () => {}, renameNode: () => {}, setNote: () => {}, removeNode: () => {}, moveNode: () => {},
+  }
   let currentActions = actions
   const controllers = new Map<TabId, {
     readonly signal: AbortSignal

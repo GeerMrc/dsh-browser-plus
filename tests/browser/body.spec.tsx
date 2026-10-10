@@ -47,22 +47,29 @@ function makeTab(params?: { url: string }) {
 }
 
 interface BookmarksFaceLike {
-  getSnapshot: () => { items: readonly { url: string; title: string; addedAt: number }[] }
+  getSnapshot: () => { root: { id: string; kind: 'folder'; title: string; children: readonly { id: string; kind: 'folder' | 'bookmark'; title: string; url?: string; note?: string; children?: never[] }[] } }
   subscribe: (listener: () => void) => () => void
-  add: ReturnType<typeof vi.fn>
-  remove: ReturnType<typeof vi.fn>
-  clear: ReturnType<typeof vi.fn>
+  addBookmark: ReturnType<typeof vi.fn>
+  createFolder: ReturnType<typeof vi.fn>
+  renameNode: ReturnType<typeof vi.fn>
+  setNote: ReturnType<typeof vi.fn>
+  removeNode: ReturnType<typeof vi.fn>
+  moveNode: ReturnType<typeof vi.fn>
 }
 // Snapshot must be a CACHED reference — useSyncExternalStore loops on fresh
-// objects (the ConfigForm lesson in this very file).
-const makeBookmarksFace = (items: readonly { url: string; title: string; addedAt: number }[] = []): BookmarksFaceLike => {
-  const snapshot = { items }
+// objects (the ConfigForm lesson in this very file); row ids derive from the
+// url so dispatch lookups stay stable.
+const makeBookmarksFace = (items: readonly { url: string; title: string; addedAt?: number }[] = []): BookmarksFaceLike => {
+  const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: items.map(item => ({ id: `bm_${item.url}`, kind: 'bookmark' as const, title: item.title, url: item.url })) } }
   return {
     getSnapshot: () => snapshot,
     subscribe: () => () => {},
-    add: vi.fn(),
-    remove: vi.fn(),
-    clear: vi.fn(),
+    addBookmark: vi.fn(),
+    createFolder: vi.fn(),
+    renameNode: vi.fn(),
+    setNote: vi.fn(),
+    removeNode: vi.fn(),
+    moveNode: vi.fn(),
   }
 }
 
@@ -529,7 +536,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     const star = screen.getByRole('button', { name: 'bookmark.add' })
     expect(star.getAttribute('data-bookmarked')).toBeNull()
     fireEvent.click(star)
-    expect(props.bookmarks.add).toHaveBeenCalledWith('https://a.example/', 'A Example')
+    expect(props.bookmarks.addBookmark).toHaveBeenCalledWith('root', 'https://a.example/', 'A Example')
   })
 
   it('a listed URL shows the filled star; clicking removes', () => {
@@ -538,7 +545,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     const star = screen.getByRole('button', { name: 'bookmark.remove' })
     expect(star.getAttribute('data-bookmarked')).toBe('true')
     fireEvent.click(star)
-    expect(props.bookmarks.remove).toHaveBeenCalledWith('https://a.example/')
+    expect(props.bookmarks.removeNode).toHaveBeenCalledWith('bm_https://a.example/')
   })
 
   it('the context menu lists bookmarks in a submenu; selecting navigates; clear-all is danger', () => {
@@ -551,15 +558,12 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
     const entry = screen.getByRole('menuitem', { name: 'bookmarks' })
     expect(entry).not.toBeNull()
-    const item = screen.getByRole('menuitem', { name: 'bookmarks:bm:0' })
+    const item = screen.getByRole('menuitem', { name: 'bookmarks:bm_https://b.example/' })
     expect(item.textContent).toContain('B Site')
     fireEvent.click(item)
     expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://b.example/')
     act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
-    const clear = screen.getByRole('menuitem', { name: 'bookmarks:clear' })
-    expect(clear.getAttribute('data-danger')).toBe('true')
-    fireEvent.click(clear)
-    expect((made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks.clear).toHaveBeenCalledTimes(1)
+    // clear-all moved to the bookmark manager (T57): the submenu lists rows only
   })
 })
 
