@@ -25,7 +25,7 @@ import type { BrowserPlusKey } from '../locales.ts'
 import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
-import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled } from './device-icons.tsx'
+import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled, IconFolder } from './device-icons.tsx'
 import { containsUrl, flattenBookmarks } from '../bookmarks.ts'
 import { bookmarkDisplayStore } from '../bookmark-display.ts'
 import { BookmarkManager } from './BookmarkManager.tsx'
@@ -76,11 +76,15 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const draft = edit?.revision === (state?.addressRevision ?? 0) ? edit.value : target?.url ?? initialUrl.current ?? ''
   const addressRef = useRef<HTMLInputElement>(null)
   const [menuPoint, setMenuPoint] = useState<BrowserPlusHostPoint | undefined>(undefined)
+  const [menuAlignEnd, setMenuAlign] = useState(false)
   // T54: box-level focusin/focusout mirrors CSS focus-within (an input-level
   // blur would unmount Go mid-click on Win/Linux — the button takes focus on
   // mousedown and the click would land on the star underneath).
   const [addressFocused, setAddressFocused] = useState(false)
+  const goRef = useRef<HTMLButtonElement>(null)
   const [managerOpen, setManagerOpen] = useState(false)
+  const [barFolderId, setBarFolderId] = useState<string | undefined>(undefined)
+  const [barFolderRect, setBarFolderRect] = useState<DOMRect | undefined>(undefined)
   const bookmarkDisplay = useSyncExternalStore(
     (onStoreChange) => bookmarkDisplayStore.subscribe(onStoreChange),
     () => bookmarkDisplayStore.getSnapshot(),
@@ -163,7 +167,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   // visible viewport rect as containment; bp-debug-menu=1 logs both for diagnosis.
   useEffect(() => onContextMenu(tab.id, (point) => {
     const container = document.getElementById(viewportId)
-    const anchored = container === null ? point : clampPointIntoRect(point, container.getBoundingClientRect())
+    const rect = container?.getBoundingClientRect()
+    const anchored = container === null || rect === undefined ? point : clampPointIntoRect(point, rect)
+    // Submenus grow rightward; an anchor in the pane's right half would push
+    // them past the browser pane edge — open toward the pane center instead.
+    setMenuAlign(rect !== undefined && anchored.x > rect.x + rect.width / 2)
     if (window.localStorage.getItem('bp-debug-menu') === '1') console.warn('browser-plus menu anchor raw/clamped', point, anchored)
     setMenuPoint(anchored)
   }), [onContextMenu, tab.id, mountEpoch, viewportId])
@@ -245,8 +253,14 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           </span>
         </Tooltip>
         <div className={css.addressBox}
-          onFocus={() => { setAddressFocused(true) }}
-          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setAddressFocused(false) }}>
+          onFocus={(event) => { if (event.target === addressRef.current) setAddressFocused(true) }}
+          onBlur={(event) => {
+            // Keep the Go slot only while focus moves INTO Go; focusing the
+            // star (or leaving the box) returns the star slot — otherwise the
+            // star's own click would swap the slot to Go mid-press and the
+            // click would land on Go (submit) instead of bookmarking.
+            if (event.relatedTarget !== goRef.current) setAddressFocused(false)
+          }}>
           <input
             ref={addressRef}
             className={[css.address, unknown ? css.addressUnknown : ''].join(' ')}
@@ -258,7 +272,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           />
           {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
           {addressFocused
-            ? <button type="submit" data-slot="go" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
+            ? <button ref={goRef} type="submit" data-slot="go" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
             : <button type="button" data-slot="star" className={css.addressStar} aria-label={t(bookmarked ? 'bookmark.remove' : 'bookmark.add')}
                 data-bookmarked={bookmarked ? 'true' : undefined}
                 disabled={currentUrl === undefined}
@@ -310,14 +324,34 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         </Tooltip>
       </form>
       {bookmarkDisplay === 'bar' ? <div className={css.bookmarkBar} role="toolbar" aria-label={t('menu.bookmarks')}>
-        {bookmarkRows.map(row => <button key={row.id} type="button" className={css.bookmarkBarItem} title={row.label}
-          onClick={() => { loadUrl(tab.id, row.url) }}>{row.label.split(' — ')[0] ?? row.label}</button>)}
+        {(bookmarkTree.root.children ?? []).map(child => child.kind === 'bookmark' && child.url !== undefined
+          ? <button key={child.id} type="button" className={css.bookmarkBarItem} title={child.url}
+              onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{child.title}</button>
+          : <button key={child.id} type="button" className={css.bookmarkBarItem}
+              aria-expanded={barFolderId === child.id}
+              onClick={(event) => {
+                setBarFolderId(barFolderId === child.id ? undefined : child.id)
+                setBarFolderRect(event.currentTarget.getBoundingClientRect())
+              }}><IconFolder /> {child.title}</button>)}
       </div> : null}
-      <BookmarkManager open={managerOpen} onClose={() => { setManagerOpen(false) }} bookmarks={bookmarks} t={t} />
+      {barFolderId !== undefined ? (
+        <Menu open portal autoFocus={false}
+          anchor={<span aria-hidden />}
+          items={bookmarkRows.filter(row => row.label.startsWith(`${bookmarkTree.root.children?.find(c => c.id === barFolderId)?.title ?? ''} /`)).map(row => ({ id: row.id, label: row.label }))}
+          getAnchorRect={barFolderRect === undefined ? undefined : () => new DOMRect(barFolderRect.x, barFolderRect.bottom, 0, 0)}
+          onClose={() => { setBarFolderId(undefined) }}
+          onSelect={(id) => {
+            setBarFolderId(undefined)
+            const bookmark = bookmarkRows.find(row => row.id === id)
+            if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
+          }}
+        />
+      ) : null}
       <Menu
         open={menuPoint !== undefined}
         portal
         autoFocus
+        align={menuAlignEnd ? 'end' : 'start'}
         anchor={<span aria-hidden />}
         items={menuEntries}
         getAnchorRect={menuPoint === undefined ? undefined : () => new DOMRect(menuPoint.x, menuPoint.y, 0, 0)}
@@ -329,6 +363,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         : t('load.failed')}</div>}
       {failure !== undefined && <div className={css.failure} role="alert">{t(`error.${failure}`)}</div>}
       <div className={css.content} aria-busy={frame.loading}>
+        <BookmarkManager open={managerOpen} onClose={() => { setManagerOpen(false) }} bookmarks={bookmarks} t={t} />
         <div id={viewportId}
           className={[css.viewport, viewport !== undefined && viewport.mode !== 'free' ? css.viewportDevice : ''].join(' ')}
           aria-label={t('type.label')}
@@ -354,7 +389,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           <div className={css.start}>{t(target === undefined ? 'start.idle' : 'start.loading')}</div>
         </div>}
       </div>
-      {menuPoint !== undefined && (
+      {(menuPoint !== undefined || barFolderId !== undefined) && (
         // Guest webview pointer events never reach the host DOM, so a Menu's
         // own outside-pointerdown close can never fire for page clicks; this
         // fixed z-auto scrim (rendered after .bp-content, under the z-1100
@@ -362,8 +397,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         <div
           data-bp-menu-scrim=""
           style={{ position: 'fixed', inset: 0 }}
-          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined) }}
-          onWheel={() => { setMenuPoint(undefined) }}
+          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined); setBarFolderId(undefined) }}
+          onWheel={() => { setMenuPoint(undefined); setBarFolderId(undefined) }}
         />
       )}
     </div>

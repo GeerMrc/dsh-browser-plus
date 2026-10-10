@@ -815,3 +815,20 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
   })
 })
 
+describe('user-preference save hints (R9-4)', () => {
+  it('the language and bookmark-display rows show the inline saved hint on commit', async () => {
+    const form = makeForm({ ...defaults } as never)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    expandBoth()
+    fireEvent.change(screen.getByLabelText('settings.user.bookmarkDisplay'), { target: { value: 'bar' } })
+    await act(async () => { await Promise.resolve() })
+    let hint = screen.getByRole('status')
+    expect(hint.textContent).toBe('settings.feedback.saved')
+    expect(hint.closest('h3')?.textContent).toContain('settings.user.bookmarkDisplay')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1600)) })
+    fireEvent.change(screen.getByLabelText('settings.web.language.title'), { target: { value: 'en' } })
+    await act(async () => { await Promise.resolve() })
+    hint = screen.getByRole('status')
+    expect(hint.closest('h3')?.textContent).toContain('settings.web.language.title')
+  })
+})

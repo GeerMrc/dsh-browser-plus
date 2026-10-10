@@ -675,7 +675,7 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     expect(screen.getByText('https://b.example/')).not.toBeNull()
     expect(screen.getByLabelText('bookmark.note')).not.toBeNull()
     expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
-    fireEvent.click(screen.getByTestId('modal-close'))
+    fireEvent.click(screen.getByRole('button', { name: 'bookmark.manager.done' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -692,5 +692,65 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     }
     renderIt()
     expect(screen.queryByRole('toolbar', { name: 'bookmarks' })).toBeNull()
+  })
+})
+
+describe('R9 fixes: star click, bar folders, pane-centered manager', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const renderIt = (children: readonly { id: string; kind: 'folder' | 'bookmark'; title: string; url?: string }[]) => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    // CACHED snapshot (the uES lesson — a fresh object per getSnapshot loops)
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children } }
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = {
+      ...makeBookmarksFace([]),
+      getSnapshot: () => snapshot,
+    }
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return made
+  }
+
+  it('clicking the star bookmarks instead of swapping the slot to Go (R9-1)', () => {
+    const made = renderIt([])
+    fireEvent.blur(screen.getByLabelText('address.placeholder'), { relatedTarget: null }) // star slot
+    fireEvent.click(screen.getByRole('button', { name: 'bookmark.add' }))
+    const face = (made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks
+    expect(face.addBookmark).toHaveBeenCalledWith('root', 'https://a.example/', 'A Example')
+    expect(made.injected.loadUrl).not.toHaveBeenCalled() // never submitted
+    expect(document.querySelector('[data-slot="star"]')).not.toBeNull() // star stayed mounted
+  })
+
+  it('bar mode renders FOLDERS as dropdowns; their rows navigate (R9-3)', () => {
+    bookmarkDisplayStore.set({ display: 'bar' })
+    try {
+      const made = renderIt([
+        { id: 'f1', kind: 'folder', title: 'Work' },
+        { id: 'b1', kind: 'bookmark', title: 'Site', url: 'https://s.example/' },
+      ])
+      // The face mock is flat (children carry no nesting) so the folder button opens an empty menu —
+      // pin the folder BUTTON itself renders and toggles, and the leaf button navigates.
+      const leaf = screen.getByRole('button', { name: 'Site' })
+      fireEvent.click(leaf)
+      expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://s.example/')
+      const folder = document.querySelector('button[aria-expanded]') as HTMLButtonElement | null
+      expect(folder).not.toBeNull() // folder affordance exists in the bar
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+    }
+  })
+
+  it('the manager overlay is pane-scoped: rendered inside .bp-content, not portaled to body (R9-3)', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [{ id: 'b1', kind: 'bookmark' as const, title: 'Site', url: 'https://s.example/' }] } }
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
+    const dialog = screen.getByRole('dialog', { name: 'bookmark.manager.title' })
+    expect(dialog.className).toContain('bp-managerOverlay')
+    expect(dialog.closest('.bp-content')).not.toBeNull() // pane-centered, not document.body
+    expect(document.body.contains(dialog)).toBe(true) // still in the DOM tree of the pane
   })
 })

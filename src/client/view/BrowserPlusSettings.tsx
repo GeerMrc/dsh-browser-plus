@@ -303,7 +303,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
       {userOpen ? <>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.user.bookmarkDisplay')}</h3>
+        <h3 className={css.settingTitle}>{t('settings.user.bookmarkDisplay')}<SaveFeedbackHint feedback={feedback} field="bookmark-display" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.user.bookmarkDisplay')}
@@ -316,7 +316,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section>
     <section className={css.setting}>
       <div>
-        <h3 className={css.settingTitle}>{t('settings.web.language.title')}<InfoHint label={t('settings.web.language.hint')} /></h3>
+        <h3 className={css.settingTitle}>{t('settings.web.language.title')}<InfoHint label={t('settings.web.language.hint')} /><SaveFeedbackHint feedback={feedback} field="web-language" t={t} /></h3>
       </div>
       <div className={css.settingControl}>
         <select className={css.settingSelect} aria-label={t('settings.web.language.title')}
