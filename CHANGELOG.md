@@ -4,6 +4,24 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-10 — Session 06-pre 扩展轮（beta.1 → beta.2 [焦点释放/收藏夹/语言与 UA/站点清除/隔离 Agent 档]）
+
+**新增**
+- T49 地址栏焦点释放（用户点名的优先 bug）：回车提交后光标与全选高亮立即释放（T20 挂起重试经 ref seam 中和；空白 tab 初聚焦不变）；带参建 tab 同享释放
+- **归档锚点 v0.1.0-beta.1**：扩展前稳定候选（tag+tgz+装版三重回滚物；回滚命令见 plan-015 回填）
+- T50 收藏夹（Min 扁平模型）：**全局**存储（root-scope localStorage 跨会话/重启）；地址栏内末尾**常驻星标**（Lucide star 描边/填充双态，点击收藏/取消）；右键「书签」子菜单（title — url 导航 + danger 清除全部）
+- T51 网页语言 + UA 净化：默认 UA **无条件剥除 Electron token**（Google 登录兼容社区路径——Gmail 登录「大概率可用」；不跨重启属内存分区〔上游 R-U1〕）；设置「网页偏好→网页语言」→ 页面 navigator.languages 注入（JS 检测层；http 头/地区属上游 R-U3；同 URL reload 重注入）
+- T52 站点数据清除：右键「清除站点数据」——当前站点 localStorage/IndexedDB/CacheStorage/SW/非 httpOnly cookie 一次清除 + 自动刷新（HTTP 缓存与 httpOnly〔Google 登录 cookie〕不可达——上游 R-U2）
+- T53 隔离 Agent 档：右键「新建隔离标签页（Agent 无痕）」——`agent:` 前缀 workspace key = 宿主独立内存分区（与日常 cookies/存储/账号**结构性互不可见**；automation/验证专用）；标题 ⓐ 角标；重启保留
+- 上游需求单 `docs/upstream-bridge-requests.md`：R-U1 持久分区/R-U2 clearGuestData/R-U3 Accept-Language/R-U4 guest focus（宿主 file:line 锚点）
+
+**治理**
+- plan-015 审核必改 5 吸收；阶段 4 NEEDS REVISION **E1 阻断闭环**（T53 四处接线断裂——「类型存在 ≠ 运行时接通」，组合面无端到端 spec 的经典盲区；端到端用例补齐）+ E2 同 URL reload 丢注入/E3 UA spec 空转（否定断言须先证输入含 X）/E4/E5
+
+**诚实标注（遗留项）**
+- 复验 5 项移交（焦点/星标收藏/语言与登录/清除/隔离档）；上游 4 项待 DSH 反馈；🟢 观察 4 条见 session-06pre
+
+---
 ## 2026-10-10 — 归档锚点 0.1.0-beta.1（扩展轮前稳定候选 + T49 焦点修复）
 
 **新增**

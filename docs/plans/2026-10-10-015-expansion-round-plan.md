@@ -56,6 +56,8 @@
 ## 执行序列
 落盘本计划 → 阶段 2 审核一轮（吸收即 APPROVED）→ T49 → 归档锚点 → T50→T51→T52→T53 逐一 TDD → 阶段 4 独立审核 → 阶段 5 交叉验证 + alpha.27 装版 → 收尾六件套 + 按用户格式汇报（含回滚锚点位置用法、复验清单）。
 
+> 执行结果（阶段 6 回填）：T49（d790bf1）/归档锚点 beta.1（c5bf186+tag）/T50（c626565）/T51（f4c378d）/T52（4bee928）/T53+上游单（12f9bbd）→ 阶段 4 独立审核 **NEEDS REVISION**：E1 阻断（T53 隔离档**仅类型存在**——四处接线断裂〔8 参未传/params.isolated 无读者/createPage 未收/withTabFlags 未并〕，菜单入口建的是普通 tab；单测各自手动注入标志故全绿——**组合无spec 的经典盲区**）+ E2（同 URL reload 丢语言注入〔dedup 无导航重置〕）+ E3（UA 净化 spec 空转〔假 UA 无 Electron token，删实现仍绿〕）+ E4（带 URL 建 tab 无释放 seam）+ E5（cookie path 措辞）→ 全落地（2d0e291；端到端 spec 补齐组合面）→ 356/356 六门绿 → **beta.2** 装版（semver beta.2>beta.1 满足 E-1；cmp 三态合一 + 六特征亲验 + 重启存活）→ 复验 5 项移交用户。
+
 ## 诚实预期
 语言偏好影响 JS 检测层非 http 头（Google 地区仍随 IP）；Gmail 登录「大概率可用」非保证且不跨重启；数据清除不含 HTTP 缓存/httpOnly；隔离档同 workspace 内共享。
 
