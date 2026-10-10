@@ -1,7 +1,7 @@
 /** Settings section body: About, the translation group (enabled/mode/target/provider/key), the page-size group (object + conditional size row), reset. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { Button, IconQuestionOutlineRegular, Input, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChevronDownOutlineRegular, IconQuestionOutlineRegular, Input, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusSettingsInjected } from '../settings.ts'
 import type { BrowserPlusKey } from '../locales.ts'
@@ -192,6 +192,10 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
   const version = typeof __BROWSER_PLUS_VERSION__ === 'string' ? __BROWSER_PLUS_VERSION__ : ''
   const language = (id: string): string => t(`language.${id}` as BrowserPlusKey)
   const [sizeObject, setSizeObject] = useState<'default' | 'mobile' | 'pad'>('default')
+  // T58: websearch-pattern fold cards — per-category state, default collapsed,
+  // content conditionally rendered (no accordion).
+  const [translateOpen, setTranslateOpen] = useState(false)
+  const [userOpen, setUserOpen] = useState(false)
   const viewportNode = snapshot.value?.viewport
   return (<div>
     <section className={css.setting}>
@@ -200,42 +204,12 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <p className={css.settingDesc}>{t('settings.about.description')} {t('settings.version', { version })}</p>
       </div>
     </section>
-    <div>
-    <h2 className={css.settingGroupTitle}>{t('settings.group.web')}</h2>
-    <section className={css.setting}>
-      <div>
-        <h3 className={css.settingTitle}>{t('settings.user.bookmarkDisplay')}</h3>
-      </div>
-      <div className={css.settingControl}>
-        <select className={css.settingSelect} aria-label={t('settings.user.bookmarkDisplay')}
-          value={snapshot.value?.web?.bookmarkDisplay === 'bar' ? 'bar' : 'menu'} disabled={!snapshot.writable}
-          onChange={(event) => { commitOps('bookmark-display', [{ op: 'set', path: ['web', 'bookmarkDisplay'], value: event.currentTarget.value }]) }}>
-          <option value="menu">{t('settings.user.bookmarkDisplay.menu')}</option>
-          <option value="bar">{t('settings.user.bookmarkDisplay.bar')}</option>
-        </select>
-      </div>
-    </section>
-    <section className={css.setting}>
-      <div>
-        <h3 className={css.settingTitle}>{t('settings.web.language.title')}<InfoHint label={t('settings.web.language.hint')} /></h3>
-      </div>
-      <div className={css.settingControl}>
-        <select className={css.settingSelect} aria-label={t('settings.web.language.title')}
-          value={snapshot.value?.web?.language ?? ''} disabled={!snapshot.writable}
-          onChange={(event) => { commitOps('web-language', [{ op: 'set', path: ['web', 'language'], value: event.currentTarget.value }]) }}>
-          <option value="">{t('settings.web.language.auto')}</option>
-          <option value="zh-CN">zh-CN</option>
-          <option value="en">en</option>
-          <option value="ja">ja</option>
-          <option value="ko">ko</option>
-          <option value="fr">fr</option>
-          <option value="de">de</option>
-          <option value="es">es</option>
-          <option value="ru">ru</option>
-        </select>
-      </div>
-    </section>
-    <h2 className={css.settingGroupTitle}>{t('settings.group.translate')}</h2>
+    <section className={css.categoryCard}>
+      <button type="button" className={css.categoryHead} aria-expanded={translateOpen} onClick={() => { setTranslateOpen(value => !value) }}>
+        <span className={css.categoryTitle}>{t('settings.group.translate')}</span>
+        <span className={css.categoryChevron} aria-hidden style={{ transform: translateOpen ? 'rotate(180deg)' : 'none' }}><IconChevronDownOutlineRegular /></span>
+      </button>
+      {translateOpen ? <>
     <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.translate.title')}<InfoHint label={t('settings.translate.description')} /><SaveFeedbackHint feedback={feedback} field="enabled" t={t} /></h3>
@@ -319,10 +293,53 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           onCommitDraft={(draft) => { setTranslateField('deeplKey', draft) }} disabled={!snapshot.writable} />
       </div>
     </section> : null}
-    </div>
-    <div>
-    <h2 className={css.settingGroupTitle}>{t('settings.group.viewport')}
-      <select className={css.settingSelect} aria-label={t('settings.group.viewport')}
+      </> : null}
+    </section>
+    <section className={css.categoryCard}>
+      <button type="button" className={css.categoryHead} aria-expanded={userOpen} onClick={() => { setUserOpen(value => !value) }}>
+        <span className={css.categoryTitle}>{t('settings.group.user')}</span>
+        <span className={css.categoryChevron} aria-hidden style={{ transform: userOpen ? 'rotate(180deg)' : 'none' }}><IconChevronDownOutlineRegular /></span>
+      </button>
+      {userOpen ? <>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.user.bookmarkDisplay')}</h3>
+      </div>
+      <div className={css.settingControl}>
+        <select className={css.settingSelect} aria-label={t('settings.user.bookmarkDisplay')}
+          value={snapshot.value?.web?.bookmarkDisplay === 'bar' ? 'bar' : 'menu'} disabled={!snapshot.writable}
+          onChange={(event) => { commitOps('bookmark-display', [{ op: 'set', path: ['web', 'bookmarkDisplay'], value: event.currentTarget.value }]) }}>
+          <option value="menu">{t('settings.user.bookmarkDisplay.menu')}</option>
+          <option value="bar">{t('settings.user.bookmarkDisplay.bar')}</option>
+        </select>
+      </div>
+    </section>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.web.language.title')}<InfoHint label={t('settings.web.language.hint')} /></h3>
+      </div>
+      <div className={css.settingControl}>
+        <select className={css.settingSelect} aria-label={t('settings.web.language.title')}
+          value={snapshot.value?.web?.language ?? ''} disabled={!snapshot.writable}
+          onChange={(event) => { commitOps('web-language', [{ op: 'set', path: ['web', 'language'], value: event.currentTarget.value }]) }}>
+          <option value="">{t('settings.web.language.auto')}</option>
+          <option value="zh-CN">zh-CN</option>
+          <option value="en">en</option>
+          <option value="ja">ja</option>
+          <option value="ko">ko</option>
+          <option value="fr">fr</option>
+          <option value="de">de</option>
+          <option value="es">es</option>
+          <option value="ru">ru</option>
+        </select>
+      </div>
+    </section>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.viewport.object')}</h3>
+      </div>
+      <div className={css.settingControl}>
+              <select className={css.settingSelect} aria-label={t('settings.group.viewport')}
         value={sizeObject} disabled={!snapshot.writable}
         onChange={(event) => {
           // Ternary parser widened with the union: a stale binary parser here
@@ -334,7 +351,8 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <option value="mobile">{t('toolbar.viewport.mobile')}</option>
         <option value="pad">{t('toolbar.viewport.pad')}</option>
       </select>
-    </h2>
+      </div>
+    </section>
     {/* Conditional branch, not a reused row: switching the object UNMOUNTS the
         current row — its cleanup flushes a pending draft to the right fields
         before the new object's row mounts (a reused row would leak the draft
@@ -361,7 +379,13 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           { op: 'set', path: ['viewport', 'padHeight'], value: height },
         ])
       }} /> : null}
-    </div>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.user.data.title')}<InfoHint label={t('settings.user.data.hint')} /></h3>
+      </div>
+    </section>
+      </> : null}
+    </section>
     <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.reset.title')}<SaveFeedbackHint feedback={feedback} field="reset" t={t} /></h3>
