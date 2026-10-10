@@ -676,22 +676,24 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     return { form, output }
   }
 
-  it('renders the two group titles; translate rows sit under 翻译, size rows under 网页尺寸', () => {
+  it('renders the two group titles; the object dropdown hangs off the 网页尺寸 title row itself', () => {
     renderSection({ viewport: viewportDefaults })
     expect(screen.getByText('settings.group.translate')).not.toBeNull()
     expect(screen.getByText('settings.group.viewport')).not.toBeNull()
+    expect(screen.queryByText('settings.viewport.object')).toBeNull() // the standalone row is gone
+    const sizeTitle = screen.getByText('settings.group.viewport').closest('h2')!
+    expect(sizeTitle.querySelector('select[aria-label="settings.group.viewport"]')).not.toBeNull()
     const translateGroup = screen.getByText('settings.group.translate').parentElement!
     expect(translateGroup.textContent).toContain('settings.translate.title')
     expect(translateGroup.textContent).toContain('settings.translate.provider.title')
-    expect(translateGroup.textContent).not.toContain('settings.viewport.object')
     const sizeGroup = screen.getByText('settings.group.viewport').parentElement!
-    expect(sizeGroup.textContent).toContain('settings.viewport.object')
+    expect(sizeGroup.textContent).toContain('settings.viewport.mobile.title')
     expect(sizeGroup.textContent).not.toContain('settings.translate.title')
   })
 
   it('the object select defaults to mobile and shows only its row; switching to pad swaps the row', () => {
     const { output } = renderSection({ viewport: viewportDefaults })
-    const object = screen.getByLabelText('settings.viewport.object') as HTMLSelectElement
+    const object = screen.getByLabelText('settings.group.viewport') as HTMLSelectElement
     expect(object.value).toBe('mobile')
     let width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     expect(width.value).toBe('390')
@@ -723,7 +725,7 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     fireEvent.change(width, { target: { value: '410' } })
     expect((screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement).value).toBe('410') // staged locally
-    const object = screen.getByLabelText('settings.viewport.object') as HTMLSelectElement
+    const object = screen.getByLabelText('settings.group.viewport') as HTMLSelectElement
     fireEvent.change(object, { target: { value: 'pad' } }) // unmounts the mobile row without a blur
     expect(form.mutate).toHaveBeenLastCalledWith([
       { op: 'set', path: ['viewport', 'mobileWidth'], value: 410 },

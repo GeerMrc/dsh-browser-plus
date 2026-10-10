@@ -287,20 +287,14 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     </section> : null}
     </div>
     <div>
-    <h2 className={css.settingGroupTitle}>{t('settings.group.viewport')}</h2>
-    <section className={css.setting}>
-      <div>
-        <h3 className={css.settingTitle}>{t('settings.viewport.object')}</h3>
-      </div>
-      <div className={css.settingControl}>
-        <select className={css.settingSelect} aria-label={t('settings.viewport.object')}
-          value={sizeObject} disabled={!snapshot.writable}
-          onChange={(event) => { setSizeObject(event.currentTarget.value === 'pad' ? 'pad' : 'mobile') }}>
-          <option value="mobile">{t('toolbar.viewport.mobile')}</option>
-          <option value="pad">{t('toolbar.viewport.pad')}</option>
-        </select>
-      </div>
-    </section>
+    <h2 className={css.settingGroupTitle}>{t('settings.group.viewport')}
+      <select className={css.settingSelect} aria-label={t('settings.group.viewport')}
+        value={sizeObject} disabled={!snapshot.writable}
+        onChange={(event) => { setSizeObject(event.currentTarget.value === 'pad' ? 'pad' : 'mobile') }}>
+        <option value="mobile">{t('toolbar.viewport.mobile')}</option>
+        <option value="pad">{t('toolbar.viewport.pad')}</option>
+      </select>
+    </h2>
     {/* Conditional branch, not a reused row: switching the object UNMOUNTS the
         current row — its cleanup flushes a pending draft to the right fields
         before the new object's row mounts (a reused row would leak the draft

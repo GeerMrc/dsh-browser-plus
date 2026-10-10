@@ -91,3 +91,10 @@ describe('injectBrowserPlusStyles (claimStyles-aligned)', () => {
     expect(tag.textContent).toBe(browserPlusCssText)
   })
 })
+
+  it('R9/plan-013: the group title row centers its control, and number inputs are 56px with centered text', () => {
+    expect(browserPlusCssText).toContain('display:flex;align-items:center}.bp-settingGroupTitle .bp-settingSelect{margin-left:auto}')
+    expect(browserPlusCssText).toContain('.bp-settingGroupTitle .bp-settingSelect{margin-left:auto}')
+    expect(browserPlusCssText).toContain('.bp-settingNumber{width:56px}')
+    expect(browserPlusCssText).toContain('.bp-settingNumber input{text-align:center}')
+  })
