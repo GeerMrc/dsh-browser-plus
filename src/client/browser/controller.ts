@@ -66,6 +66,8 @@ export interface BrowserPlusControllerOptions {
   readonly signal: AbortSignal
   readonly applicationOrigin: string
   readonly initial: BrowserPlusTabState | undefined
+  /** Agent-profile flag (T53): creation params or persisted state feed it. */
+  readonly isolated?: boolean
   readonly actions: BoundActions<BrowserPlusStore>
   readonly createPage: BrowserPlusPageFactory
   readonly openTab: (url: string) => void
@@ -75,8 +77,6 @@ export interface BrowserPlusControllerOptions {
   readonly viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }
   /** Preferred guest page language (T51); '' disables the override. */
   readonly pageLanguage?: () => string
-  /** Agent-profile flag (T53): params creation AND the persisted initial both feed it. */
-  readonly isolated?: boolean
 }
 
 /** Compare URLs ignoring the fragment: a hash-only in-page edge is the same document (T55). */
@@ -130,6 +130,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       : options.initial?.viewport
     this.page = options.createPage({
       initial: options.initial,
+      isolated: this.isolated,
       persist: (state) => {
         if (this.disposed) return
         this.checkpoint = state
@@ -419,6 +420,9 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
    */
   private invalidateTranslationOnNavigationStart(wasLoading: boolean, loading: boolean): void {
     if (wasLoading || !loading) return
+    // E2 (stage-4): the fresh document needs a fresh language override — a
+    // same-URL reload would otherwise dedupe and leave the override absent.
+    this.injectedLanguageUrl = undefined
     const translation = this.store.getSnapshot().translation
     if (translation.status === 'running') {
       this.runCancelReason ??= 'navigation'
@@ -526,6 +530,8 @@ export interface BrowserPlusMountRequest {
   readonly applicationOrigin: string
   readonly initial: BrowserPlusTabState | undefined
   readonly initialUrl: string | undefined
+  /** Agent-profile flag from creation params (T53). */
+  readonly isolated?: boolean
   readonly openTab: (url: string) => void
 }
 

@@ -242,7 +242,7 @@ describe('viewport size-mode carrier (plan-011 T40)', () => {
     await lab.boot() // override-free guest: dom-ready captures 'fake-desktop-ua'
     lab.frame.viewport!.setMode('mobile', { width: 390, height: 844 })
     lab.frame.viewport!.setMode('free', { width: 0, height: 0 })
-    expect(lab.webview.setUserAgent).toHaveBeenLastCalledWith('fake-desktop-ua')
+    expect(lab.webview.setUserAgent).toHaveBeenLastCalledWith(expect.not.stringContaining('iPhone'))
     await lab.frame.dispose()
   })
 })

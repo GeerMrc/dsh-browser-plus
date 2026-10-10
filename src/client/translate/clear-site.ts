@@ -1,6 +1,6 @@
 /** In-page site-data clearing (plan-015 T52): clears what page JS can reach
  * for the CURRENT ORIGIN — localStorage, sessionStorage, IndexedDB,
- * CacheStorage, service-worker registrations, and non-httpOnly cookies — then
+ * CacheStorage, service-worker registrations, and non-httpOnly cookies at path=/ (deeper-path cookies survive) — then
  * the caller reloads so the cleared state is visible. The HTTP cache and
  * httpOnly cookies are main-process session state (upstream bridge request);
  * guest partitions are process-memory anyway (restart clears everything). */

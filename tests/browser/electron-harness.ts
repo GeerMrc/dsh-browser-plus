@@ -19,7 +19,7 @@ export interface FakeWebview extends WebviewElement {
 }
 
 export function createFakeWebview(): FakeWebview {
-  const native = { url: 'about:blank', title: '', loading: false, canGoBack: false, canGoForward: false, userAgent: 'fake-desktop-ua' }
+  const native = { url: 'about:blank', title: '', loading: false, canGoBack: false, canGoForward: false, userAgent: 'Mozilla/5.0 dsh-desktop/1.0 Chrome/126.0.0.0 Electron/31.0.0 Safari/537.36' }
   const base = document.createElement('section')
   const webview = base as unknown as FakeWebview
   Object.assign(webview, {

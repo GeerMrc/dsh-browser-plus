@@ -103,11 +103,19 @@ function makeLanguageLab(language: string) {
     snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
     for (const listener of [...listeners]) listener()
   }
+  const beginNavigation = (): void => {
+    snapshot = { ...snapshot, loading: true }
+    for (const listener of [...listeners]) listener()
+  }
+  const finishNavigation = (url: string): void => {
+    snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+    for (const listener of [...listeners]) listener()
+  }
   const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
   const store = createBrowserPlusStore().create('spec')
   const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, language === '' ? undefined : () => language)
   injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
-  return { injected, channel, frame: { observe }, calls }
+  return { injected, channel, frame: { observe, beginNavigation, finishNavigation }, calls }
 }
 
 describe('viewport mode engine (plan-011 T40)', () => {
@@ -246,6 +254,18 @@ describe('UA sanitization + page language (plan-015 T51)', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(injections()).toBe(2)
     expect(lab.calls.find((code: string) => code.includes("navigator,'language'"))).toContain('zh-CN')
+  })
+
+  it('a same-URL reload re-injects into the fresh document (E2)', async () => {
+    const lab = makeLanguageLab('zh-CN')
+    lab.frame.observe('https://a.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const injections = (): number => lab.calls.filter((code: string) => code.includes("navigator,'language'")).length
+    expect(injections()).toBe(1)
+    lab.frame.beginNavigation()
+    lab.frame.finishNavigation('https://a.example/') // same URL reload
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(injections()).toBe(2)
   })
 
   it('an empty page language never injects', async () => {

@@ -62,6 +62,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const saved = useStore(state => state.byTab[tab.id])
   const initial = useRef<BrowserPlusTabState | undefined>(saved)
   const initialUrl = useRef(tab.navigation.params?.url)
+  const initialIsolated = useRef(tab.navigation.params?.isolated === true)
   const viewportId = useId()
   const [mountEpoch, setMountEpoch] = useState(0)
   const state = useBrowserState(tab.id)
@@ -137,7 +138,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   useLayoutEffect(() => {
     const hide = mount({
       tabId: tab.id, signal: tab.signal, viewportId, applicationOrigin: window.location.origin,
-      initial: initial.current, initialUrl: initialUrl.current,
+      initial: initial.current, initialUrl: initialUrl.current, isolated: initialIsolated.current,
       openTab: (url) => { tab.actions.openTab('browser', { params: { url }, revealIfOpened: false }) },
     })
     setMountEpoch(value => value + 1)

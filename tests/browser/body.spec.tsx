@@ -577,6 +577,15 @@ describe('clear site data menu entry (plan-015 T52)', () => {
 })
 
 describe('new isolated tab entry (plan-015 T53)', () => {
+  it('a tab created with the isolated param mounts its controller under the isolated flag (E1 end-to-end)', () => {
+    const made = makeProps()
+    const tab = { ...makeTab(), navigation: { params: { isolated: true } } }
+    const props = { ...made.props, useTabInfo: () => ({ tab }) }
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const request = (made.props.mount as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as { isolated?: boolean } | undefined
+    expect(request?.isolated).toBe(true)
+  })
+
   it('dispatches openTab with the isolated param', () => {
     const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://example.com/', title: 'Example' } } })
     const listeners: Array<(point: { x: number; y: number }) => void> = []
