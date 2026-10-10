@@ -682,7 +682,9 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(screen.getByText('settings.group.viewport')).not.toBeNull()
     expect(screen.queryByText('settings.viewport.object')).toBeNull() // the standalone row is gone
     const sizeTitle = screen.getByText('settings.group.viewport').closest('h2')!
-    expect(sizeTitle.querySelector('select[aria-label="settings.group.viewport"]')).not.toBeNull()
+    const object = sizeTitle.querySelector('select[aria-label="settings.group.viewport"]') as HTMLSelectElement
+    expect(object).not.toBeNull()
+    fireEvent.change(object, { target: { value: 'mobile' } }) // expand for membership assertions
     const translateGroup = screen.getByText('settings.group.translate').parentElement!
     expect(translateGroup.textContent).toContain('settings.translate.title')
     expect(translateGroup.textContent).toContain('settings.translate.provider.title')
@@ -691,10 +693,14 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(sizeGroup.textContent).not.toContain('settings.translate.title')
   })
 
-  it('the object select defaults to mobile and shows only its row; switching to pad swaps the row', () => {
-    const { output } = renderSection({ viewport: viewportDefaults })
+  it('defaults to 默认 (collapsed, no size row); choosing an object expands only its row (plan-014 T48)', () => {
+    renderSection({ viewport: viewportDefaults })
     const object = screen.getByLabelText('settings.group.viewport') as HTMLSelectElement
-    expect(object.value).toBe('mobile')
+    expect([...object.querySelectorAll('option')].map(option => option.value)).toEqual(['default', 'mobile', 'pad'])
+    expect(object.value).toBe('default')
+    expect(screen.queryByLabelText('settings.viewport.mobile.title w')).toBeNull() // nothing expanded
+    expect(screen.queryByLabelText('settings.viewport.pad.title w')).toBeNull()
+    fireEvent.change(object, { target: { value: 'mobile' } })
     let width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     expect(width.value).toBe('390')
     expect(screen.queryByLabelText('settings.viewport.pad.title w')).toBeNull()
@@ -702,11 +708,25 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     width = screen.getByLabelText('settings.viewport.pad.title w') as HTMLInputElement
     expect(width.value).toBe('820')
     expect(screen.queryByLabelText('settings.viewport.mobile.title w')).toBeNull()
-    void output
+  })
+
+  it('collapsing back to 默认 unmounts the row and still commits a pending draft', () => {
+    const { form } = renderSection({ viewport: viewportDefaults })
+    const object = screen.getByLabelText('settings.group.viewport') as HTMLSelectElement
+    fireEvent.change(object, { target: { value: 'mobile' } })
+    const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
+    fireEvent.change(width, { target: { value: '420' } })
+    fireEvent.change(object, { target: { value: 'default' } }) // collapse without a blur
+    expect(form.mutate).toHaveBeenLastCalledWith([
+      { op: 'set', path: ['viewport', 'mobileWidth'], value: 420 },
+      { op: 'set', path: ['viewport', 'mobileHeight'], value: 844 },
+    ])
+    expect(screen.queryByLabelText('settings.viewport.mobile.title w')).toBeNull()
   })
 
   it('numbers use the coordinated text input (inputMode numeric, narrow class) and commit atomically on blur', () => {
     const { form } = renderSection({ viewport: viewportDefaults })
+    fireEvent.change(screen.getByLabelText('settings.group.viewport') as HTMLSelectElement, { target: { value: 'mobile' } })
     const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     expect(width.getAttribute('inputmode')).toBe('numeric')
     expect(width.getAttribute('type')).toBe('text') // official precedent: no native spinner
@@ -722,6 +742,7 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
 
   it('switching the object away from a row with a pending draft still commits the pair (unmount flush)', () => {
     const { form } = renderSection({ viewport: viewportDefaults })
+    fireEvent.change(screen.getByLabelText('settings.group.viewport') as HTMLSelectElement, { target: { value: 'mobile' } })
     const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     fireEvent.change(width, { target: { value: '410' } })
     expect((screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement).value).toBe('410') // staged locally
@@ -735,6 +756,7 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
 
   it('a committed size row shows the inline saved hint on its own title', async () => {
     renderSection({ viewport: viewportDefaults })
+    fireEvent.change(screen.getByLabelText('settings.group.viewport') as HTMLSelectElement, { target: { value: 'mobile' } })
     const width = screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement
     fireEvent.change(width, { target: { value: '400' } })
     fireEvent.blur(width)

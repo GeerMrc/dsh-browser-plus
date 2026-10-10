@@ -191,7 +191,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
   useEffect(() => { void loadModels().then(loaded => { setModels(loaded) }, () => { setModels([]) }) }, [loadModels])
   const version = typeof __BROWSER_PLUS_VERSION__ === 'string' ? __BROWSER_PLUS_VERSION__ : ''
   const language = (id: string): string => t(`language.${id}` as BrowserPlusKey)
-  const [sizeObject, setSizeObject] = useState<'mobile' | 'pad'>('mobile')
+  const [sizeObject, setSizeObject] = useState<'default' | 'mobile' | 'pad'>('default')
   const viewportNode = snapshot.value?.viewport
   return (<div>
     <section className={css.setting}>
@@ -290,7 +290,13 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
     <h2 className={css.settingGroupTitle}>{t('settings.group.viewport')}
       <select className={css.settingSelect} aria-label={t('settings.group.viewport')}
         value={sizeObject} disabled={!snapshot.writable}
-        onChange={(event) => { setSizeObject(event.currentTarget.value === 'pad' ? 'pad' : 'mobile') }}>
+        onChange={(event) => {
+          // Ternary parser widened with the union: a stale binary parser here
+          // would silently snap the default option back to mobile (stage-2 note).
+          const value = event.currentTarget.value
+          setSizeObject(value === 'mobile' ? 'mobile' : value === 'pad' ? 'pad' : 'default')
+        }}>
+        <option value="default">{t('settings.viewport.default')}</option>
         <option value="mobile">{t('toolbar.viewport.mobile')}</option>
         <option value="pad">{t('toolbar.viewport.pad')}</option>
       </select>
