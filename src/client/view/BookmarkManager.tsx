@@ -20,7 +20,7 @@ interface ManagerProps {
 }
 
 /** One staged text input committing on blur (settings-row rhythm). */
-function StagedText({ value, placeholder, onCommit }: { value: string; placeholder?: string; onCommit: (next: string) => void }): ReactNode {
+function StagedText({ value, placeholder, maxLength, onCommit }: { value: string; placeholder?: string; maxLength?: number; onCommit: (next: string) => void }): ReactNode {
   const [draft, setDraft] = useState<string | undefined>(undefined)
   const ref = useRef({ draft: undefined as string | undefined, value })
   ref.current = { draft, value }
@@ -33,7 +33,7 @@ function StagedText({ value, placeholder, onCommit }: { value: string; placehold
     const held = ref.current.draft
     if (held !== undefined && held !== ref.current.value) onCommit(held)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return <Input className={css.managerInput} aria-label={placeholder} placeholder={placeholder}
+  return <Input className={css.managerInput} aria-label={placeholder} placeholder={placeholder} maxLength={maxLength}
     value={draft ?? value} onBlur={commit}
     onChange={(event) => { setDraft(event.currentTarget.value) }} />
 }
@@ -77,7 +77,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
       rows.push(child.kind === 'folder'
         ? <div key={child.id} className={css.managerRow} style={pad}>
             <IconTool label={t('bookmark.newFolder')} onClick={() => { bookmarks.createFolder(child.id, t('bookmark.newFolder')) }}><IconPlus /></IconTool>
-            <StagedText value={child.title} placeholder={t('bookmark.rename')} onCommit={next => { bookmarks.renameNode(child.id, next) }} />
+            <StagedText value={child.title} placeholder={t('bookmark.rename')} maxLength={10} onCommit={next => { bookmarks.renameNode(child.id, next) }} />
             <IconTool label={t('bookmark.delete')} onClick={() => { bookmarks.removeNode(child.id) }}><IconMinus /></IconTool>
           </div>
         : <div key={child.id} className={css.managerRow} style={pad}>

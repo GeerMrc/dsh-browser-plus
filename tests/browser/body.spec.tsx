@@ -26,8 +26,8 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconRightUpOutlineRegular: () => null,
   IconGlobeOutlineRegular: () => null,
   IconCompactOutlineRegular: () => null,
-  Input: (props: { value?: string; 'aria-label'?: string; placeholder?: string; className?: string; disabled?: boolean; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
-    <input aria-label={props['aria-label']} placeholder={props.placeholder} className={props.className} value={props.value ?? ''} disabled={props.disabled}
+  Input: (props: { value?: string; 'aria-label'?: string; placeholder?: string; className?: string; disabled?: boolean; maxLength?: number; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
+    <input aria-label={props['aria-label']} placeholder={props.placeholder} className={props.className} value={props.value ?? ''} disabled={props.disabled} maxLength={props.maxLength}
       onChange={(event) => { props.onChange?.({ currentTarget: { value: event.currentTarget.value } }) }} onBlur={props.onBlur} />,
   Modal: (props: { open: boolean; title?: string; onClose: () => void; children?: unknown; footer?: unknown }) =>
     props.open
@@ -683,7 +683,7 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     bookmarkDisplayStore.set({ display: 'bar' })
     try {
       const { made } = renderIt()
-      const item = screen.getByRole('button', { name: /B Site/ })
+      const item = screen.getByRole('button', { name: /B Sit/ }) // 5-char short label (R11)
       expect(item.className).toContain('bp-bookmarkBarItem')
       fireEvent.click(item)
       expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://b.example/')
@@ -815,5 +815,55 @@ describe('R10: star picker + bar folder subtree', () => {
     } finally {
       bookmarkDisplayStore.set({ display: 'menu' })
     }
+  })
+})
+
+describe('R11 polish: bar short labels, star-picker scrim, manager input cap', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const renderIt = (children: readonly unknown[]) => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: children as never } }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown }; addBookmark: ReturnType<typeof vi.fn>; removeNode: ReturnType<typeof vi.fn>; moveNode: ReturnType<typeof vi.fn> } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return made
+  }
+
+  it('bar bookmarks show at most 5 characters; hover carries note + full URL', () => {
+    bookmarkDisplayStore.set({ display: 'bar' })
+    try {
+      renderIt([{ id: 'b-long', kind: 'bookmark', title: 'LongTitleHere', url: 'https://long.example/', note: 'team docs' }])
+      const item = screen.getByRole('button', { name: /LongT/ }) as HTMLButtonElement
+      expect(item.textContent).toBe('LongT') // 5 chars max
+      expect(item.title).toContain('team docs') // note first
+      expect(item.title).toContain('https://long.example/') // then the full URL
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+    }
+  })
+
+  it('clicking the page area closes the star picker (scrim; guest clicks never reach host DOM)', () => {
+    renderIt([])
+    fireEvent.blur(screen.getByLabelText('address.placeholder'), { relatedTarget: null })
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'bookmark.add' }))
+    expect(screen.getByRole('menu')).not.toBeNull()
+    const scrim = document.querySelector('[data-bp-menu-scrim]')!
+    expect(scrim).not.toBeNull() // the picker mounts the page-area close surface
+    fireEvent.pointerDown(scrim as HTMLElement)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('folder rename inputs cap at 10 characters (manager)', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [{ id: 'f1', kind: 'folder' as const, title: 'Work', children: [] }] } }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
+    const renames = screen.getAllByLabelText('bookmark.rename') as HTMLInputElement[]
+    expect(renames.length).toBeGreaterThan(0)
+    for (const rename of renames) expect(rename.getAttribute('maxlength')).toBe('10')
   })
 })

@@ -357,8 +357,9 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
       </form>
       {bookmarkDisplay === 'bar' ? <div className={css.bookmarkBar} role="toolbar" aria-label={t('menu.bookmarks')}>
         {(bookmarkTree.root.children ?? []).map(child => child.kind === 'bookmark' && child.url !== undefined
-          ? <button key={child.id} type="button" className={css.bookmarkBarItem} title={child.url}
-              onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{child.title}</button>
+          ? <button key={child.id} type="button" className={css.bookmarkBarItem}
+              title={child.note !== undefined && child.note !== '' ? `${child.note}\n${child.url}` : child.url}
+              onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{child.title.slice(0, 5)}</button>
           : <button key={child.id} type="button" className={css.bookmarkBarItem}
               aria-expanded={barFolderId === child.id}
               onClick={(event) => {
@@ -442,7 +443,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           <div className={css.start}>{t(target === undefined ? 'start.idle' : 'start.loading')}</div>
         </div>}
       </div>
-      {(menuPoint !== undefined || barFolderId !== undefined) && (
+      {(menuPoint !== undefined || barFolderId !== undefined || starPickerRect !== undefined) && (
         // Guest webview pointer events never reach the host DOM, so a Menu's
         // own outside-pointerdown close can never fire for page clicks; this
         // fixed z-auto scrim (rendered after .bp-content, under the z-1100
@@ -450,8 +451,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         <div
           data-bp-menu-scrim=""
           style={{ position: 'fixed', inset: 0 }}
-          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined); setBarFolderId(undefined) }}
-          onWheel={() => { setMenuPoint(undefined); setBarFolderId(undefined) }}
+          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined); setBarFolderId(undefined); setStarPickerRect(undefined) }}
+          onWheel={() => { setMenuPoint(undefined); setBarFolderId(undefined); setStarPickerRect(undefined) }}
         />
       )}
     </div>
