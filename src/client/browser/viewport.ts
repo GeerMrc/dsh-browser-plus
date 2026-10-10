@@ -69,3 +69,13 @@ export function createViewportSizesWatcher(form: FormLike, refresh: () => void):
     refresh()
   })
 }
+
+/**
+ * Strip the Electron token from a raw UA (T51): Google sign-in blocks
+ * embedded-browser UA strings carrying `Electron/x.y.z`; a sanitized plain
+ * Chrome token is the community-verified compatibility path. Unconditional —
+ * no setting toggles it.
+ */
+export function sanitizeElectronUserAgent(userAgent: string): string {
+  return userAgent.replace(/\s*Electron\/[0-9.]+/gu, '')
+}

@@ -23,6 +23,10 @@ export interface BrowserPlusHostConfig {
     /** DeepL API key; plaintext in the profile patch — the settings row warns. */
     deeplKey: string
   }
+  web: {
+    /** Preferred page language injected into guest pages ('' = follow the DSH locale). */
+    language: string
+  }
   viewport: {
     /** Mobile-mode constraint width (T40a default 390 = iPhone 12-15 baseline). */
     mobileWidth: number
@@ -49,6 +53,9 @@ export const Config = z.object({
     provider: z.string().default('auto').volatile(),
     llmModel: z.string().default('').volatile(),
     deeplKey: z.string().default('').volatile(),
+  }),
+  web: z.object({
+    language: z.string().default('').volatile(),
   }),
   viewport: z.object({
     mobileWidth: z.number().min(240).max(4096).default(390).volatile(),

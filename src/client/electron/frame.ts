@@ -3,7 +3,7 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import type { DesktopBrowserBridge, DesktopBrowserLeaseId } from '../../types.ts'
 import type { ElectronPlusPresentation, WebviewElement } from './presentation.ts'
 import { emptyBrowserPlusFrame, type BrowserPlusFrame, type BrowserPlusFrameState, type BrowserPlusPageChannel, type BrowserPlusLoadError } from '../browser/frame.ts'
-import { BROWSER_PLUS_VIEWPORT_UAS, captureDefaultViewportUserAgent, defaultViewportUserAgentOr } from '../browser/viewport.ts'
+import { BROWSER_PLUS_VIEWPORT_UAS, captureDefaultViewportUserAgent, defaultViewportUserAgentOr, sanitizeElectronUserAgent } from '../browser/viewport.ts'
 import type { BrowserPlusPageOptions } from '../browser/page.ts'
 import { browserPlusAddressCheckpoint, currentBrowserPlusTarget } from '../browser/persistence.ts'
 import type { BrowserPlusHostPoint } from '../browser/menu.ts'
@@ -68,7 +68,7 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
       void size // the constraint renders host-side (React viewport div); the carrier only owns the UA
       const element = this.element
       if (element === undefined) return // lazily-created guests pick the mode up via the createElement preset
-      element.setUserAgent(mode === 'free' ? defaultViewportUserAgentOr(globalThis.navigator.userAgent) : BROWSER_PLUS_VIEWPORT_UAS[mode]!)
+      element.setUserAgent(mode === 'free' ? sanitizeElectronUserAgent(defaultViewportUserAgentOr(globalThis.navigator.userAgent)) : BROWSER_PLUS_VIEWPORT_UAS[mode]!)
       if (!this.store.getSnapshot().loading) this.reload()
     },
   }
@@ -200,6 +200,10 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
       // the creation->dom-ready window — a mode UA must never become the
       // "default" (stage-4 SF-2 probe).
       if (presetUserAgent === undefined && !this.guestUserAgentTouched) captureDefaultViewportUserAgent(element.getUserAgent())
+      // T51: the capture stays RAW (the lazy-capture contract), and the first
+      // real navigation leaves with the sanitized UA — about:blank keeps the
+      // raw one, so nothing observes it externally.
+      if (presetUserAgent === undefined) element.setUserAgent(sanitizeElectronUserAgent(element.getUserAgent()))
       this.ready = true
       this.observe(this.store.getSnapshot().address !== 'requested')
       this.loadPending()

@@ -260,3 +260,15 @@ describe('viewport default-UA capture edge guards (plan-011 stage-4 SF-2)', () =
     await lab.frame.dispose()
   })
 })
+
+describe('UA sanitization at dom-ready (plan-015 T51)', () => {
+  it('an override-free guest leaves dom-ready with the Electron token stripped from its live UA', async () => {
+    const lab = makeLab()
+    ;(lab.webview.setUserAgent as unknown as ReturnType<typeof vi.fn>).mockClear()
+    await lab.boot()
+    const calls = (lab.webview.setUserAgent as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))
+    expect(calls.some(ua => ua.includes('Electron'))).toBe(false)
+    expect(lab.webview.reload).not.toHaveBeenCalled() // sanitization is not a reload
+    await lab.frame.dispose()
+  })
+})

@@ -2,12 +2,13 @@
 import { createSnapshotStore, type BoundActions, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
-import type { BrowserPlusFrameState } from './frame.ts'
 import type { BrowserPlusHostPoint } from './menu.ts'
 import type { BrowserPlusPage, BrowserPlusPageFactory } from './page.ts'
+import type { BrowserPlusFrameState, BrowserPlusPageChannel } from './frame.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState, type BrowserPlusTranslateTabFlag, type BrowserPlusViewportTabFlag } from './persistence.ts'
 import { DEFAULT_VIEWPORT_SIZES, type BrowserPlusViewportMode } from './viewport.ts'
 import type { BrowserPlusBookmarksFace } from '../bookmarks.ts'
+import { injectPageLanguage } from '../translate/language-inject.ts'
 import type { BrowserPlusStore } from './store.ts'
 import { parseBrowserAddress, type BrowserPlusAddressFailure, type BrowserPlusTarget } from './url.ts'
 import { BrowserPlusTranslateEngine, type BrowserPlusTranslateFaceLike } from '../translate/engine.ts'
@@ -69,6 +70,8 @@ export interface BrowserPlusControllerOptions {
   readonly translate?: BrowserPlusTranslateDeps
   /** Live viewport size resolver (T42 settings); defaults to the T40a sizes. */
   readonly viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }
+  /** Preferred guest page language (T51); '' disables the override. */
+  readonly pageLanguage?: () => string
 }
 
 /** Compare URLs ignoring the fragment: a hash-only in-page edge is the same document (T55). */
@@ -92,6 +95,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   private translateFlag: BrowserPlusTranslateTabFlag | undefined
   private viewportFlag: BrowserPlusViewportTabFlag | undefined
   private readonly viewportSizes: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }
+  private readonly pageLanguage: (() => string) | undefined
   private translateCancel: AbortController | undefined
   /** Why the current in-flight run was cancelled; per-run, reset with translateCancel. */
   private runCancelReason: 'user' | 'navigation' | undefined
@@ -112,6 +116,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
       : options.initial?.translate
     this.translateDeps = options.translate
     this.viewportSizes = options.viewportSizes ?? (() => DEFAULT_VIEWPORT_SIZES)
+    this.pageLanguage = options.pageLanguage
     // Durable data is untrusted: a tampered persisted mode drops to free.
     this.viewportFlag = options.initial?.viewport !== undefined
       && options.initial.viewport.mode !== 'free' && options.initial.viewport.mode !== 'mobile' && options.initial.viewport.mode !== 'pad'
@@ -139,6 +144,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (this.translateDeps !== undefined && channel !== undefined) {
       this.translateEngine = new BrowserPlusTranslateEngine(channel, this.translateDeps.face)
     }
+    this.pageChannel = channel
     this.store = createSnapshotStore({
       frame: this.page.frame.getSnapshot(),
       restoreTarget: currentBrowserPlusTarget(this.checkpoint), addressFailure: undefined, addressRevision: 0,
@@ -162,6 +168,7 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
         viewport: current.viewport })
       this.invalidateTranslationOnNavigationStart(current.frame.loading, frame.loading)
       this.maybeAutoRetranslate()
+      this.maybeInjectPageLanguage(frame)
     })
     options.signal.addEventListener('abort', this.abort, { once: true })
   }
@@ -397,6 +404,26 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     this.setTranslation({ ...translation, status: 'off', progress: undefined, error: undefined })
   }
 
+  /** T51: after a main-frame document settles, apply the language override
+   * (JS-detection layer; see language-inject.ts for the honest scope). */
+  private maybeInjectPageLanguage(frame: BrowserPlusFrameState): void {
+    const language = this.pageLanguage?.()
+    if (language === undefined || language === '' || this.pageChannel === undefined) return
+    if (frame.loading || frame.target === undefined || frame.address !== 'observed') return
+    const url = frame.target.url
+    if (this.injectedLanguageUrl === url && this.injectedLanguageValue === language) return
+    this.injectedLanguageUrl = url
+    this.injectedLanguageValue = language
+    void injectPageLanguage(this.pageChannel!, language).catch(() => {
+      // The guest may already be gone; the next navigation retries.
+      this.injectedLanguageUrl = undefined
+    })
+  }
+
+  private pageChannel: BrowserPlusPageChannel | undefined
+  private injectedLanguageUrl: string | undefined
+  private injectedLanguageValue: string | undefined
+
   private maybeAutoRetranslate(): void {
     if (this.translateFlag?.enabled !== true) return
     if (this.store.getSnapshot().translation.status === 'running') return
@@ -524,7 +551,7 @@ export interface BrowserPlusInjected {
  * @returns tab callbacks.
  */
 export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusStore>, createPage: BrowserPlusPageFactory,
-  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }, bookmarks?: BrowserPlusBookmarksFace): BrowserPlusInjected {
+  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }, bookmarks?: BrowserPlusBookmarksFace, pageLanguage?: () => string): BrowserPlusInjected {
   const bookmarksFace: BrowserPlusBookmarksFace = bookmarks ?? { getSnapshot: () => ({ items: [] }), subscribe: () => () => {}, add: () => {}, remove: () => {}, clear: () => {} }
   let currentActions = actions
   const controllers = new Map<TabId, {
@@ -545,7 +572,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
           void held.controller.dispose()
         }
         const created = new BrowserPlusController({ ...request, actions: currentActions, createPage,
-          ...(translate === undefined ? {} : { translate }), ...(viewportSizes === undefined ? {} : { viewportSizes }) })
+          ...(translate === undefined ? {} : { translate }), ...(viewportSizes === undefined ? {} : { viewportSizes }), ...(pageLanguage === undefined ? {} : { pageLanguage }) })
         const forget = (): void => {
           controllers.delete(tabId)
           // Plugin unload also aborts occurrences; only layout removal deletes saved navigation.

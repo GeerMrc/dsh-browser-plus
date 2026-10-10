@@ -14,7 +14,7 @@ declare const __BROWSER_PLUS_VERSION__: string | undefined
 const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
 
 /** Rows that can carry a save hint (each translate field, the size rows, the reset row itself). */
-type FeedbackField = (typeof RESET_FIELDS)[number] | 'viewport-mobile' | 'viewport-pad' | 'reset'
+type FeedbackField = (typeof RESET_FIELDS)[number] | 'web-language' | 'viewport-mobile' | 'viewport-pad' | 'reset'
 
 /** Auto-dismiss cadence for the inline save hint (R7, websearch paradigm). */
 const AUTO_CLEAR_FEEDBACK_MS = 1500
@@ -201,6 +201,27 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
       </div>
     </section>
     <div>
+    <h2 className={css.settingGroupTitle}>{t('settings.group.web')}</h2>
+    <section className={css.setting}>
+      <div>
+        <h3 className={css.settingTitle}>{t('settings.web.language.title')}<InfoHint label={t('settings.web.language.hint')} /></h3>
+      </div>
+      <div className={css.settingControl}>
+        <select className={css.settingSelect} aria-label={t('settings.web.language.title')}
+          value={snapshot.value?.web?.language ?? ''} disabled={!snapshot.writable}
+          onChange={(event) => { commitOps('web-language', [{ op: 'set', path: ['web', 'language'], value: event.currentTarget.value }]) }}>
+          <option value="">{t('settings.web.language.auto')}</option>
+          <option value="zh-CN">zh-CN</option>
+          <option value="en">en</option>
+          <option value="ja">ja</option>
+          <option value="ko">ko</option>
+          <option value="fr">fr</option>
+          <option value="de">de</option>
+          <option value="es">es</option>
+          <option value="ru">ru</option>
+        </select>
+      </div>
+    </section>
     <h2 className={css.settingGroupTitle}>{t('settings.group.translate')}</h2>
     <section className={css.setting}>
       <div>
@@ -337,6 +358,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <Button variant="outline" size="sm" disabled={!snapshot.writable} onClick={() => {
           commitOps('reset', [
             ...RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })),
+            { op: 'unset' as const, path: ['web', 'language'] },
             ...VIEWPORT_FIELDS.map(field => ({ op: 'unset' as const, path: ['viewport', field] })),
           ])
         }}>

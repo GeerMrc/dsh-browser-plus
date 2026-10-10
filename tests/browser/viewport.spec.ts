@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import { createBrowserPlusControllers, type BrowserPlusInjected } from '../../src/client/browser/controller.ts'
-import { emptyBrowserPlusFrame, type BrowserPlusFrame } from '../../src/client/browser/frame.ts'
+import { emptyBrowserPlusFrame, type BrowserPlusFrame, type BrowserPlusPageChannel } from '../../src/client/browser/frame.ts'
 import type { BrowserPlusPage, BrowserPlusPageFactory } from '../../src/client/browser/page.ts'
 import { browserPlusAddressCheckpoint, type BrowserPlusTabState } from '../../src/client/browser/persistence.ts'
 import { createBrowserPlusStore } from '../../src/client/browser/store.ts'
@@ -82,6 +82,32 @@ function makeBaseFrame(): BrowserPlusFrame {
     getSnapshot: () => emptyBrowserPlusFrame(),
     subscribe: () => () => {},
   }
+}
+
+/** Minimal lab wiring ONLY the page-language seam (frame + channel + injected). */
+function makeLanguageLab(language: string) {
+  const listeners = new Set<() => void>()
+  let snapshot = emptyBrowserPlusFrame()
+  const calls: string[] = []
+  const channel: BrowserPlusPageChannel = {
+    runInPage: async (code: string): Promise<unknown> => { calls.push(code); return undefined },
+    insertCss: async () => 'k',
+  }
+  const frame: BrowserPlusFrame = {
+    loadUrl: () => {}, goBack: () => {}, goForward: () => {}, reload: () => {}, dispose: async () => {},
+    page: channel,
+    getSnapshot: () => snapshot,
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+  }
+  const observe = (url: string): void => {
+    snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
+    for (const listener of [...listeners]) listener()
+  }
+  const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
+  const store = createBrowserPlusStore().create('spec')
+  const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, language === '' ? undefined : () => language)
+  injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
+  return { injected, channel, frame: { observe }, calls }
 }
 
 describe('viewport mode engine (plan-011 T40)', () => {
@@ -194,5 +220,38 @@ describe('viewport settings watcher (plan-011 T42: instant re-apply)', () => {
     published = { viewport: { mobileWidth: 500, mobileHeight: 844, padWidth: 820, padHeight: 1180 } }
     publish()
     expect(refreshes).toBe(1) // unsubscribed
+  })
+})
+
+describe('UA sanitization + page language (plan-015 T51)', () => {
+  it('sanitizeElectronUserAgent strips the Electron token, keeps the Chrome tokens', async () => {
+    const { sanitizeElectronUserAgent } = await import('../../src/client/browser/viewport.ts')
+    const raw = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) dsh-desktop/1.0 Chrome/126.0.0.0 Electron/31.0.0 Safari/537.36'
+    const sanitized = sanitizeElectronUserAgent(raw)
+    expect(sanitized).not.toContain('Electron')
+    expect(sanitized).toContain('Chrome/126')
+    expect(sanitizeElectronUserAgent('Mozilla/5.0 Chrome/120.0')).toBe('Mozilla/5.0 Chrome/120.0')
+  })
+
+  it('a configured page language injects once per url; re-observing the same url does not re-inject', async () => {
+    const lab = makeLanguageLab('zh-CN')
+    lab.frame.observe('https://a.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const injections = (): number => lab.calls.filter((code: string) => code.includes("navigator,'language'")).length
+    expect(injections()).toBe(1)
+    lab.frame.observe('https://a.example/') // same url: deduped
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(injections()).toBe(1)
+    lab.frame.observe('https://b.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(injections()).toBe(2)
+    expect(lab.calls.find((code: string) => code.includes("navigator,'language'"))).toContain('zh-CN')
+  })
+
+  it('an empty page language never injects', async () => {
+    const lab = makeLanguageLab('')
+    lab.frame.observe('https://a.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.calls.some((code: string) => code.includes("navigator,'language'"))).toBe(false)
   })
 })

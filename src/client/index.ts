@@ -76,8 +76,13 @@ export function apply(ctx: Context): void {
   })
   let stopViewportWatch: (() => void) | undefined
   let servedViewport: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } } = () => DEFAULT_VIEWPORT_SIZES
+  let servedWebLanguage: () => string = () => ''
   registerBrowserPlusSettings(ctx, t, form => {
     servedConfig = () => form.getSnapshot().value?.translate
+    servedWebLanguage = () => {
+      const language = form.getSnapshot().value?.web?.language
+      return language === undefined || language === '' ? '' : language
+    }
     // T42 instant effect: custom sizes are re-read live at every resolution,
     // and a real change fans out to every constrained tab of every session.
     servedViewport = () => {
@@ -125,7 +130,7 @@ export function apply(ctx: Context): void {
           // Delegating wrapper, never the variable itself: controllers created
           // before the settings form ever serves must still see later sizes
           // (stage-4 BL-1 — the same value-capture staleness class as R6b).
-          () => servedViewport(), bookmarksFace),
+          () => servedViewport(), bookmarksFace, () => servedWebLanguage()),
         { navShortcut: (id: string) => navShortcutStore.getSnapshot()[id] })
         navRegistry.set(sessionId, controller)
         return controller
