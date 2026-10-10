@@ -3,7 +3,7 @@
 > 验收契约。三路调研（插件可控面/DSH 宿主边界/社区经验）已完成；三项形态决策经用户确认（五项全做/星标地址栏内末尾常驻/入口式新开隔离 tab）；执行顺序经用户修订（先修 bug→归档→新功能）。
 > 前序：Session 05.7（alpha.26）。
 > 2.5：用户计划模式批准 2026-10-10（修订版）。
-> 计划审核（阶段 2，独立 Agent）：待跑。
+> 计划审核（阶段 2，独立 Agent）：首轮 **NEEDS REVISION** 必改 5（①T49 blur 定位：**仅 submit 路径**（确定性；无守卫的 loading 边沿 blur 会在页面发起的导航中偷走草稿光标）+ 必须中和 T20 恢复的 pending 计时器（released 标志进 attempt 检查——否则键入 submit 在重试窗内被重新聚焦，红例确定失败）；②T50 root-scope store 机制钉死：**store 座不可用**（单注册单 store 且 scope 随 slot 声明固定为 session）——正确路径=apply 作用域 `defineStore({persist:'dsh.browser.plus.bookmarks.v1'}).create()`（navShortcutStore 插件级先例）+ inject face 传**活实例**（uSES 兼容；BL-1 值捕获教训——传快照则 B tab 星标看不到 A tab 新增）；③T51 UA 剥除落点：**不可在 createElement 预设净化 free UA**（会让懒捕获永不触发、默认永 undefined）——正解=捕获保持原始 + dom-ready 捕获后 loadPending 前 setUserAgent(净化值) + defaultViewportUserAgentOr 读时剥除（覆盖 setMode('free') 路径）；剥除定为**无条件**（免设置联动扇出）；④T53 flag 传播：params 仅新鲜创建可达，**重启恢复必须走 BrowserPlusTabState.isolated**（translate/viewport flag 模式：不可信校验读 + withTabFlags 合并）；spec 重启断言只对已导航 tab（无 checkpoint 不持久化任何 flag）；⑤T50 星标几何三事实：input 右 padding 34px 须加宽容纳星标（否则输入文本钻到星下）/addressChanged 覆盖层 right:8px 可能视觉叠星（星标后渲染+背景色）/星标在 form 内必须 type="button"（否则点击提交地址））+ minor 吸收（T51 注入缺口如实改为「首屏早期脚本竞态+子框架不继承」而非 SPA 软导航〔上下文保留 defineProperty 持续〕；T53 入口定为**右键菜单**「新建隔离标签页」〔插件拥有 guide 与自身右键菜单，不碰宿主 tab 条〕；各任务清单内联 i18n/CSS 门检查项）。→ 全部吸收，视为 **APPROVED**。
 
 ## 调研结论（证据在案）
 
