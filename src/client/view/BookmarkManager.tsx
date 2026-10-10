@@ -73,7 +73,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
   const rows: ReactNode[] = []
   const walk = (node: BrowserPlusBookmarkNode, depth: number): void => {
     for (const child of node.children ?? []) {
-      const pad = { paddingLeft: `${String(8 + depth * 16)}px` }
+      const pad = { paddingLeft: `${String(16 + depth * 20)}px` }
       rows.push(child.kind === 'folder'
         ? <div key={child.id} className={css.managerRow} style={pad}>
             <IconTool label={t('bookmark.newFolder')} onClick={() => { bookmarks.createFolder(child.id, t('bookmark.newFolder')) }}><IconPlus /></IconTool>
@@ -99,6 +99,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
     <div className={css.managerPanel}>
       <div className={css.managerHead}>
         <span className={css.managerHeading}>{t('bookmark.manager.title')}</span>
+        <span className={css.managerCount}>{rows.length}</span>
         <IconTool label={t('bookmark.manager.done')} onClick={onClose}><IconClose /></IconTool>
       </div>
       <div className={css.managerBody}>
@@ -106,6 +107,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
       </div>
       <div className={css.managerFoot}>
         <IconTool label={t('bookmark.newFolder')} onClick={() => { bookmarks.createFolder('root', t('bookmark.newFolder')) }}><IconPlus /></IconTool>
+        <span style={{ flex: 1 }} />
         <Button variant="outline" size="sm" onClick={() => { bookmarks.clearAll() }}>{t('menu.bookmarks.clear')}</Button>
       </div>
     </div>

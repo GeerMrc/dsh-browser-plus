@@ -211,6 +211,22 @@ export interface BrowserPlusBookmarksFace {
   clearAll(): void
 }
 
+/** Flatten every folder to a path-prefixed picker row (star save-to picker). */
+export function flattenFolders(state: BrowserPlusBookmarksState): readonly { id: string; label: string }[] {
+  const rows: { id: string; label: string }[] = []
+  const walk = (node: BrowserPlusBookmarkNode, path: string): void => {
+    for (const child of node.children ?? []) {
+      if (child.kind === 'folder') {
+        const label = path === '' ? child.title : `${path} / ${child.title}`
+        rows.push({ id: child.id, label })
+        walk(child, label)
+      }
+    }
+  }
+  walk(state.root, '')
+  return rows
+}
+
 /** Flatten the tree to path-prefixed leaf rows (the Menu primitive renders one submenu level). */
 export function flattenBookmarks(state: BrowserPlusBookmarksState): readonly { id: string; label: string; url: string }[] {
   const rows: { id: string; label: string; url: string }[] = []

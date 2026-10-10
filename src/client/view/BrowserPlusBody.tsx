@@ -26,7 +26,7 @@ import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
 import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled, IconFolder } from './device-icons.tsx'
-import { containsUrl, flattenBookmarks } from '../bookmarks.ts'
+import { containsUrl, flattenBookmarks, flattenFolders, type BrowserPlusBookmarkNode } from '../bookmarks.ts'
 import { bookmarkDisplayStore } from '../bookmark-display.ts'
 import { BookmarkManager } from './BookmarkManager.tsx'
 
@@ -45,6 +45,26 @@ export type BrowserPlusBodyProps = PropsRuntime<'sidebar.right.pane.tab'>
   & PropsStore<BrowserPlusStore>
   & PropsLocale<'browserPlus'>
   & InjectFace<BrowserPlusInjected>
+
+/** One bar-dropdown row set: subtree bookmarks with RELATIVE paths; EMPTY
+ * subfolders stay visible as disabled rows; an all-empty folder shows the
+ * localized empty note — never a blank popup. */
+function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] } | undefined, emptyLabel: string | undefined): readonly { id: string; label: string; disabled?: boolean }[] {
+  const items: { id: string; label: string; disabled?: boolean }[] = []
+  for (const child of folder?.children ?? []) {
+    if (child.kind === 'bookmark' && child.url !== undefined) {
+      items.push({ id: child.id, label: `${child.title} — ${child.url}` })
+    } else if (child.kind === 'folder') {
+      // flatten from this subfolder's children: prefix the subfolder's own
+      // title so nested rows carry their relative path inside the dropdown
+      const rows = flattenBookmarks({ root: { ...child, children: child.children ?? [] } })
+      if (rows.length === 0) items.push({ id: `__empty:${child.id}`, label: child.title, disabled: true })
+      else for (const row of rows) items.push({ id: row.id, label: `${child.title} / ${row.label}` })
+    }
+  }
+  if (items.length === 0) items.push({ id: '__none', label: emptyLabel ?? '—', disabled: true })
+  return items
+}
 
 /** Render the parity chrome (requires an injected carrier face). */
 export function BrowserPlusBody(props: BrowserPlusBodyProps): ReactNode {
@@ -85,6 +105,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const [managerOpen, setManagerOpen] = useState(false)
   const [barFolderId, setBarFolderId] = useState<string | undefined>(undefined)
   const [barFolderRect, setBarFolderRect] = useState<DOMRect | undefined>(undefined)
+  // R10-2: right-clicking the star opens a save-to/move-to folder picker
+  const [starPickerRect, setStarPickerRect] = useState<DOMRect | undefined>(undefined)
   const bookmarkDisplay = useSyncExternalStore(
     (onStoreChange) => bookmarkDisplayStore.subscribe(onStoreChange),
     () => bookmarkDisplayStore.getSnapshot(),
@@ -101,6 +123,12 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const bookmarkRows = flattenBookmarks(bookmarkTree)
   const currentUrl = target?.url
   const bookmarked = currentUrl !== undefined && containsUrl(bookmarkTree, currentUrl)
+  const starPickerItems = (): readonly { id: string; label: string }[] => {
+    const head = bookmarked
+      ? [{ id: '__remove', label: t('bookmark.remove') }, { id: 'root', label: t('bookmark.moveToRoot') }]
+      : [{ id: 'root', label: t('bookmark.saveToRoot') }]
+    return [...head, ...flattenFolders(bookmarkTree).map(folder => ({ id: folder.id, label: `${t('bookmark.saveTo')} ${folder.label}` }))]
+  }
   const viewport = state?.viewport
   const viewportIconOf = (mode: BrowserPlusViewportMode | undefined) => mode === 'mobile'
     ? <IconSmartphone />
@@ -282,6 +310,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                     const hit = bookmarkRows.find(row => row.url === currentUrl)
                     if (hit !== undefined) bookmarks.removeNode(hit.id)
                   } else bookmarks.addBookmark('root', currentUrl, target?.title ?? currentUrl)
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setStarPickerRect(event.currentTarget.getBoundingClientRect())
                 }}>
                 {bookmarked ? <IconStarFilled /> : <IconStarOutline />}
               </button>}
@@ -337,13 +369,34 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
       {barFolderId !== undefined ? (
         <Menu open portal autoFocus={false}
           anchor={<span aria-hidden />}
-          items={bookmarkRows.filter(row => row.label.startsWith(`${bookmarkTree.root.children?.find(c => c.id === barFolderId)?.title ?? ''} /`)).map(row => ({ id: row.id, label: row.label }))}
+          items={barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty'))}
           getAnchorRect={barFolderRect === undefined ? undefined : () => new DOMRect(barFolderRect.x, barFolderRect.bottom, 0, 0)}
           onClose={() => { setBarFolderId(undefined) }}
           onSelect={(id) => {
             setBarFolderId(undefined)
             const bookmark = bookmarkRows.find(row => row.id === id)
             if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
+          }}
+        />
+      ) : null}
+      {starPickerRect !== undefined ? (
+        <Menu open portal autoFocus
+          anchor={<span aria-hidden />}
+          items={starPickerItems()}
+          getAnchorRect={() => new DOMRect(starPickerRect.x, starPickerRect.bottom, 0, 0)}
+          onClose={() => { setStarPickerRect(undefined) }}
+          onSelect={(id) => {
+            setStarPickerRect(undefined)
+            if (currentUrl === undefined) return
+            if (id === '__remove') {
+              const hit = bookmarkRows.find(row => row.url === currentUrl)
+              if (hit !== undefined) bookmarks.removeNode(hit.id)
+              return
+            }
+            if (bookmarked) {
+              const hit = bookmarkRows.find(row => row.url === currentUrl)
+              if (hit !== undefined) bookmarks.moveNode(hit.id, id)
+            } else bookmarks.addBookmark(id, currentUrl, target?.title ?? currentUrl)
           }}
         />
       ) : null}

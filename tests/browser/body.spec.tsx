@@ -700,7 +700,7 @@ describe('R9 fixes: star click, bar folders, pane-centered manager', () => {
   const renderIt = (children: readonly { id: string; kind: 'folder' | 'bookmark'; title: string; url?: string }[]) => {
     const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
     // CACHED snapshot (the uES lesson — a fresh object per getSnapshot loops)
-    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children } }
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: children as never } }
     ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = {
       ...makeBookmarksFace([]),
       getSnapshot: () => snapshot,
@@ -741,7 +741,7 @@ describe('R9 fixes: star click, bar folders, pane-centered manager', () => {
   it('the manager overlay is pane-scoped: rendered inside .bp-content, not portaled to body (R9-3)', () => {
     const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
     const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [{ id: 'b1', kind: 'bookmark' as const, title: 'Site', url: 'https://s.example/' }] } }
-    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } ; addBookmark: ReturnType<typeof vi.fn>; removeNode: ReturnType<typeof vi.fn>; moveNode: ReturnType<typeof vi.fn> } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
     const listeners: Array<(point: { x: number; y: number }) => void> = []
     ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
       (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
@@ -752,5 +752,68 @@ describe('R9 fixes: star click, bar folders, pane-centered manager', () => {
     expect(dialog.className).toContain('bp-managerOverlay')
     expect(dialog.closest('.bp-content')).not.toBeNull() // pane-centered, not document.body
     expect(document.body.contains(dialog)).toBe(true) // still in the DOM tree of the pane
+  })
+})
+
+describe('R10: star picker + bar folder subtree', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  interface NodeLike { id: string; kind: 'folder' | 'bookmark'; title: string; url?: string; note?: string }
+  const renderIt = (children: readonly unknown[]) => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: children as never } }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } ; addBookmark: ReturnType<typeof vi.fn>; removeNode: ReturnType<typeof vi.fn>; moveNode: ReturnType<typeof vi.fn> } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    return made
+  }
+  const TREE = [
+    { id: 'f-work', kind: 'folder' as const, title: 'Work', children: [
+      { id: 'f-ai', kind: 'folder' as const, title: 'AI-HF', children: [
+        { id: 'b-deep', kind: 'bookmark' as const, title: 'Deep', url: 'https://deep.example/' },
+      ] },
+      { id: 'f-empty', kind: 'folder' as const, title: 'Empty', children: [] as unknown[] },
+    ] },
+    { id: 'b-site', kind: 'bookmark' as const, title: 'Site', url: 'https://s.example/' },
+  ]
+
+  it('right-clicking the star opens the folder picker; choosing a folder saves into it', () => {
+    const made = renderIt(TREE)
+    fireEvent.blur(screen.getByLabelText('address.placeholder'), { relatedTarget: null })
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'bookmark.add' }))
+    const menu = screen.getByRole('menu')
+    void menu
+    expect(screen.getByRole('menuitem', { name: 'root' })).not.toBeNull() // save-to-top head (mock aria = id)
+    const ai = screen.getByRole('menuitem', { name: 'f-ai' }) // folder row (id-addressed)
+    expect(ai.textContent).toContain('AI-HF')
+    fireEvent.click(ai)
+    expect((made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks.addBookmark).toHaveBeenCalledWith('f-ai', 'https://a.example/', 'A Example')
+  })
+
+  it('bar folder dropdown shows nested bookmarks and keeps EMPTY subfolders visible; empty folder shows the note', () => {
+    bookmarkDisplayStore.set({ display: 'bar' })
+    try {
+      const made = renderIt(TREE)
+      const folder = document.querySelector('button[aria-expanded]') as HTMLButtonElement
+      expect(folder).not.toBeNull()
+      fireEvent.click(folder)
+      const deep = screen.getByRole('menuitem', { name: 'b-deep' })
+      expect(deep.textContent).toContain('AI-HF / Deep') // nested path visible
+      expect(deep.textContent).toContain('deep.example')
+      expect((screen.getByRole('menuitem', { name: '__empty:f-empty' }) as HTMLButtonElement).disabled).toBe(true) // empty subfolder visible, disabled
+      fireEvent.click(deep)
+      expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://deep.example/')
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+    }
+  })
+
+  it('an entirely empty folder dropdown shows the localized note instead of a blank popup', () => {
+    bookmarkDisplayStore.set({ display: 'bar' })
+    try {
+      renderIt([{ id: 'f-none', kind: 'folder', title: 'Nothing', children: [] }])
+      fireEvent.click(document.querySelector('button[aria-expanded]') as HTMLButtonElement)
+      expect((screen.getByRole('menuitem', { name: '__none' }) as HTMLButtonElement).disabled).toBe(true)
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+    }
   })
 })
