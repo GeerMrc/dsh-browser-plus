@@ -298,6 +298,15 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     this.store.set({ ...this.store.getSnapshot(), viewport: { mode: current.mode, width, height } })
   }
 
+  /** Re-read the size resolver for the current mode (the settings subscription path). */
+  refreshViewportSizes(): void {
+    if (this.disposed) return
+    const current = this.store.getSnapshot().viewport
+    if (current.mode === 'free') return
+    const next = this.sizeOf(current.mode)
+    if (next.width !== current.width || next.height !== current.height) this.setViewportSize(next.width, next.height)
+  }
+
   /**
    * Run one translation pass. Explicit triggers use the live settings mode;
    * automatic re-translations reuse the tab's persisted mode (T33 restart
@@ -495,6 +504,10 @@ export interface BrowserPlusInjected {
   setViewportMode(tabId: TabId, mode: BrowserPlusViewportMode): void
   /** Re-apply custom sizes to a constrained tab (T42 instant effect). @param tabId - owning tab. @param width - constraint width. @param height - constraint height. */
   setViewportSize(tabId: TabId, width: number, height: number): void
+  /** Re-read the size resolver for this tab's current mode (T42 settings subscription). @param tabId - owning tab. */
+  refreshViewportSizes(tabId: TabId): void
+  /** Re-read sizes for EVERY live tab of this session (the settings watcher entry). */
+  refreshAllViewportSizes(): void
   /** Effective key labels from the shortcuts catalog, when served (tooltips and menu entries). */
   navShortcut?(id: string): { readonly keys: readonly string[]; readonly aria?: string } | undefined
 }
@@ -508,7 +521,7 @@ export interface BrowserPlusInjected {
  * @returns tab callbacks.
  */
 export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusStore>, createPage: BrowserPlusPageFactory,
-  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps): BrowserPlusInjected {
+  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }): BrowserPlusInjected {
   let currentActions = actions
   const controllers = new Map<TabId, {
     readonly signal: AbortSignal
@@ -527,7 +540,8 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
           held.signal.removeEventListener('abort', held.forget)
           void held.controller.dispose()
         }
-        const created = new BrowserPlusController({ ...request, actions: currentActions, createPage, ...(translate === undefined ? {} : { translate }) })
+        const created = new BrowserPlusController({ ...request, actions: currentActions, createPage,
+          ...(translate === undefined ? {} : { translate }), ...(viewportSizes === undefined ? {} : { viewportSizes }) })
         const forget = (): void => {
           controllers.delete(tabId)
           // Plugin unload also aborts occurrences; only layout removal deletes saved navigation.
@@ -563,5 +577,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
     restoreOriginal: (id) => { controller(id)?.restoreOriginal() },
     setViewportMode: (id, mode) => { controller(id)?.setViewportMode(mode) },
     setViewportSize: (id, width, height) => { controller(id)?.setViewportSize(width, height) },
+    refreshViewportSizes: (id) => { controller(id)?.refreshViewportSizes() },
+    refreshAllViewportSizes: () => { for (const { controller } of controllers.values()) controller.refreshViewportSizes() },
   }
 }

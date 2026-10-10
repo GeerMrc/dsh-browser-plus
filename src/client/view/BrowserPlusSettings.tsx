@@ -13,8 +13,8 @@ declare const __BROWSER_PLUS_VERSION__: string | undefined
 /** Leaf fields under the translate section the reset row clears. */
 const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
 
-/** Rows that can carry a save hint (each translate field plus the reset row itself). */
-type FeedbackField = (typeof RESET_FIELDS)[number] | 'reset'
+/** Rows that can carry a save hint (each translate field, the size rows, the reset row itself). */
+type FeedbackField = (typeof RESET_FIELDS)[number] | 'viewport-mobile' | 'viewport-pad' | 'reset'
 
 /** Auto-dismiss cadence for the inline save hint (R7, websearch paradigm). */
 const AUTO_CLEAR_FEEDBACK_MS = 1500
@@ -60,6 +60,49 @@ function SaveFeedbackHint({ feedback, field, t }: {
   return <span role="status" className={feedback.status === 'saved' ? css.saveSaved : css.saveFailed}>
     {t(feedback.status === 'saved' ? 'settings.feedback.saved' : 'settings.feedback.failed')}
   </span>
+}
+
+/** Leaf fields under the viewport section the reset row clears. */
+const VIEWPORT_FIELDS = ['mobileWidth', 'mobileHeight', 'padWidth', 'padHeight'] as const
+
+/** One device-size row: staged width/height inputs committing as one atomic pair on blur. */
+function StagedSizeRow({ title, width, height, onCommit, disabled, label }: {
+  title: string
+  width: number
+  height: number
+  onCommit: (width: number, height: number) => void
+  disabled: boolean
+  label: string
+}): ReactNode {
+  const [draft, setDraft] = useState<{ width: string; height: string } | undefined>(undefined)
+  const lastRef = useRef({ width, height })
+  lastRef.current = { width, height }
+  const commitRef = useRef(onCommit)
+  commitRef.current = onCommit
+  const flush = (): void => {
+    const current = draft
+    setDraft(undefined)
+    if (current === undefined) return
+    const width = Number.parseInt(current.width, 10)
+    const height = Number.parseInt(current.height, 10)
+    if (Number.isNaN(width) || Number.isNaN(height)) return
+    if (width !== lastRef.current.width || height !== lastRef.current.height) commitRef.current(width, height)
+  }
+  useEffect(() => () => { flush() }, []) // unmount without blur still commits a pending pair
+  return <section className={css.setting}>
+    <div>
+      <h3 className={css.settingTitle}>{title}</h3>
+    </div>
+    <div className={css.settingControl}>
+      <Input type="number" aria-label={`${label} w`} value={draft?.width ?? String(width)} disabled={disabled}
+        onBlur={flush}
+        onChange={(event) => { setDraft({ width: event.currentTarget.value, height: draft?.height ?? String(lastRef.current.height) }) }} />
+      <span style={{ margin: '0 4px' }}>×</span>
+      <Input type="number" aria-label={`${label} h`} value={draft?.height ?? String(height)} disabled={disabled}
+        onBlur={flush}
+        onChange={(event) => { setDraft({ width: draft?.width ?? String(lastRef.current.width), height: event.currentTarget.value }) }} />
+    </div>
+  </section>
 }
 
 /** Explicit target languages offered beyond 'auto' (labels are locale-owned). */
@@ -229,6 +272,24 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           onCommitDraft={(draft) => { setTranslateField('deeplKey', draft) }} disabled={!snapshot.writable} />
       </div>
     </section> : null}
+    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.mobile.title')} label={t('settings.viewport.mobile.title')}
+      width={snapshot.value?.viewport?.mobileWidth ?? 390} height={snapshot.value?.viewport?.mobileHeight ?? 844}
+      disabled={!snapshot.writable}
+      onCommit={(width, height) => {
+        commitOps('viewport-mobile', [
+          { op: 'set', path: ['viewport', 'mobileWidth'], value: width },
+          { op: 'set', path: ['viewport', 'mobileHeight'], value: height },
+        ])
+      }} /> : null}
+    {translate !== undefined ? <StagedSizeRow title={t('settings.viewport.pad.title')} label={t('settings.viewport.pad.title')}
+      width={snapshot.value?.viewport?.padWidth ?? 820} height={snapshot.value?.viewport?.padHeight ?? 1180}
+      disabled={!snapshot.writable}
+      onCommit={(width, height) => {
+        commitOps('viewport-pad', [
+          { op: 'set', path: ['viewport', 'padWidth'], value: width },
+          { op: 'set', path: ['viewport', 'padHeight'], value: height },
+        ])
+      }} /> : null}
     <section className={css.setting}>
       <div>
         <h3 className={css.settingTitle}>{t('settings.reset.title')}<SaveFeedbackHint feedback={feedback} field="reset" t={t} /></h3>
@@ -236,7 +297,10 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
       </div>
       <div className={css.settingControl}>
         <Button variant="outline" size="sm" disabled={!snapshot.writable} onClick={() => {
-          commitOps('reset', RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })))
+          commitOps('reset', [
+            ...RESET_FIELDS.map(field => ({ op: 'unset' as const, path: ['translate', field] })),
+            ...VIEWPORT_FIELDS.map(field => ({ op: 'unset' as const, path: ['viewport', field] })),
+          ])
         }}>
           {t('settings.reset.action')}
         </Button>

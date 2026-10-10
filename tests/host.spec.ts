@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as host from '../src/index.ts'
 
 interface SchemaField { readonly meta: { default?: unknown; volatile?: boolean } }
+interface ViewportSchemaField { readonly meta: { default?: unknown; min?: number; max?: number; volatile?: boolean } }
 const translateDict = (host.Config as unknown as {
   dict: { translate: { dict: Record<string, SchemaField> } }
 }).dict.translate.dict
@@ -39,6 +40,22 @@ describe('host entry (apply.host face)', () => {
     expect(translateDict.provider.meta.default).toBe('auto')
     expect(translateDict.deeplKey.meta.default).toBe('')
     expect(translateDict.llmModel.meta.default).toBe('')
+  })
+
+  it('Config declares the viewport size node with T40a defaults and range validation (plan-011 T42)', () => {
+    const viewportDict = (host.Config as unknown as {
+      dict: { viewport: { dict: Record<string, ViewportSchemaField> } }
+    }).dict.viewport.dict
+    expect(Object.keys(viewportDict).sort()).toEqual(['mobileHeight', 'mobileWidth', 'padHeight', 'padWidth'])
+    expect(viewportDict.mobileWidth!.meta.default).toBe(390)
+    expect(viewportDict.mobileHeight!.meta.default).toBe(844)
+    expect(viewportDict.padWidth!.meta.default).toBe(820)
+    expect(viewportDict.padHeight!.meta.default).toBe(1180)
+    for (const [name, field] of Object.entries(viewportDict)) {
+      expect(field.meta.volatile, name).toBe(true)
+      expect(field.meta.min, name).toBeGreaterThanOrEqual(240)
+      expect(field.meta.max, name).toBe(4096)
+    }
   })
 
   it('every field is volatile (user-editable live; profile-patch persisted)', () => {

@@ -21,6 +21,7 @@ import { createBrowserPlusControllers, type BrowserPlusInjected, type BrowserPlu
 import type { BrowserPlusPageFactory } from './browser/page.ts'
 import { createBrowserPlusStore, type BrowserPlusStore } from './browser/store.ts'
 import { resolveTranslateSettings, type BrowserPlusTranslateConfigView } from './translate/settings.ts'
+import { createViewportSizesWatcher, DEFAULT_VIEWPORT_SIZES } from './browser/viewport.ts'
 import { flattenModelCatalogOptions, type ModelCatalogWire } from './translate/model-catalog.ts'
 import { createElectronPlusPage } from './electron/pages.ts'
 import { browserPlusWorkspace } from './electron/workspace.ts'
@@ -61,8 +62,23 @@ export function apply(ctx: Context): void {
     const catalog: () => Promise<unknown> = (scope as Context & { remote: { session: { modelCatalog(): Promise<unknown> } } }).remote.session.modelCatalog
     loadModelOptions = async () => flattenModelCatalogOptions(await catalog() as ModelCatalogWire | undefined)
   })
+  let stopViewportWatch: (() => void) | undefined
+  let servedViewport: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } } = () => DEFAULT_VIEWPORT_SIZES
   registerBrowserPlusSettings(ctx, t, form => {
     servedConfig = () => form.getSnapshot().value?.translate
+    // T42 instant effect: custom sizes are re-read live at every resolution,
+    // and a real change fans out to every constrained tab of every session.
+    servedViewport = () => {
+      const viewport = form.getSnapshot().value?.viewport
+      return viewport === undefined ? DEFAULT_VIEWPORT_SIZES : {
+        mobile: { width: viewport.mobileWidth, height: viewport.mobileHeight },
+        pad: { width: viewport.padWidth, height: viewport.padHeight },
+      }
+    }
+    stopViewportWatch?.()
+    stopViewportWatch = createViewportSizesWatcher(form, () => {
+      for (const controllers of navRegistry.values()) controllers.refreshAllViewportSizes()
+    })
   }, () => loadModelOptions())
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
@@ -93,7 +109,7 @@ export function apply(ctx: Context): void {
           return existing
         }
         const controller = Object.assign(createBrowserPlusControllers(actions as BoundActions<BrowserPlusStore>, factory(sessionId),
-          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId), translateDeps),
+          tabId => openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId), translateDeps, servedViewport),
         { navShortcut: (id: string) => navShortcutStore.getSnapshot()[id] })
         navRegistry.set(sessionId, controller)
         return controller

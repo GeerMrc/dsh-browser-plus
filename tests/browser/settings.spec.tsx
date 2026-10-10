@@ -111,8 +111,11 @@ describe('settings section component (T23)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByText('settings.reset.action'))
-    const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.'))
-    expect(ops).toEqual(['translate.enabled', 'translate.autoTranslateOnLoad', 'translate.mode', 'translate.targetLanguage', 'translate.provider', 'translate.deeplKey', 'translate.llmModel'])
+    const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
+    expect(ops).toEqual([
+      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth',
+    ])
   })
 
   it('re-renders when the served form publishes a new snapshot', () => {
@@ -261,12 +264,15 @@ describe('settings section component (T34 rows)', () => {
     expect(form.mutate).toHaveBeenLastCalledWith([{ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  }])
   })
 
-  it('reset clears all seven fields', () => {
+  it('reset clears all eleven fields (7 translate + 4 viewport)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
-    expect(fields).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
+    expect(fields).toEqual([
+      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth',
+    ])
   })
 })
 
@@ -308,13 +314,16 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     expect(ops).toContainEqual({ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  })
   })
 
-  it('reset is one atomic mutate clearing all seven fields by multi-segment paths', () => {
+  it('reset is one atomic mutate clearing all eleven fields by multi-segment paths', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     expect(form.mutate).toHaveBeenCalledTimes(1)
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
-    expect(ops).toEqual(['translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage'])
+    expect(ops).toEqual([
+      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth',
+    ])
   })
 })
 
@@ -649,5 +658,50 @@ describe('inline save feedback (R7, websearch paradigm: hint after the changed r
     const hint = screen.getByRole('status')
     expect(hint.textContent).toBe('settings.feedback.saved')
     expect(hint.closest('h3')?.textContent).toContain('settings.reset.title')
+  })
+})
+
+describe('viewport size rows (plan-011 T42)', () => {
+  const viewportDefaults = { mobileWidth: 390, mobileHeight: 844, padWidth: 820, padHeight: 1180 }
+
+  it('renders the two device rows with the T40a defaults', () => {
+    const form = makeForm({ ...defaults, translate: { ...defaults.translate }, viewport: viewportDefaults } as never)
+    void form
+    const form2 = makeForm()
+    ;(form2 as unknown as { cached: unknown }).cached = undefined
+    const withViewport = makeForm({ ...defaults, viewport: viewportDefaults } as never)
+    render(<BrowserPlusSettingsSection {...(sectionProps(withViewport) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    expect(screen.getByText('settings.viewport.mobile.title')).not.toBeNull()
+    expect(screen.getByText('settings.viewport.pad.title')).not.toBeNull()
+    const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+    expect(inputs.map(input => input.value)).toEqual(['390', '844', '820', '1180'])
+  })
+
+  it('a blur commits both fields of a row atomically; an unchanged blur commits nothing', () => {
+    const form = makeForm({ ...defaults, viewport: viewportDefaults } as never)
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+    fireEvent.change(inputs[0]!, { target: { value: '400' } })
+    expect(form.mutate).not.toHaveBeenCalled()
+    fireEvent.blur(inputs[0]!)
+    expect(form.mutate).toHaveBeenLastCalledWith([
+      { op: 'set', path: ['viewport', 'mobileWidth'], value: 400 },
+      { op: 'set', path: ['viewport', 'mobileHeight'], value: 844 },
+    ])
+    const before = (form.mutate as ReturnType<typeof vi.fn>).mock.calls.length
+    fireEvent.change(inputs[3]!, { target: { value: '1180' } })
+    fireEvent.blur(inputs[3]!)
+    expect((form.mutate as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before) // unchanged: no write
+  })
+
+  it('reset clears all eleven fields (7 translate + 4 viewport)', () => {
+    const form = makeForm()
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
+    const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
+    expect(fields).toEqual([
+      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth',
+    ])
   })
 })

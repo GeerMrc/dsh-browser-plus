@@ -23,6 +23,16 @@ export interface BrowserPlusHostConfig {
     /** DeepL API key; plaintext in the profile patch — the settings row warns. */
     deeplKey: string
   }
+  viewport: {
+    /** Mobile-mode constraint width (T40a default 390 = iPhone 12-15 baseline). */
+    mobileWidth: number
+    /** Mobile-mode height cap (T40a default 844). */
+    mobileHeight: number
+    /** Pad-mode constraint width (T40a default 820 = iPad Pro/Air 11"). */
+    padWidth: number
+    /** Pad-mode height cap (T40a default 1180). */
+    padHeight: number
+  }
 }
 
 /** Defaults are the frozen §1 X2-D2 spec values plus the T34 provider/key
@@ -39,6 +49,12 @@ export const Config = z.object({
     provider: z.string().default('auto').volatile(),
     llmModel: z.string().default('').volatile(),
     deeplKey: z.string().default('').volatile(),
+  }),
+  viewport: z.object({
+    mobileWidth: z.number().min(240).max(4096).default(390).volatile(),
+    mobileHeight: z.number().min(320).max(4096).default(844).volatile(),
+    padWidth: z.number().min(480).max(4096).default(820).volatile(),
+    padHeight: z.number().min(640).max(4096).default(1180).volatile(),
   }),
 })
 

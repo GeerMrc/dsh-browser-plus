@@ -39,3 +39,31 @@ export const DEFAULT_VIEWPORT_SIZES = {
 
 /** Clamp helper for constrained rendering (plan-011 should-fix). */
 export const clampViewportWidth = (configured: number, available: number): number => Math.min(configured, available)
+
+/** A served config form face (the settings snapshot seam). */
+interface FormLike {
+  getSnapshot(): { value: { viewport?: { mobileWidth: number; mobileHeight: number; padWidth: number; padHeight: number } } | undefined }
+  subscribe(listener: () => void): () => void
+}
+
+/**
+ * Watch the served form's viewport node and fire `refresh` when the sizes
+ * actually change (T42 instant effect): an absent node keeps the last sizes,
+ * translate-only edits never fire, and the disposer unsubscribes.
+ * @param form - the served dsh-browser-plus config form.
+ * @param refresh - called once per real size change.
+ * @returns the unsubscribe handle.
+ */
+export function createViewportSizesWatcher(form: FormLike, refresh: () => void): () => void {
+  const read = (): string => {
+    const viewport = form.getSnapshot().value?.viewport
+    return viewport === undefined ? '' : `${String(viewport.mobileWidth)}/${String(viewport.mobileHeight)}/${String(viewport.padWidth)}/${String(viewport.padHeight)}`
+  }
+  let last = read()
+  return form.subscribe(() => {
+    const next = read()
+    if (next === '' || next === last) return
+    last = next
+    refresh()
+  })
+}

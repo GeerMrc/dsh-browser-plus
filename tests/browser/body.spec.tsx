@@ -68,6 +68,8 @@ function makeProps(state: State = {}, saved?: BrowserPlusTabState, params?: { ur
     onContextMenu: vi.fn((_tabId: TabId, _listener: (point: { x: number; y: number }) => void) => () => {}),
     setViewportMode: vi.fn(),
     setViewportSize: vi.fn(),
+    refreshViewportSizes: vi.fn(),
+    refreshAllViewportSizes: vi.fn(),
   }
   const props = {
     ...injected,

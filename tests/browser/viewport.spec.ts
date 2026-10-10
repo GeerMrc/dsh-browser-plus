@@ -26,7 +26,9 @@ const makeViewportLab = (overrides: { initial?: BrowserPlusTabState } = {}): {
   injected: BrowserPlusInjected
   frame: ViewportFrame
   store: ReturnType<ReturnType<typeof createBrowserPlusStore>['create']>
+  setViewportSizes: (sizes: { mobile: { width: number; height: number }; pad: { width: number; height: number } }) => void
 } => {
+  let sizes = SIZE
   const listeners = new Set<() => void>()
   let snapshot = emptyBrowserPlusFrame()
   const viewportCalls: { mode: BrowserPlusViewportMode; userAgent: string | undefined; reload: boolean }[] = []
@@ -64,9 +66,9 @@ const makeViewportLab = (overrides: { initial?: BrowserPlusTabState } = {}): {
   const injected = createBrowserPlusControllers(store.actions, factory, () => true, {
     face: () => face,
     settings: () => ({ enabled: true, mode: 'fulltext', target: 'zh-CN', provider: 'google-free' }) as never,
-  })
+  }, () => sizes)
   injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: overrides.initial, initialUrl: undefined, openTab: () => {} })
-  return { injected, frame, store }
+  return { injected, frame, store, setViewportSizes: next => { sizes = next } }
 }
 
 function makeBaseFrame(): BrowserPlusFrame {
@@ -136,6 +138,17 @@ describe('viewport mode engine (plan-011 T40)', () => {
     expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport).toEqual({ mode: 'mobile', width: 400, height: 900 })
     expect(lab.frame.viewportCalls.length).toBe(calls) // pure host CSS: no carrier round trip
   })
+
+  it('refreshViewportSizes re-reads the resolver for constrained tabs without carrier traffic (T42 instant effect)', () => {
+    const lab = makeViewportLab()
+    lab.frame.observe('https://a.example/')
+    lab.injected.setViewportMode(TAB, 'mobile')
+    const calls = lab.frame.viewportCalls.length
+    lab.setViewportSizes({ ...SIZE, mobile: { width: 400, height: 900 } })
+    lab.injected.refreshViewportSizes(TAB)
+    expect(lab.injected.keyedHooks.browserState(TAB)!.getSnapshot().viewport).toEqual({ mode: 'mobile', width: 400, height: 900 })
+    expect(lab.frame.viewportCalls.length).toBe(calls)
+  })
 })
 
 describe('viewport UA table + lazy default capture (plan-011 T40)', () => {
@@ -150,5 +163,36 @@ describe('viewport UA table + lazy default capture (plan-011 T40)', () => {
     const first = captureDefaultViewportUserAgent('captured-default')
     expect(first).toBe('captured-default')
     expect(captureDefaultViewportUserAgent('later-mode-ua')).toBe('captured-default') // one-shot
+  })
+})
+
+describe('viewport settings watcher (plan-011 T42: instant re-apply)', () => {
+  it('fires refresh on viewport snapshot changes only, and never for translate-only edits', async () => {
+    const { createViewportSizesWatcher } = await import('../../src/client/browser/viewport.ts')
+    let published: { viewport?: { mobileWidth: number; mobileHeight: number; padWidth: number; padHeight: number } } = {
+      viewport: { mobileWidth: 390, mobileHeight: 844, padWidth: 820, padHeight: 1180 },
+    }
+    const listeners = new Set<() => void>()
+    const form = {
+      getSnapshot: () => ({ value: published }),
+      subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    }
+    let refreshes = 0
+    const stop = createViewportSizesWatcher(form as never, () => { refreshes += 1 })
+    expect(refreshes).toBe(0)
+    const publish = (): void => { for (const listener of [...listeners]) listener() }
+    published = { ...published, viewport: { ...published.viewport!, mobileWidth: 400 } }
+    publish()
+    expect(refreshes).toBe(1)
+    published = { ...published } // same viewport values republished
+    publish()
+    expect(refreshes).toBe(1) // no change, no refresh
+    published = { viewport: undefined }
+    publish()
+    expect(refreshes).toBe(1) // absent node: keep the last sizes, no refresh
+    stop()
+    published = { viewport: { mobileWidth: 500, mobileHeight: 844, padWidth: 820, padHeight: 1180 } }
+    publish()
+    expect(refreshes).toBe(1) // unsubscribed
   })
 })
