@@ -51,6 +51,7 @@
 | **05.6** | P4 增量：尺寸行精简（下拉挂组标题行）+ 输入框 56px 四向居中 | T47 | docs/plans/2026-10-10-013-size-row-polish-plan.md | 0.5 天 | ✅ 2026-10-10（Session 05.6；alpha.25；复验 1 项移交） |
 | **05.7** | P4 增量：尺寸下拉「默认」收起项（翻译服务条件区同构） | T48 | docs/plans/2026-10-10-014-size-default-option-plan.md | 0.5 天 | ✅ 2026-10-10（Session 05.7；一轮 APPROVED；alpha.26；复验 1 项移交） |
 | **06-pre** | 扩展轮：焦点修复+归档锚点+收藏夹+语言/UA+站点清除+隔离 Agent 档+上游单 | T49-T53 | docs/plans/2026-10-10-015-expansion-round-plan.md | 1 天 | ✅ 2026-10-10（Session 06-pre；阶段 4 E1-E5 闭环；beta.1 锚点→beta.2；复验 5 项移交） |
+| **06.1** | UX 第三轮：图标交替/语言时机/书签树+管理器/设置折叠双卡 | T54-T58 | docs/plans/2026-10-11-016-ux-round3-plan.md | 1 天 | ✅ 2026-10-11（Session 06.1；阶段 4 F1-F6 闭环；beta.3；复验 5 项移交） |
 
 ## M-P5 收口 v0.1.0
 
