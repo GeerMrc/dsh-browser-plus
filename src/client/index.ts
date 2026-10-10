@@ -51,7 +51,6 @@ export function apply(ctx: Context): void {
   // cross-session) and reaches tabs as a LIVE face through the inject seam —
   // a captured snapshot would stale across tabs (the BL-1 value-capture class).
   const bookmarksStore = createBrowserPlusBookmarksStore().create()
-  bookmarksStore.actions.touch() // force the migrated v2 tree to persist (T56)
   const bookmarksFace: BrowserPlusBookmarksFace = {
     getSnapshot: (): ReturnType<typeof bookmarksStore.getSnapshot> => bookmarksStore.getSnapshot(),
     subscribe: (listener) => bookmarksStore.subscribe(listener),
@@ -61,6 +60,7 @@ export function apply(ctx: Context): void {
     setNote: (id, note) => { bookmarksStore.actions.setNote(id, note) },
     removeNode: (id) => { bookmarksStore.actions.removeNode(id) },
     moveNode: (id, parentId) => { bookmarksStore.actions.moveNode(id, parentId) },
+    clearAll: () => { bookmarksStore.actions.clearAll() },
   }
   // T30: the translation Remote mounts lazily; the gate feeds the P3 engine.
   const translate = createTranslateGate()
@@ -91,10 +91,12 @@ export function apply(ctx: Context): void {
     // T57: the bookmark display preference reaches the body through the
     // apply-scope snapshot store (navShortcut precedent — the body has no
     // settings access); unserved stays 'menu'.
-    form.subscribe(() => {
+    const syncDisplay = (): void => {
       const display = form.getSnapshot().value?.web?.bookmarkDisplay
       bookmarkDisplayStore.set({ display: display === 'bar' ? 'bar' : 'menu' })
-    })
+    }
+    syncDisplay() // ConfigForm.subscribe replays nothing — seed the store now
+    form.subscribe(syncDisplay)
     // T42 instant effect: custom sizes are re-read live at every resolution,
     // and a real change fans out to every constrained tab of every session.
     servedViewport = () => {

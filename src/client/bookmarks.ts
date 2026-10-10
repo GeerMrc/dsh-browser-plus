@@ -29,7 +29,7 @@ type BrowserPlusBookmarksActions = {
   setNote: (draft: BrowserPlusBookmarksState, id: string, note: string) => void
   removeNode: (draft: BrowserPlusBookmarksState, id: string) => void
   moveNode: (draft: BrowserPlusBookmarksState, id: string, parentId: string) => void
-  touch: (draft: BrowserPlusBookmarksState) => void
+  clearAll: (draft: BrowserPlusBookmarksState) => void
 }
 
 const V1_KEY = 'dsh.browser.plus.bookmarks.v1'
@@ -38,14 +38,28 @@ const ROOT_ID = 'root'
 
 const freshId = (): string => `bm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 
-/** Shape validation for untrusted durable JSON (invalid → undefined). */
+/** Recursive shape validation for untrusted durable JSON (invalid → undefined).
+ * Accepts both the engine's {state: tree} persistence wrapper and a bare tree. */
 export function sanitizeTree(value: unknown): BrowserPlusBookmarksState | undefined {
   if (value === null || typeof value !== 'object') return undefined
-  const root = (value as { root?: unknown }).root
-  if (root === null || typeof root !== 'object') return undefined
-  const node = root as Record<string, unknown>
-  if (node.kind !== 'folder' || typeof node.title !== 'string') return undefined
-  return value as BrowserPlusBookmarksState
+  const candidate = (value as { state?: unknown }).state ?? value
+  if (candidate === null || typeof candidate !== 'object') return undefined
+  const node = validNode((candidate as { root?: unknown }).root)
+  if (node === undefined || node.kind !== 'folder') return undefined
+  return candidate as BrowserPlusBookmarksState
+}
+function validNode(value: unknown): { kind: string } | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const node = value as Record<string, unknown>
+  if (node.kind !== 'folder' && node.kind !== 'bookmark') return undefined
+  if (typeof node.title !== 'string') return undefined
+  if (node.url !== undefined && typeof node.url !== 'string') return undefined
+  if (node.note !== undefined && typeof node.note !== 'string') return undefined
+  if (node.children !== undefined) {
+    if (!Array.isArray(node.children)) return undefined
+    for (const child of node.children) if (validNode(child) === undefined) return undefined
+  }
+  return node as { kind: string }
 }
 
 /** v1 flat items → root-level bookmark leaves (idempotent, non-destructive). */
@@ -123,7 +137,19 @@ function readPersistedV2(): unknown {
  */
 export function createBrowserPlusBookmarksStore(): EngineStoreHandle<BrowserPlusBookmarksState, BrowserPlusBookmarksActions> {
   return defineStore({
-    init: (): BrowserPlusBookmarksState => sanitizeTree(readPersistedV2()) ?? migrateV1() ?? { root: { id: ROOT_ID, kind: 'folder', title: '', children: [] } },
+    init: (): BrowserPlusBookmarksState => {
+      const persisted = sanitizeTree(readPersistedV2())
+      if (persisted !== undefined) return persisted
+      const migrated = migrateV1()
+      if (migrated !== undefined) {
+        // Force the v2 write HERE: a no-op action never triggers the engine's
+        // setState (immer returns the same reference), so an early exit would
+        // lose the migration; persist the tree directly before anything else.
+        window.localStorage.setItem(V2_KEY, JSON.stringify(migrated))
+        return migrated
+      }
+      return { root: { id: ROOT_ID, kind: 'folder', title: '', children: [] } }
+    },
     persist: V2_KEY,
     actions: {
       addBookmark: (draft, parentId, url, title, note) => {
@@ -151,6 +177,7 @@ export function createBrowserPlusBookmarksStore(): EngineStoreHandle<BrowserPlus
         if (id === ROOT_ID) return
         draft.root = removeFromDeep(draft.root, id)
       },
+      clearAll: (draft) => { draft.root = { id: ROOT_ID, kind: 'folder', title: '', children: [] } },
       moveNode: (draft, id, parentId) => {
         const found = findNode(draft, id)
         if (found === undefined) return
@@ -163,10 +190,6 @@ export function createBrowserPlusBookmarksStore(): EngineStoreHandle<BrowserPlus
         draft.root = parentId === ROOT_ID
           ? mapChildren(draft.root, children => [...children, moving])
           : appendDeep(draft.root, parentId, moving)
-      },
-      touch: (_draft) => {
-        // Forced first write so a migrated tree persists even if the session
-        // ends before any user action (the engine writes only on setState).
       },
     },
   })
@@ -185,6 +208,7 @@ export interface BrowserPlusBookmarksFace {
   setNote(id: string, note: string): void
   removeNode(id: string): void
   moveNode(id: string, parentId: string): void
+  clearAll(): void
 }
 
 /** Flatten the tree to path-prefixed leaf rows (the Menu primitive renders one submenu level). */

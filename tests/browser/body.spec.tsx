@@ -66,6 +66,7 @@ interface BookmarksFaceLike {
   setNote: ReturnType<typeof vi.fn>
   removeNode: ReturnType<typeof vi.fn>
   moveNode: ReturnType<typeof vi.fn>
+  clearAll: ReturnType<typeof vi.fn>
 }
 // Snapshot must be a CACHED reference — useSyncExternalStore loops on fresh
 // objects (the ConfigForm lesson in this very file); row ids derive from the
@@ -81,6 +82,7 @@ const makeBookmarksFace = (items: readonly { url: string; title: string; addedAt
     setNote: vi.fn(),
     removeNode: vi.fn(),
     moveNode: vi.fn(),
+    clearAll: vi.fn(),
   }
 }
 
@@ -635,6 +637,8 @@ describe('address icon slot alternation (plan-016 T54)', () => {
     expect(document.querySelector('[data-slot="go"]')).toBeNull()
     fireEvent.focus(input)
     expect(document.querySelector('[data-slot="go"]')).not.toBeNull()
+    // F1: presence alone once hid an invisible Go — assert computed visibility
+    expect(getComputedStyle(document.querySelector('[data-slot="go"]')!).visibility).toBe('visible')
   })
 
   it('blur into a child of the box keeps the Go slot (relatedTarget containment)', () => {

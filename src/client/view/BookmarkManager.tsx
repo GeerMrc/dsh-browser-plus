@@ -81,7 +81,11 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
   }
   walk(tree.root, 0)
   return <Modal open={open} onClose={onClose} title={t('bookmark.manager.title')} closeLabel={t('bookmark.manager.done')}
-    footer={<Button variant="outline" size="sm" onClick={() => { bookmarks.createFolder('root', t('bookmark.newFolder')) }}>{t('bookmark.newFolder')}</Button>}>
+    footer={<>
+      <Button variant="outline" size="sm" onClick={() => { bookmarks.createFolder('root', t('bookmark.newFolder')) }}>{t('bookmark.newFolder')}</Button>
+      {' '}
+      <Button variant="outline" size="sm" onClick={() => { bookmarks.clearAll() }}>{t('menu.bookmarks.clear')}</Button>
+    </>}>
     <div className={css.managerBody}>
       {rows.length === 0 ? <p className={css.managerEmpty}>{t('bookmark.manager.empty')}</p> : rows}
     </div>

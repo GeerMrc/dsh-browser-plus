@@ -595,7 +595,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
   const bookmarksFace: BrowserPlusBookmarksFace = bookmarks ?? {
     getSnapshot: () => ({ root: { id: 'root', kind: 'folder', title: '', children: [] } }),
     subscribe: () => () => {},
-    addBookmark: () => {}, createFolder: () => {}, renameNode: () => {}, setNote: () => {}, removeNode: () => {}, moveNode: () => {},
+    addBookmark: () => {}, createFolder: () => {}, renameNode: () => {}, setNote: () => {}, removeNode: () => {}, moveNode: () => {}, clearAll: () => {},
   }
   let currentActions = actions
   const controllers = new Map<TabId, {

@@ -52,12 +52,13 @@ describe('bookmarks tree store (plan-016 T56)', () => {
     expect(store.getSnapshot().root.children?.find(c => c.id === workId)?.children?.[0]?.id).toBe(subId)
   })
 
-  it('v1 flat items migrate to root bookmarks at init; v1 key retained', () => {
+  it('v1 flat items migrate at init, force the v2 write immediately, and retain the v1 key', () => {
     window.localStorage.setItem('dsh.browser.plus.bookmarks.v1', JSON.stringify({ state: { items: [{ url: 'https://x.example/', title: 'X', addedAt: 1 }] } }))
     const store = createBrowserPlusBookmarksStore().create()
     const rows = flattenBookmarks(store.getSnapshot())
     expect(rows.map(row => row.url)).toEqual(['https://x.example/'])
     expect(window.localStorage.getItem('dsh.browser.plus.bookmarks.v1')).not.toBeNull() // retained
+    expect(window.localStorage.getItem('dsh.browser.plus.bookmarks.v2')).not.toBeNull() // F2: written at migration, before any action
   })
 
   it('corrupted v2 falls back to migration; malformed v1 starts empty; sanitizeTree rejects bad shapes', () => {
@@ -67,5 +68,8 @@ describe('bookmarks tree store (plan-016 T56)', () => {
     expect(flattenBookmarks(store.getSnapshot()).map(row => row.url)).toEqual(['https://y.example/'])
     expect(sanitizeTree({ root: { kind: 'bookmark' } })).toBeUndefined()
     expect(sanitizeTree(null)).toBeUndefined()
+    // F5: recursive — a non-array children or an invalid grandchild rejects the whole tree
+    expect(sanitizeTree({ root: { id: 'root', kind: 'folder', title: '', children: 'nope' } })).toBeUndefined()
+    expect(sanitizeTree({ root: { id: 'root', kind: 'folder', title: '', children: [{ id: 'a', kind: 'bookmark', title: 'A', url: 'u' }, { id: 'b', kind: 'nope', title: 'B' }] } })).toBeUndefined()
   })
 })

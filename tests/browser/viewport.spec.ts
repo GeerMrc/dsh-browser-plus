@@ -103,6 +103,10 @@ function makeLanguageLab(language: string) {
     snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed' }
     for (const listener of [...listeners]) listener()
   }
+  const observeLoading = (url: string): void => {
+    snapshot = { ...emptyBrowserPlusFrame(), target: { kind: 'https', url, title: url }, address: 'observed', loading: true }
+    for (const listener of [...listeners]) listener()
+  }
   const beginNavigation = (): void => {
     snapshot = { ...snapshot, loading: true }
     for (const listener of [...listeners]) listener()
@@ -115,7 +119,7 @@ function makeLanguageLab(language: string) {
   const store = createBrowserPlusStore().create('spec')
   const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, language === '' ? undefined : () => language)
   injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
-  return { injected, channel, frame: { observe, beginNavigation, finishNavigation }, calls }
+  return { injected, channel, frame: { observe, observeLoading, beginNavigation, finishNavigation }, calls }
 }
 
 describe('viewport mode engine (plan-011 T40)', () => {
@@ -266,6 +270,13 @@ describe('UA sanitization + page language (plan-015 T51)', () => {
     lab.frame.finishNavigation('https://a.example/') // same URL reload
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(injections()).toBe(2)
+  })
+
+  it('injection fires at the COMMIT edge (loading still true — T55 timing pin)', async () => {
+    const lab = makeLanguageLab('zh-CN')
+    lab.frame.observeLoading('https://c.example/')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(lab.calls.filter((code: string) => code.includes("navigator,'language'")).length).toBe(1)
   })
 
   it('an empty page language never injects', async () => {
