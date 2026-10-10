@@ -34,7 +34,7 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
 }
 
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */
-export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.bookmarks.clear' | 'menu.clearSiteData'
+export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.bookmarks.clear' | 'menu.clearSiteData' | 'menu.newIsolatedTab'
 
 /** Translate face for menu labels; the params argument carries the target language. */
 export type BrowserPlusMenuTranslate = (key: BrowserPlusMenuKey, params?: Record<string, string>) => string
@@ -106,5 +106,6 @@ export function buildBrowserPlusMenuEntries(t: BrowserPlusMenuTranslate, state: 
     ...translateEntry,
     { id: 'openExternal', label: t('external'), disabled: !state.canOpenExternal },
     ...(state.canClearSiteData === true ? [{ id: 'clearSiteData', label: t('menu.clearSiteData'), disabled: !state.hasTarget }] : []),
+    { id: 'newIsolatedTab', label: t('menu.newIsolatedTab'), disabled: false },
   ]
 }

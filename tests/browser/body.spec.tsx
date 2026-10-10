@@ -575,3 +575,16 @@ describe('clear site data menu entry (plan-015 T52)', () => {
     expect(made.injected.clearSiteData).toHaveBeenCalledWith('tab-1')
   })
 })
+
+describe('new isolated tab entry (plan-015 T53)', () => {
+  it('dispatches openTab with the isolated param', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://example.com/', title: 'Example' } } })
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'newIsolatedTab' }))
+    expect(made.tab.actions.openTab).toHaveBeenCalledWith('browser', { params: { isolated: true }, revealIfOpened: false })
+  })
+})

@@ -205,6 +205,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     else if (id === 'openExternal' && externalUrl !== undefined) openExternalWindow(externalUrl)
     else if (id === 'clear') bookmarks.clear()
     else if (id === 'clearSiteData') clearSiteData(tab.id)
+    else if (id === 'newIsolatedTab') tab.actions.openTab('browser', { params: { isolated: true }, revealIfOpened: false })
     else if (id.startsWith('bm:')) {
       const bookmark = bookmarkList[Number(id.slice('bm:'.length))]
       if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)

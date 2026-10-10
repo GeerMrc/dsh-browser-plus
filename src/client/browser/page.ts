@@ -17,6 +17,8 @@ export interface BrowserPlusPageOptions {
   readonly openRequested: (url: string) => void
   /** @param point - right-click position already translated to host coordinates. */
   readonly contextMenu: (point: BrowserPlusHostPoint) => void
+  /** Agent-profile flag (T53): routes this occurrence to an isolated partition. */
+  readonly isolated?: boolean
 }
 
 /** The owning controller disposes frame; UI mounts only presentation. */

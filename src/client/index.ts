@@ -30,7 +30,7 @@ import { browserPlusWorkspace } from './electron/workspace.ts'
 declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
   interface SidebarRightTabParamsMap {
     /** Optional initial Browser URL (identical re-declaration is legal). */
-    browser: { readonly url?: string }
+    browser: { readonly url?: string; readonly isolated?: boolean }
   }
 }
 
@@ -147,7 +147,7 @@ export function apply(ctx: Context): void {
   } else {
     ctx.inject(['workspaces'], (scope) => {
       installFrames(scope, sessionId => options => createElectronPlusPage(options, desktop,
-        signal => browserPlusWorkspace(scope.workspaces.list, sessionId, signal)))
+        signal => browserPlusWorkspace(scope.workspaces.list, sessionId, signal, options.isolated === true)))
     })
   }
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({

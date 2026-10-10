@@ -31,4 +31,11 @@ describe('BrowserPlusTitle (R3)', () => {
     renderTitle(undefined)
     expect(screen.getByText('Fallback title')).not.toBeNull()
   })
+
+  it('an isolated tab renders the agent badge (plan-015 T53)', () => {
+    const saved = { ...browserPlusAddressCheckpoint({ kind: 'https', url: 'https://x.example/', title: 'Agent Page' }, 1), isolated: true }
+    renderTitle(saved)
+    expect(screen.getByText('Agent Page')).not.toBeNull()
+    expect(document.querySelector('.bp-titleBadge')).not.toBeNull()
+  })
 })

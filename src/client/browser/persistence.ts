@@ -25,6 +25,8 @@ export interface BrowserPlusTabState {
   readonly translate?: BrowserPlusTranslateTabFlag
   /** Per-tab viewport mode (P4); absent in pre-P4 snapshots. */
   readonly viewport?: BrowserPlusViewportTabFlag
+  /** Agent-profile flag (plan-015 T53); absent in older snapshots. */
+  readonly isolated?: boolean
 }
 
 /** Per-tab viewport mode flag (P4). */

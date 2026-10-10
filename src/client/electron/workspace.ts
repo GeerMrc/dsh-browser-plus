@@ -6,9 +6,12 @@ import type { WorkspaceSource } from '@deepseek-ai/dsh-api-workspace-controller/
  * @param source - authoritative Workspace membership.
  * @param sessionId - owning DSH Session.
  * @param signal - guest initialization lifetime.
+ * @param isolated - agent-profile flag (plan-015 T53): prefixes the key so the
+ * host assigns a SEPARATE memory partition — the tab shares nothing with the
+ * user's daily browsing partition (cookies, storage, accounts).
  * @returns the storage account for this occurrence.
  */
-export async function browserPlusWorkspace(source: WorkspaceSource, sessionId: string, signal: AbortSignal): Promise<string> {
+export async function browserPlusWorkspace(source: WorkspaceSource, sessionId: string, signal: AbortSignal, isolated = false): Promise<string> {
   signal.throwIfAborted()
   if (source.getSnapshot().phase !== 'ready') {
     await new Promise<void>((resolve, reject) => {
@@ -28,5 +31,6 @@ export async function browserPlusWorkspace(source: WorkspaceSource, sessionId: s
   }
   signal.throwIfAborted()
   const workspace = source.getSnapshot().items.find(item => item.sessionIds.some(id => id === sessionId))
-  return workspace === undefined ? `session:${sessionId}` : `cwd:${workspace.path}`
+  const key = workspace === undefined ? `session:${sessionId}` : `cwd:${workspace.path}`
+  return isolated ? `agent:${key}` : key
 }

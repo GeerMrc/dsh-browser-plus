@@ -49,3 +49,15 @@ describe('browserPlusWorkspace (three states)', () => {
     await expect(promise).rejects.toBe(reason)
   })
 })
+
+describe('isolated agent profiles (plan-015 T53)', () => {
+  it('the isolated flag prefixes the workspace key with agent: (separate host partition)', async () => {
+    const ready = makeSource({ phase: 'ready', items: [{ path: '/w', sessionIds: ['s1'] }] })
+    const normal = await browserPlusWorkspace(ready as never, 's1', new AbortController().signal)
+    const isolated = await browserPlusWorkspace(ready as never, 's1', new AbortController().signal, true)
+    expect(normal).toBe('cwd:/w')
+    expect(isolated).toBe('agent:cwd:/w')
+    const ungrouped = await browserPlusWorkspace(makeSource({ phase: 'ready', items: [] }) as never, 's9', new AbortController().signal, true)
+    expect(ungrouped).toBe('agent:session:s9')
+  })
+})

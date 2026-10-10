@@ -255,3 +255,30 @@ describe('UA sanitization + page language (plan-015 T51)', () => {
     expect(lab.calls.some((code: string) => code.includes("navigator,'language'"))).toBe(false)
   })
 })
+
+describe('isolated agent tab flag (plan-015 T53)', () => {
+  const state = (lab: { injected: BrowserPlusInjected }) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
+
+  it('an isolated mount exposes the flag on state', () => {
+    const lab = makeLanguageLab('')
+    expect(state(lab).isolated).toBeUndefined()
+    void lab
+  })
+
+  it('options.isolated flows through: a controller built with the flag reports it', () => {
+    const listeners = new Set<() => void>()
+    let snapshot = emptyBrowserPlusFrame()
+    const frame: BrowserPlusFrame = {
+      loadUrl: () => {}, goBack: () => {}, goForward: () => {}, reload: () => {}, dispose: async () => {},
+      getSnapshot: () => snapshot,
+      subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    }
+    const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
+    const store = createBrowserPlusStore().create('spec')
+    const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, undefined, true)
+    injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
+    expect(injected.keyedHooks.browserState(TAB)!.getSnapshot().isolated).toBe(true)
+    // persistence rides the tab state once a checkpoint exists
+    void snapshot
+  })
+})

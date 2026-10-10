@@ -15,5 +15,7 @@ export function BrowserPlusTitle({ useTabInfo, useStore }: BrowserPlusTitleProps
   injectBrowserPlusStyles()
   const { tab } = useTabInfo()
   const entry = useStore(state => currentBrowserPlusTarget(state.byTab[tab.id]))
-  return <><IconGlobeOutlineRegular className={css.titleIcon} />{entry?.title ?? tab.title}</>
+  const isolated = useStore(state => state.byTab[tab.id]?.isolated === true)
+  return <><IconGlobeOutlineRegular className={css.titleIcon} />{entry?.title ?? tab.title}
+    {isolated && <span className={css.titleBadge} title="isolated agent profile">{/* Agent isolation marker (T53) */}ⓐ</span>}</>
 }
