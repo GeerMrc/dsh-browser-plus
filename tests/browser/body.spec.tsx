@@ -23,9 +23,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconRefreshOutlineRegular: () => null,
   IconRightUpOutlineRegular: () => null,
   IconGlobeOutlineRegular: () => null,
-  IconCompactOutlineRegular: () => <span data-icon="compact" />,
-  IconFullscreenOutlineRegular: () => <span data-icon="fullscreen" />,
-  IconCompareSplitOutlineRegular: () => <span data-icon="compare-split" />,
+  IconCompactOutlineRegular: () => null,
 }))
 import { BrowserPlusBody } from '../../src/client/view/BrowserPlusBody.tsx'
 import type { BrowserPlusControllerState, BrowserPlusInjected, BrowserPlusMountRequest } from '../../src/client/browser/controller.ts'
@@ -420,7 +418,7 @@ describe('viewport mode click-cycle button (plan-012 T44)', () => {
     expect(addressBox.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(button.compareDocumentPosition(translate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(button.getAttribute('data-pressed')).toBeNull()
-    expect(button.querySelector('[data-icon="fullscreen"]')).not.toBeNull()
+    expect(button.querySelector('[data-icon="monitor"]')).not.toBeNull()
     expect(screen.queryByRole('menu')).toBeNull() // no dropdown in the default render
   })
 
@@ -441,12 +439,12 @@ describe('viewport mode click-cycle button (plan-012 T44)', () => {
   it('mobile and pad each render their own icon; constrained modes stay pressed', () => {
     renderBody({ viewport: { mode: 'mobile', width: 390, height: 844 } })
     let button = screen.getByRole('button', { name: /toolbar\.viewport\.hint/ })
-    expect(button.querySelector('[data-icon="compact"]')).not.toBeNull()
+    expect(button.querySelector('[data-icon="smartphone"]')).not.toBeNull()
     expect(button.getAttribute('data-pressed')).toBe('true')
     cleanup()
     renderBody({ viewport: { mode: 'pad', width: 820, height: 1180 } })
     button = screen.getByRole('button', { name: /toolbar\.viewport\.hint/ })
-    expect(button.querySelector('[data-icon="compare-split"]')).not.toBeNull()
+    expect(button.querySelector('[data-icon="tablet"]')).not.toBeNull()
     expect(button.getAttribute('data-pressed')).toBe('true')
   })
 

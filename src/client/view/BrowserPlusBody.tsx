@@ -8,9 +8,6 @@ import {
   Button,
   IconChevronLeftOutlineRegular,
   IconChevronRightOutlineRegular,
-  IconCompactOutlineRegular,
-  IconCompareSplitOutlineRegular,
-  IconFullscreenOutlineRegular,
   IconGlobeOutlineRegular,
   IconLinkOutlineRegular,
   IconRefreshOutlineRegular, Menu, Tooltip,
@@ -28,6 +25,7 @@ import type { BrowserPlusKey } from '../locales.ts'
 import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
+import { IconMonitor, IconSmartphone, IconTablet } from './device-icons.tsx'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
 
@@ -76,9 +74,9 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const [menuPoint, setMenuPoint] = useState<BrowserPlusHostPoint | undefined>(undefined)
   const viewport = state?.viewport
   const viewportIconOf = (mode: BrowserPlusViewportMode | undefined) => mode === 'mobile'
-    ? <IconCompactOutlineRegular />
-    : mode === 'pad' ? <IconCompareSplitOutlineRegular />
-    : <IconFullscreenOutlineRegular />
+    ? <IconSmartphone />
+    : mode === 'pad' ? <IconTablet />
+    : <IconMonitor />
   const viewportModeLabel = (mode: BrowserPlusViewportMode | undefined) => t(`toolbar.viewport.${mode ?? 'free'}` as BrowserPlusKey)
   const cycleViewport = (): void => {
     const next = nextViewportMode(viewport?.mode ?? 'free')
