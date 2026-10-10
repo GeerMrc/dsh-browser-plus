@@ -4,6 +4,23 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-12 — Session 06.2 hotfix R14（beta.8 → beta.9 [即时悬停 Tooltip / 栏项放宽 / 管理器精修]）
+
+**新增**
+- R14-1 悬停即时化：原生 `title`（浏览器默认 ~1s 延迟、无样式）全面换官方 **Tooltip 原语 delayMs:150**——栏书签钮（bottom）/栏文件夹下拉行（right）/管理器标题（top）三处；悬停内容改**单行**「备注〔如有〕 · 完整标题 · 完整 URL」（三行 join 对长 URL 折行）
+- R14-2 栏项盒子放宽：.bp-bookmarkBarItem padding 3px 10px / min-width 32px / max-width 180px；下拉行 padding 7px 12px / min-height 30px
+- R14-3 管理器精修：行分隔 .5px var(--dsh-alias-border-l3) / 24px 方形工具钮 / 34px 行高 / 8px 列距 / body 400px / 备注输入 110px
+
+**清偿**
+- 修复本轮引入的下拉渲染 bug：禁用占位行（`__empty:*`/`__none`）节点查找 undefined 命中空 `<span/>` 回退——丢 menuitem role、2 spec 红；按钮恒渲染、Tooltip 仅有节点时包裹
+
+**治理**
+- hotfix 轮：374/374 六门；beta.9 装版 cmp 三态合一 + 3×delayMs:150 特征亲验 + 冒烟（真实 dsh-client-store 注入）
+
+**诚实标注（遗留项）**
+- 复验 3 项移交（悬停灵敏度三处；栏项外观；管理器精修观感）
+
+---
 ## 2026-10-12 — Session 06.2 hotfix R13（beta.7 → beta.8 [单段标签+悬停三行 / 管理器备注前置]）
 
 **新增**
