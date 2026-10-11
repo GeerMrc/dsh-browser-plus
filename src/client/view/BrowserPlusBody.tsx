@@ -46,17 +46,19 @@ export type BrowserPlusBodyProps = PropsRuntime<'sidebar.right.pane.tab'>
   & PropsLocale<'browserPlus'>
   & InjectFace<BrowserPlusInjected>
 
-/** Chrome-bar rhythm (R12): a bookmark shows its NOTE when present (the
- * user's own words beat a page title), else the title — at most 10
- * characters with an ellipsis; the native hover tooltip carries the note
- * plus the FULL URL (the Menu primitive cannot, hence the custom dropdown). */
+/** Chrome-bar rhythm (R12/R15): a bookmark shows its NOTE when present
+ * (the user's own words beat a page title), else the title — at most 10
+ * characters with an ellipsis. The hover label puts note/title/URL each on
+ * its own line: the official Tooltip bubble styles white-space pre-line, so
+ * newline separators render as line breaks and overflow-wrap folds a URL
+ * that still exceeds the bubble's half-viewport cap. */
 function bookmarkShortLabel(node: { title: string; url?: string; note?: string }): string {
   const base = node.note !== undefined && node.note !== '' ? node.note : node.title
   return base.length > 10 ? `${base.slice(0, 10)}…` : base
 }
 function bookmarkHoverLabel(node: { title: string; url?: string; note?: string }): string {
   const parts = [node.note ?? '', node.title, node.url ?? '']
-  return parts.filter(part => part !== '').join(' · ')
+  return parts.filter(part => part !== '').join('\n')
 }
 
 /** One bar-dropdown row set: subtree bookmarks with RELATIVE paths; EMPTY

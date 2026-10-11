@@ -674,7 +674,7 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     expect(dialog).not.toBeNull()
     // R12: the URL column is gone — the capped title's hover carries the full URL
     const title = document.querySelector('.bp-managerTitle') as HTMLElement | null
-    expect(title?.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe('B Site · https://b.example/') // R14 fast Tooltip
+    expect(title?.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['B Site', 'https://b.example/'].join('\n')) // R15 one field per line
     expect(screen.getByLabelText('bookmark.note')).not.toBeNull()
     expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'bookmark.manager.done' }))
@@ -836,7 +836,7 @@ describe('R11 polish: bar short labels, star-picker scrim, manager input cap', (
       renderIt([{ id: 'b-long', kind: 'bookmark', title: 'LongTitleHere', url: 'https://long.example/', note: 'team docs' }])
       const item = screen.getByRole('button', { name: 'team docs' }) as HTMLButtonElement
       expect(item.textContent).toBe('team docs') // ONE segment: note wins, <= 10 chars (R13)
-      expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe('team docs · LongTitleHere · https://long.example/') // R14 fast Tooltip
+      expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['team docs', 'LongTitleHere', 'https://long.example/'].join('\n')) // R15 one field per line
     } finally {
       bookmarkDisplayStore.set({ display: 'menu' })
     }
@@ -882,7 +882,7 @@ describe('R12: manager title cap + no horizontal overflow', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
     const title = document.querySelector('.bp-managerTitle') as HTMLElement
     expect(title.textContent).toBe(`${'AVeryLongPageTitle'.slice(0, 10)}…`) // 10 chars + ellipsis
-    expect(title.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe('AVeryLongPageTitle · https://long.example/x') // R14 fast Tooltip
+    expect(title.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['AVeryLongPageTitle', 'https://long.example/x'].join('\n')) // R15 one field per line
     // R13-2: the note input renders BEFORE the title (note leads the row)
     const note = screen.getByLabelText('bookmark.note') as HTMLInputElement
     expect((note.closest('.bp-managerRow') as HTMLElement).firstElementChild?.contains(note)).toBe(true)

@@ -84,7 +84,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
             {/* Note first (R13-2): the user's own words lead the row; the
              * capped page title rides behind with its full URL on hover. */}
             <StagedText value={child.note ?? ''} placeholder={t('bookmark.note')} onCommit={next => { bookmarks.setNote(child.id, next) }} />
-            <Tooltip label={[child.title, child.url ?? ''].filter(part => part !== '').join(' · ')} side="top" delayMs={150}>
+            <Tooltip label={[child.title, child.url ?? ''].filter(part => part !== '').join('\n')} side="top" delayMs={150}>
               <span className={css.managerTitle}>{child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</span>
             </Tooltip>
             <select className={css.settingSelect} aria-label={t('bookmark.moveTo')} value={node.id}
