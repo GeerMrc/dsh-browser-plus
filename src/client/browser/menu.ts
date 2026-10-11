@@ -33,13 +33,14 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
   }
 }
 
-/** Flyout panel estimate: .bp-barDrop caps at 260px wide with 30px rows plus
- * 8px of panel padding; clamping by estimate keeps the panel inside the
- * viewport without measuring laid-out geometry (deterministic in jsdom). */
+/** Flyout panel geometry: .bp-barDrop renders at an exact 260px (border-box)
+ * with 34px rows (barDropItem padding 7×2 + the 13px/20px line) plus 8px of
+ * panel padding; the numbers match the laid-out panel so edge clamps and the
+ * cascade left-flip land flush without measuring (deterministic in jsdom). */
 export function clampFlyoutRect(x: number, y: number, rowCount: number, viewport: { width: number; height: number }): { left: number; top: number } {
   const margin = 8
   const width = 260
-  const height = rowCount * 30 + 8
+  const height = rowCount * 34 + 8
   return {
     left: Math.min(Math.max(x, margin), Math.max(margin, viewport.width - margin - width)),
     top: Math.min(Math.max(y, margin), Math.max(margin, viewport.height - margin - height)),

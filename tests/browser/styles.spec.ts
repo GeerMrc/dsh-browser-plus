@@ -90,7 +90,6 @@ describe('injectBrowserPlusStyles (claimStyles-aligned)', () => {
     expect((tag as HTMLElement).dataset.plugin).toBe('dsh-browser-plus')
     expect(tag.textContent).toBe(browserPlusCssText)
   })
-})
 
   it('R9/plan-013: the group title row centers its control, and number inputs are 56px with centered text', () => {
     expect(browserPlusCssText).toContain('display:flex;align-items:center}.bp-settingGroupTitle .bp-settingSelect{margin-left:auto}')
@@ -98,3 +97,12 @@ describe('injectBrowserPlusStyles (claimStyles-aligned)', () => {
     expect(browserPlusCssText).toContain('.bp-settingNumber{width:56px}')
     expect(browserPlusCssText).toContain('.bp-settingNumber input{text-align:center}')
   })
+  it('the flyout panel has an exact fixed width so edge clamps and cascade flips land flush (R20 drift fix)', () => {
+    expect(browserPlusCssText).toContain('.bp-barDrop{')
+    const rule = browserPlusCssText.slice(browserPlusCssText.indexOf('.bp-barDrop{'))
+    const body = rule.slice(0, rule.indexOf('}') + 1)
+    expect(body).toContain('box-sizing:border-box')
+    expect(body).toContain('width:260px')
+    expect(body).not.toContain('min-width:180px')
+  })
+})

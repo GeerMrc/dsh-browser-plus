@@ -35,8 +35,8 @@ describe('clampFlyoutRect edge containment (plan-018 T62)', () => {
   })
 
   it('pulls a bottom-right anchor back so the estimated panel fits', () => {
-    // panel estimate: 260px wide, rows*30+8 tall
-    expect(clampFlyoutRect(1000, 740, 10, viewport)).toEqual({ left: 756, top: 452 })
+    // panel geometry: 260px wide, rows*34+8 tall (R20: 34 = padding 7×2 + line 20)
+    expect(clampFlyoutRect(1000, 740, 10, viewport)).toEqual({ left: 756, top: 412 })
   })
 
   it('never clamps past the margin when the panel would exceed the viewport', () => {

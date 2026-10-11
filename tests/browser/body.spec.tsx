@@ -750,7 +750,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
     const panel = screen.getByRole('menu') as HTMLElement
     expect(panel.style.left).toBe('756px') // clamped from 1000: 1024 - 8 - 260
-    expect(panel.style.top).toBe('722px') // clamped from 740: 768 - 8 - (1*30+8 estimated panel)
+    expect(panel.style.top).toBe('718px') // clamped from 740: 768 - 8 - (1*34+8 panel)
     fireEvent.pointerDown(document.querySelector('[data-bp-menu-scrim]')!)
     expect(screen.queryByRole('menu')).toBeNull() // the scrim is the page-area close surface
   })
