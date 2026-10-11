@@ -4,6 +4,19 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-12 — Session 06.2 R18 计划轮（beta.12 → beta.13 [设置偏好 apply 期播种]；plan-019 独立二次审核）
+
+**清偿**
+- R18-T63 书签栏「很久才显示」根因修复（实现缺陷非 DSH 机制）：onForm 从 settings.section 的惰性 inject() 提前到 configForms 注入回调（apply 期）——bookmarkDisplay/translateEnabled/翻译 provider·model·key/自定义尺寸四项偏好不再等用户本会话首次打开「设置→浏览器增强」才生效；书签栏随启动配置回合（毫秒-秒级）就位
+- 审核勘正（如实）：section inject() 结果有 StoredEntry 缓存，重开设置页本就不重跑 onForm；T63 收益=onForm 生命周期收敛至 apply 期一次（罕见 whileServed 翻转/epoch 重建窗口仍会重订，行为与旧版一致）；pending 期 watcher 首次 ready 多一次幂等 refresh
+
+**治理**
+- 计划轮：根因链证据（宿主 SettingsRoot :99 + configForms.get 语义亲查）→ plan-019 → 独立二次审核（3 项口径必改全吸收）→ stash 红绿 → 381/381 六门；beta.13 装版 cmp 三态合一 + 标记亲验 + 冒烟
+
+**诚实标注（遗留项）**
+- 复验 1 项移交（启动后直接开浏览器窗口即见书签栏/翻译图标门控即刻正确，无需先访问设置页）
+
+---
 ## 2026-10-12 — Session 06.2 R17 计划轮（beta.11 → beta.12 [guest 原生右键菜单抑制 / 书签子菜单改 clamped 自绘浮层]；plan-018 独立二次审核）
 
 **新增**
