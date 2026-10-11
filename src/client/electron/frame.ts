@@ -229,6 +229,9 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
       }
     }, { signal })
     element.addEventListener('context-menu', (event) => {
+      // The custom menu below is the pane's only context menu: suppressing
+      // Electron's default also removes the OS-level dim-behind it draws.
+      event.preventDefault()
       if (this.element !== element || signal.aborted) return
       this.options.contextMenu({ x: (event as ContextMenuEvent).params.x, y: (event as ContextMenuEvent).params.y })
     }, { signal })

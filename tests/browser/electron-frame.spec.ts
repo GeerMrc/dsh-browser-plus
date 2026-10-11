@@ -54,11 +54,13 @@ describe('presentation.createElement carries reservation values verbatim (R3)', 
 })
 
 describe('navigation flow and event projection', () => {
-  it('context-menu forwards the params verbatim as host client coordinates (F7 H1)', async () => {
+  it('context-menu suppresses the native menu and forwards the params verbatim as host client coordinates (F7 H1 + plan-018 T61)', async () => {
     const contextMenu = vi.fn()
     const lab = makeLab({ contextMenu })
     await lab.boot()
-    lab.webview.emit('context-menu', { params: { x: 980, y: 400 } })
+    const preventDefault = vi.fn()
+    lab.webview.emit('context-menu', { params: { x: 980, y: 400 }, preventDefault })
+    expect(preventDefault).toHaveBeenCalledTimes(1) // the guest Chromium menu (and its OS dim-behind) never opens
     expect(contextMenu).toHaveBeenCalledWith({ x: 980, y: 400 })
     await lab.frame.dispose()
   })

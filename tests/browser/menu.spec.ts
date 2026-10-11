@@ -4,7 +4,7 @@
 // entry builder shared with T35.
 import { describe, expect, it } from 'vitest'
 import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
-import { buildBrowserPlusMenuEntries, clampPointIntoRect } from '../../src/client/browser/menu.ts'
+import { buildBrowserPlusMenuEntries, clampFlyoutRect, clampPointIntoRect } from '../../src/client/browser/menu.ts'
 
 const t = (key: string, params?: Record<string, string>): string => key + (params === undefined ? '' : JSON.stringify(params))
 const items = (entries: ReturnType<typeof buildBrowserPlusMenuEntries>): MenuItem[] =>
@@ -27,10 +27,28 @@ describe('clampPointIntoRect containment fallback (F7)', () => {
   })
 })
 
+describe('clampFlyoutRect edge containment (plan-018 T62)', () => {
+  const viewport = { width: 1024, height: 768 }
+
+  it('leaves a mid-screen anchor untouched', () => {
+    expect(clampFlyoutRect(200, 100, 3, viewport)).toEqual({ left: 200, top: 100 })
+  })
+
+  it('pulls a bottom-right anchor back so the estimated panel fits', () => {
+    // panel estimate: 260px wide, rows*30+8 tall
+    expect(clampFlyoutRect(1000, 740, 10, viewport)).toEqual({ left: 756, top: 452 })
+  })
+
+  it('never clamps past the margin when the panel would exceed the viewport', () => {
+    expect(clampFlyoutRect(500, 400, 60, { width: 300, height: 300 })).toEqual({ left: 32, top: 8 })
+  })
+})
+
 describe('buildBrowserPlusMenuEntries (T21 dynamic label framework)', () => {
   it('emits the four first-version entries with labels through t', () => {
     const entries = buildBrowserPlusMenuEntries(t, { canGoBack: true, canGoForward: true, hasTarget: true, canOpenExternal: true })
     expect(entries).toEqual([
+      { id: 'bookmarks', label: 'menu.bookmarks', disabled: false },
       { id: 'back', label: 'back', disabled: false },
       { id: 'forward', label: 'forward', disabled: false },
       { id: 'reload', label: 'reload', disabled: false },
@@ -42,9 +60,9 @@ describe('buildBrowserPlusMenuEntries (T21 dynamic label framework)', () => {
 
   it('derives disabled from navigation facts (toolbar-parity conditions)', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { canGoBack: false, canGoForward: false, hasTarget: false, canOpenExternal: false }))
-    expect(entries).toHaveLength(6)
+    expect(entries).toHaveLength(7)
     // newIsolatedTab + bookmarkManager stay enabled with no target
-    expect(entries.filter((entry) => entry.id !== 'newIsolatedTab' && entry.id !== 'bookmarkManager').every((entry) => entry.disabled === true)).toBe(true)
+    expect(entries.filter((entry) => entry.id !== 'newIsolatedTab' && entry.id !== 'bookmarkManager' && entry.id !== 'bookmarks').every((entry) => entry.disabled === true)).toBe(true)
     expect(entries.find((entry) => entry.id === 'bookmarkManager')?.disabled).toBe(false)
   })
 
@@ -57,7 +75,7 @@ describe('buildBrowserPlusMenuEntries (T21 dynamic label framework)', () => {
   it('the translate face accepts runtime params (T35 two-state seam)', () => {
     const withParams = (key: string, params?: Record<string, string>): string => `${key}:${params?.language ?? ''}`
     const entries = buildBrowserPlusMenuEntries(withParams, { canGoBack: true, canGoForward: true, hasTarget: true, canOpenExternal: true })
-    expect(entries[0]).toMatchObject({ id: 'back', label: 'back:' })
+    expect(entries.find(entry => entry.id === 'back')).toMatchObject({ label: 'back:' })
   })
 })
 
@@ -66,29 +84,29 @@ describe('buildBrowserPlusMenuEntries translate entries (T35 two-state)', () => 
 
   it('without translate state the four entries stay (degraded surfaces)', () => {
     const entries = buildBrowserPlusMenuEntries(t, base)
-    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
+    expect(entries.map(entry => entry.id)).toEqual(['bookmarks', 'back', 'forward', 'reload', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
   })
 
   it('off state emits 翻译为〈目标语言〉 with the target label injected', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'off', targetLabel: '简体中文' } }))
-    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'translate', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
-    expect(entries[3]).toMatchObject({ id: 'translate', label: 'translate{"language":"简体中文"}', disabled: false })
+    expect(entries.map(entry => entry.id)).toEqual(['bookmarks', 'back', 'forward', 'reload', 'translate', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
+    expect(entries[4]).toMatchObject({ id: 'translate', label: 'translate{"language":"简体中文"}', disabled: false })
   })
 
   it('off without a page target keeps the entry disabled', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { ...base, hasTarget: false, translate: { status: 'off', targetLabel: '简体中文' } }))
-    expect(entries[3]!.disabled).toBe(true)
+    expect(entries[4]!.disabled).toBe(true)
   })
 
   it('running state is a disabled translate entry', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'running', targetLabel: 'en' } }))
-    expect(entries[3]).toMatchObject({ id: 'translate', disabled: true })
+    expect(entries[4]).toMatchObject({ id: 'translate', disabled: true })
   })
 
   it('done state flips to the restore-original entry', () => {
     const entries = items(buildBrowserPlusMenuEntries(t, { ...base, translate: { status: 'done', targetLabel: 'en' } }))
-    expect(entries.map(entry => entry.id)).toEqual(['back', 'forward', 'reload', 'restoreOriginal', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
-    expect(entries[3]).toMatchObject({ id: 'restoreOriginal', label: 'restoreOriginal', disabled: false })
+    expect(entries.map(entry => entry.id)).toEqual(['bookmarks', 'back', 'forward', 'reload', 'restoreOriginal', 'openExternal', 'newIsolatedTab', 'bookmarkManager'])
+    expect(entries[4]).toMatchObject({ id: 'restoreOriginal', label: 'restoreOriginal', disabled: false })
   })
 
   it('the translate entry carries the published shortcut keys', () => {
@@ -96,6 +114,6 @@ describe('buildBrowserPlusMenuEntries translate entries (T35 two-state)', () => 
       ...base, translate: { status: 'off', targetLabel: 'en' },
       shortcuts: { back: undefined, forward: undefined, reload: undefined, translate: { keys: ['⌘', '⌥', 'T'] } },
     }))
-    expect(entries[3]).toMatchObject({ shortcut: { keys: ['⌘', '⌥', 'T'] } })
+    expect(entries[4]).toMatchObject({ shortcut: { keys: ['⌘', '⌥', 'T'] } })
   })
 })

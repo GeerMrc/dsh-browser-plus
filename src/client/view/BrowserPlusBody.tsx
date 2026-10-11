@@ -17,7 +17,7 @@ import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-cli
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusInjected, BrowserPlusControllerState } from '../browser/controller.ts'
 import { emptyBrowserPlusFrame } from '../browser/frame.ts'
-import { buildBrowserPlusMenuEntries, clampPointIntoRect, type BrowserPlusHostPoint } from '../browser/menu.ts'
+import { buildBrowserPlusMenuEntries, clampFlyoutRect, clampPointIntoRect, type BrowserPlusHostPoint } from '../browser/menu.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from '../browser/persistence.ts'
 import type { BrowserPlusStore } from '../browser/store.ts'
 import { parseBrowserAddress } from '../browser/url.ts'
@@ -73,7 +73,10 @@ function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] 
     } else if (child.kind === 'folder') {
       const rows = flattenBookmarks({ root: { ...child, children: child.children ?? [] } })
       if (rows.length === 0) items.push({ id: `__empty:${child.id}`, label: child.title, disabled: true })
-      else for (const row of rows) items.push({ id: row.id, label: `${child.title} / ${row.label}` })
+      else for (const row of rows) {
+        const node = findNodeById({ root: child }, row.id)
+        items.push({ id: row.id, label: `${child.title} / ${row.label}`, ...(node === undefined ? {} : { shortLabel: bookmarkShortLabel(node) }) })
+      }
     }
   }
   if (items.length === 0) items.push({ id: '__none', label: emptyLabel ?? '—', disabled: true })
@@ -132,6 +135,9 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const [managerOpen, setManagerOpen] = useState(false)
   const [barFolderId, setBarFolderId] = useState<string | undefined>(undefined)
   const [barFolderRect, setBarFolderRect] = useState<DOMRect | undefined>(undefined)
+  // plan-018 T62: the context-menu bookmarks entry opens the bar-style flyout
+  // (clamped, short labels, per-row multi-line hover) instead of an official submenu.
+  const [bookmarkFlyoutPoint, setBookmarkFlyoutPoint] = useState<{ x: number; y: number } | undefined>(undefined)
   // R10-2: right-clicking the star opens a save-to/move-to folder picker
   const [starPickerRect, setStarPickerRect] = useState<DOMRect | undefined>(undefined)
   const bookmarkDisplay = useSyncExternalStore(
@@ -234,6 +240,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     // them past the browser pane edge — open toward the pane center instead.
     setMenuAlign(rect !== undefined && anchored.x > rect.x + rect.width / 2)
     if (window.localStorage.getItem('bp-debug-menu') === '1') console.warn('browser-plus menu anchor raw/clamped', point, anchored)
+    setBookmarkFlyoutPoint(undefined)
     setMenuPoint(anchored)
   }), [onContextMenu, tab.id, mountEpoch, viewportId])
 
@@ -269,7 +276,6 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
     ...(translation === undefined || (!translateEnabled && translation.status !== 'done') ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
-    bookmarks: bookmarkRows,
     canClearSiteData: true,
     shortcuts: {
       back: navShortcut?.('browserPlus.nav.back'),
@@ -289,10 +295,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     else if (id === 'clearSiteData') clearSiteData(tab.id)
     else if (id === 'newIsolatedTab') tab.actions.openTab('browser', { params: { isolated: true }, revealIfOpened: false })
     else if (id === 'bookmarkManager') setManagerOpen(true)
-    else if (id.startsWith('bm_')) {
-      const bookmark = bookmarkRows.find(row => row.id === id)
-      if (bookmark !== undefined) loadUrl(tab.id, bookmark.url)
-    }
+    else if (id === 'bookmarks' && menuPoint !== undefined) setBookmarkFlyoutPoint({ x: menuPoint.x, y: menuPoint.y })
   }
 
   return (
@@ -401,21 +404,31 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                 setBarFolderRect(event.currentTarget.getBoundingClientRect())
               }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
       </div> : null}
-      {barFolderId !== undefined && barFolderRect !== undefined ? (
-        <div className={css.barDrop} role="menu" style={{ left: barFolderRect.x, top: barFolderRect.bottom }}>
-          {barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty')).map(item => {
+      {(barFolderId !== undefined && barFolderRect !== undefined) || bookmarkFlyoutPoint !== undefined ? (() => {
+        // plan-018 T62: one row renderer + one clamp serve both flyouts (the
+        // bar folder dropdown and the context-menu bookmarks flyout).
+        const renderRows = (items: readonly { id: string; label: string; shortLabel?: string; disabled?: boolean }[], close: () => void) =>
+          items.map(item => {
             const row = bookmarkRows.find(entry => entry.id === item.id)
             const node = row === undefined ? undefined : findNodeById(bookmarkTree, item.id)
             const button = <button key={item.id} type="button" role="menuitem" aria-label={item.id} className={css.barDropItem}
               disabled={item.disabled === true}
               onClick={() => {
-                setBarFolderId(undefined)
+                close()
                 if (row !== undefined) loadUrl(tab.id, row.url)
               }}>{item.shortLabel ?? item.label}</button>
             return node === undefined ? button : <Tooltip key={item.id} label={bookmarkHoverLabel(node)} side="right" delayMs={150}>{button}</Tooltip>
-          })}
-        </div>
-      ) : null}
+          })
+        const viewport = { width: window.innerWidth, height: window.innerHeight }
+        if (barFolderId !== undefined && barFolderRect !== undefined) {
+          const items = barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty'))
+          const { left, top } = clampFlyoutRect(barFolderRect.x, barFolderRect.bottom, items.length, viewport)
+          return <div className={css.barDrop} role="menu" style={{ left, top }}>{renderRows(items, () => setBarFolderId(undefined))}</div>
+        }
+        const items = barFolderItems(bookmarkTree.root, t('bookmark.manager.empty'))
+        const { left, top } = clampFlyoutRect(bookmarkFlyoutPoint!.x, bookmarkFlyoutPoint!.y, items.length, viewport)
+        return <div className={css.barDrop} role="menu" style={{ left, top }}>{renderRows(items, () => setBookmarkFlyoutPoint(undefined))}</div>
+      })() : null}
       {starPickerRect !== undefined ? (
         <Menu open portal autoFocus
           anchor={<span aria-hidden />}
@@ -479,7 +492,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
           <div className={css.start}>{t(target === undefined ? 'start.idle' : 'start.loading')}</div>
         </div>}
       </div>
-      {(menuPoint !== undefined || barFolderId !== undefined || starPickerRect !== undefined) && (
+      {(menuPoint !== undefined || barFolderId !== undefined || starPickerRect !== undefined || bookmarkFlyoutPoint !== undefined) && (
         // Guest webview pointer events never reach the host DOM, so a Menu's
         // own outside-pointerdown close can never fire for page clicks; this
         // fixed z-auto scrim (rendered after .bp-content, under the z-1100
@@ -487,8 +500,8 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         <div
           data-bp-menu-scrim=""
           style={{ position: 'fixed', inset: 0 }}
-          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined); setBarFolderId(undefined); setStarPickerRect(undefined) }}
-          onWheel={() => { setMenuPoint(undefined); setBarFolderId(undefined); setStarPickerRect(undefined) }}
+          onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setMenuPoint(undefined); setBarFolderId(undefined); setStarPickerRect(undefined); setBookmarkFlyoutPoint(undefined) }}
+          onWheel={() => { setMenuPoint(undefined); setBarFolderId(undefined); setStarPickerRect(undefined); setBookmarkFlyoutPoint(undefined) }}
         />
       )}
     </div>

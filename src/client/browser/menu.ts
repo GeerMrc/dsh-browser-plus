@@ -33,6 +33,19 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
   }
 }
 
+/** Flyout panel estimate: .bp-barDrop caps at 260px wide with 30px rows plus
+ * 8px of panel padding; clamping by estimate keeps the panel inside the
+ * viewport without measuring laid-out geometry (deterministic in jsdom). */
+export function clampFlyoutRect(x: number, y: number, rowCount: number, viewport: { width: number; height: number }): { left: number; top: number } {
+  const margin = 8
+  const width = 260
+  const height = rowCount * 30 + 8
+  return {
+    left: Math.min(Math.max(x, margin), Math.max(margin, viewport.width - margin - width)),
+    top: Math.min(Math.max(y, margin), Math.max(margin, viewport.height - margin - height)),
+  }
+}
+
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */
 export type BrowserPlusMenuKey = 'back' | 'forward' | 'reload' | 'external' | 'translate' | 'restoreOriginal' | 'menu.bookmarks' | 'menu.clearSiteData' | 'menu.newIsolatedTab' | 'menu.bookmarkManager'
 
@@ -55,8 +68,6 @@ export interface BrowserPlusMenuState {
   }
   /** Effective key labels per entry id, when the shortcuts catalog serves them. */
   readonly shortcuts?: Readonly<Record<'back' | 'forward' | 'reload' | 'translate', { readonly keys: readonly string[]; readonly aria?: string } | undefined>>
-  /** Flattened bookmark rows (plan-016 T56): id-addressed, path-prefixed labels. */
-  readonly bookmarks?: readonly { readonly id: string; readonly label: string; readonly url: string }[]
   /** Site-data clearing is wired (plan-015 T52): absent surfaces hide it. */
   readonly canClearSiteData?: boolean
 }
@@ -88,15 +99,10 @@ export function buildBrowserPlusMenuEntries(t: BrowserPlusMenuTranslate, state: 
       ...(shortcut('translate') === undefined ? {} : { shortcut: shortcut('translate') }),
     }]
   })()
-  const bookmarksEntry = state.bookmarks === undefined ? [] : [{
-    id: 'bookmarks',
-    label: t('menu.bookmarks'),
-    // submenu is MenuItem[] in the primitives contract — separators are
-    // top-level only; the danger styling separates clear from the list.
-    // One rendered level (primitive limit): flattened, path-prefixed rows;
-    // destructive management lives in the bookmark manager (T57).
-    submenu: state.bookmarks.map(bookmark => ({ id: bookmark.id, label: bookmark.label })),
-  }]
+  // plan-018 T62: a plain entry — the official submenu neither flips at pane
+  // edges nor carries per-row hover tooltips, so the body opens the same
+  // clamped custom flyout the bookmark bar uses instead.
+  const bookmarksEntry = [{ id: 'bookmarks', label: t('menu.bookmarks'), disabled: false }]
   return [
     ...bookmarksEntry,
     { id: 'back', label: t('back'), disabled: !state.canGoBack, ...(shortcut('back') === undefined ? {} : { shortcut: shortcut('back') }) },

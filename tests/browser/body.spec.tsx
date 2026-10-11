@@ -609,22 +609,75 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     expect(props.bookmarks.removeNode).toHaveBeenCalledWith('bm_https://a.example/')
   })
 
-  it('the context menu lists bookmarks in a submenu; selecting navigates; clear-all is danger', () => {
+  it('the context-menu bookmarks entry opens the clamped flyout; rows carry short labels, multi-line hovers, and navigate (plan-018 T62)', () => {
     const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
-    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([{ url: 'https://b.example/', title: 'B Site', addedAt: 2 }])
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([
+      { url: 'https://b.example/', title: 'B Site', addedAt: 2 },
+      { url: 'https://long.example/x', title: 'AVeryLongPageTitleBeyondTen', addedAt: 3 },
+    ])
     const listeners: Array<(point: { x: number; y: number }) => void> = []
     ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
       (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
     render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
     const entry = screen.getByRole('menuitem', { name: 'bookmarks' })
-    expect(entry).not.toBeNull()
-    const item = screen.getByRole('menuitem', { name: 'bookmarks:bm_https://b.example/' })
-    expect(item.textContent).toContain('B Site')
+    expect(screen.queryByRole('menuitem', { name: 'bookmarks:bm_https://b.example/' })).toBeNull() // no official submenu anymore
+    fireEvent.click(entry)
+    expect(screen.queryByRole('menu')).not.toBeNull() // the custom flyout panel opened
+    const item = screen.getByRole('menuitem', { name: 'bm_https://b.example/' })
+    expect(item.textContent).toBe('B Site') // short label, no URL in the row
+    expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['B Site', 'https://b.example/'].join('\n')) // multi-line hover
+    const long = screen.getByRole('menuitem', { name: 'bm_https://long.example/x' })
+    expect(long.textContent).toBe('AVeryLongP…') // 10-char cap + ellipsis
     fireEvent.click(item)
     expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://b.example/')
+    expect(screen.queryByRole('menu')).toBeNull() // picking closes the flyout
+  })
+
+  it('a folder descendant row in the flyout shows the note/title short label, not the path-prefixed URL line (reviewer must-fix 4)', () => {
+    // CACHED snapshot with the R10 renderIt wiring (children as never — the
+    // flat BookmarksFaceLike typing cannot express nesting)
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [
+      { id: 'f-ai', kind: 'folder' as const, title: 'AI-HF', children: [
+        { id: 'bm_deep', kind: 'bookmark' as const, title: 'Deep Research Notes', url: 'https://deep.example/' },
+      ] },
+    ] as never } }
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = {
+      ...makeBookmarksFace([]),
+      getSnapshot: () => snapshot,
+    }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
-    // clear-all moved to the bookmark manager (T57): the submenu lists rows only
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
+    const row = screen.getByRole('menuitem', { name: 'bm_deep' })
+    expect(row.textContent).toBe('Deep Resea…') // folder descendant short label
+    expect(row.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['Deep Research Notes', 'https://deep.example/'].join('\n'))
+  })
+
+  it('the flyout clamps inside the viewport at a bottom-right anchor, and the scrim click closes it (plan-018 T62)', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([{ url: 'https://b.example/', title: 'B Site', addedAt: 2 }])
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    // happy-dom reports a zero rect for the viewport container; give the E-7
+    // anchor clamp a real viewport so the flyout clamp is asserted from a
+    // visible bottom-right point (1024x768).
+    const container = document.querySelector('.bp-viewport') // the mount container (useId-named)
+    expect(container).not.toBeNull()
+    container!.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1024, bottom: 768, width: 1024, height: 768 }) as DOMRect
+    act(() => { for (const listener of listeners) listener({ x: 1000, y: 740 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
+    const panel = screen.getByRole('menu') as HTMLElement
+    expect(panel.style.left).toBe('756px') // clamped from 1000: 1024 - 8 - 260
+    expect(panel.style.top).toBe('722px') // clamped from 740: 768 - 8 - (1*30+8 estimated panel)
+    fireEvent.pointerDown(document.querySelector('[data-bp-menu-scrim]')!)
+    expect(screen.queryByRole('menu')).toBeNull() // the scrim is the page-area close surface
   })
 })
 
@@ -846,7 +899,7 @@ describe('R10: star picker + bar folder subtree', () => {
       expect(folder).not.toBeNull()
       fireEvent.click(folder)
       const deep = screen.getByRole('menuitem', { name: 'b-deep' }) as HTMLButtonElement
-      expect(deep.textContent).toContain('AI-HF / Deep') // nested path visible, ONE label
+      expect(deep.textContent).toBe('Deep') // plan-018 T62: nested rows show the short label; the full picture rides the hover
       expect((deep.closest('[data-tooltip-wrapper]') as HTMLElement | null)?.getAttribute('data-tooltip-label')).toContain('https://deep.example/')
       expect((screen.getByRole('menuitem', { name: '__empty:f-empty' }) as HTMLButtonElement).disabled).toBe(true) // empty subfolder visible, disabled
       fireEvent.click(deep)
