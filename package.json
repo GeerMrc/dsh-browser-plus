@@ -1,6 +1,6 @@
 {
   "name": "dsh-browser-plus",
-  "version": "0.1.0-beta.13",
+  "version": "0.1.0-beta.14",
   "description": "Enhanced built-in browser for DeepSeek Harness desktop: page translation (full/bilingual) and viewport size modes. Takes over the ui-sidebar-browser tab on install.",
   "type": "module",
   "private": false,
