@@ -26,7 +26,7 @@ import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
 import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled, IconFolder } from './device-icons.tsx'
-import { containsUrl, flattenBookmarks, flattenFolders, type BrowserPlusBookmarkNode } from '../bookmarks.ts'
+import { bookmarkPathOf, containsUrl, flattenBookmarks, flattenFolders, type BrowserPlusBookmarkNode } from '../bookmarks.ts'
 import { bookmarkDisplayStore } from '../bookmark-display.ts'
 import { translateEnabledStore } from '../translate-enabled.ts'
 import { BookmarkManager } from './BookmarkManager.tsx'
@@ -57,8 +57,8 @@ function bookmarkShortLabel(node: { title: string; url?: string; note?: string }
   const base = node.note !== undefined && node.note !== '' ? node.note : node.title
   return base.length > 10 ? `${base.slice(0, 10)}…` : base
 }
-function bookmarkHoverLabel(node: { title: string; url?: string; note?: string }): string {
-  const parts = [node.note ?? '', node.title, node.url ?? '']
+function bookmarkHoverLabel(node: { title: string; url?: string; note?: string }, path = ''): string {
+  const parts = [path, node.note ?? '', node.title, node.url ?? '']
   return parts.filter(part => part !== '').join('\n')
 }
 
@@ -241,6 +241,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     setMenuAlign(rect !== undefined && anchored.x > rect.x + rect.width / 2)
     if (window.localStorage.getItem('bp-debug-menu') === '1') console.warn('browser-plus menu anchor raw/clamped', point, anchored)
     setBookmarkFlyoutPoint(undefined)
+    // plan-020 must-fix 2: a fresh right-click retires any open folder
+    // dropdown as well — including the flyout-origin cascade reusing the id.
+    setBarFolderId(undefined)
+    setBarFolderRect(undefined)
     setMenuPoint(anchored)
   }), [onContextMenu, tab.id, mountEpoch, viewportId])
 
@@ -405,8 +409,10 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
               }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
       </div> : null}
       {(barFolderId !== undefined && barFolderRect !== undefined) || bookmarkFlyoutPoint !== undefined ? (() => {
-        // plan-018 T62: one row renderer + one clamp serve both flyouts (the
-        // bar folder dropdown and the context-menu bookmarks flyout).
+        // plan-020 T64: one row renderer + one clamp serve every flyout
+        // surface; the hover's FIRST line is the folder path when the
+        // bookmark lives inside folder(s) — both entries present the same
+        // directory-to-bookmark structure the bookmark bar does.
         const renderRows = (items: readonly { id: string; label: string; shortLabel?: string; disabled?: boolean }[], close: () => void) =>
           items.map(item => {
             const row = bookmarkRows.find(entry => entry.id === item.id)
@@ -417,17 +423,48 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                 close()
                 if (row !== undefined) loadUrl(tab.id, row.url)
               }}>{item.shortLabel ?? item.label}</button>
-            return node === undefined ? button : <Tooltip key={item.id} label={bookmarkHoverLabel(node)} side="right" delayMs={150}>{button}</Tooltip>
+            return node === undefined ? button : <Tooltip key={item.id} label={bookmarkHoverLabel(node, bookmarkPathOf(bookmarkTree, item.id))} side="right" delayMs={150}>{button}</Tooltip>
           })
         const viewport = { width: window.innerWidth, height: window.innerHeight }
-        if (barFolderId !== undefined && barFolderRect !== undefined) {
+        const cascade = barFolderId !== undefined && barFolderRect !== undefined && bookmarkFlyoutPoint !== undefined
+        const flyout = bookmarkFlyoutPoint === undefined ? null : (() => {
+          // The context-menu flyout mirrors the BAR's root rows: bookmarks as
+          // short-label rows, folders as navigable rows.
+          const children = bookmarkTree.root.children ?? []
+          const rows = children.length === 0
+            ? <button type="button" role="menuitem" aria-label="__none" className={css.barDropItem} disabled>{t('bookmark.manager.empty')}</button>
+            : children.map(child => child.kind === 'bookmark' && child.url !== undefined
+              ? (() => {
+                const url = child.url
+                const button = <button key={child.id} type="button" role="menuitem" aria-label={child.id} className={css.barDropItem}
+                  onClick={() => { setBookmarkFlyoutPoint(undefined); if (url !== undefined) loadUrl(tab.id, url) }}>{bookmarkShortLabel(child)}</button>
+                return <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="right" delayMs={150}>{button}</Tooltip>
+              })()
+              : <button key={child.id} type="button" role="menuitem" aria-label={child.id} className={css.barDropItem}
+                  aria-haspopup="menu" aria-expanded={barFolderId === child.id}
+                  onClick={(event) => {
+                    setBarFolderId(barFolderId === child.id ? undefined : child.id)
+                    setBarFolderRect(event.currentTarget.getBoundingClientRect())
+                  }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)
+          const { left, top } = clampFlyoutRect(bookmarkFlyoutPoint.x, bookmarkFlyoutPoint.y, Math.max(children.length, 1), viewport)
+          return <div className={css.barDrop} role="menu" style={{ left, top }}>{rows}</div>
+        })()
+        // Rendered AFTER the flyout: at the same z-index the cascade stacks above.
+        const dropdown = barFolderId === undefined || barFolderRect === undefined ? null : (() => {
           const items = barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty'))
-          const { left, top } = clampFlyoutRect(barFolderRect.x, barFolderRect.bottom, items.length, viewport)
-          return <div className={css.barDrop} role="menu" style={{ left, top }}>{renderRows(items, () => setBarFolderId(undefined))}</div>
-        }
-        const items = barFolderItems(bookmarkTree.root, t('bookmark.manager.empty'))
-        const { left, top } = clampFlyoutRect(bookmarkFlyoutPoint!.x, bookmarkFlyoutPoint!.y, items.length, viewport)
-        return <div className={css.barDrop} role="menu" style={{ left, top }}>{renderRows(items, () => setBookmarkFlyoutPoint(undefined))}</div>
+          // plan-020 must-fix 1: a cascade opens BESIDE its folder row,
+          // flipping LEFT when the right side lacks the 260px panel.
+          const besideX = cascade
+            ? barFolderRect.right + 4 + 260 <= viewport.width - 8 ? barFolderRect.right + 4 : barFolderRect.left - 4 - 260
+            : barFolderRect.x
+          const besideY = cascade ? barFolderRect.top : barFolderRect.bottom
+          const { left, top } = clampFlyoutRect(besideX, besideY, items.length, viewport)
+          const close = cascade
+            ? () => { setBarFolderId(undefined); setBookmarkFlyoutPoint(undefined) }
+            : () => setBarFolderId(undefined)
+          return <div className={css.barDrop} role="menu" style={{ left, top }}>{renderRows(items, close)}</div>
+        })()
+        return <>{flyout}{dropdown}</>
       })() : null}
       {starPickerRect !== undefined ? (
         <Menu open portal autoFocus

@@ -634,7 +634,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     expect(screen.queryByRole('menu')).toBeNull() // picking closes the flyout
   })
 
-  it('a folder descendant row in the flyout shows the note/title short label, not the path-prefixed URL line (reviewer must-fix 4)', () => {
+  it('the flyout mirrors the bar: folder rows cascade open the folder dropdown; hovers carry the directory path (plan-020 T64)', () => {
     // CACHED snapshot with the R10 renderIt wiring (children as never — the
     // flat BookmarksFaceLike typing cannot express nesting)
     const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [
@@ -653,9 +653,84 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
     act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
     fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
-    const row = screen.getByRole('menuitem', { name: 'bm_deep' })
-    expect(row.textContent).toBe('Deep Resea…') // folder descendant short label
-    expect(row.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['Deep Research Notes', 'https://deep.example/'].join('\n'))
+    // root structure: a FOLDER row (bar-parity), not a flattened descendant
+    const folder = screen.getByRole('menuitem', { name: 'f-ai' })
+    expect(folder.textContent?.trim()).toBe('AI-HF') // IconFolder leaves a leading space
+    expect(folder.getAttribute('aria-haspopup')).toBe('menu')
+    expect(screen.queryByRole('menuitem', { name: 'bm_deep' })).toBeNull()
+    fireEvent.click(folder)
+    expect(screen.getAllByRole('menu')).toHaveLength(2) // flyout + cascading folder dropdown
+    const deep = screen.getByRole('menuitem', { name: 'bm_deep' })
+    expect(deep.textContent).toBe('Deep Resea…')
+    // the hover's FIRST line is the directory path — the moved bookmark's home
+    expect(deep.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['AI-HF', 'Deep Research Notes', 'https://deep.example/'].join('\n'))
+    fireEvent.click(deep)
+    expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://deep.example/')
+    expect(screen.queryByRole('menu')).toBeNull() // picking closes the flyout AND the cascade
+  })
+
+  it('a cascade beside a right-edge folder row flips LEFT to stay in the viewport (plan-020 must-fix 1)', () => {
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [
+      { id: 'f-ai', kind: 'folder' as const, title: 'AI-HF', children: [
+        { id: 'bm_deep', kind: 'bookmark' as const, title: 'Deep Research Notes', url: 'https://deep.example/' },
+      ] },
+    ] as never } }
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = {
+      ...makeBookmarksFace([]),
+      getSnapshot: () => snapshot,
+    }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    const container = document.querySelector('.bp-viewport')
+    container!.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1024, bottom: 768, width: 1024, height: 768 }) as DOMRect
+    act(() => { for (const listener of listeners) listener({ x: 1000, y: 740 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
+    const folder = screen.getByRole('menuitem', { name: 'f-ai' })
+    // happy-dom rect is zeros; pin the row's real geometry: right edge leaves no 260px side room
+    folder.getBoundingClientRect = () => ({ left: 700, right: 960, top: 300, bottom: 330, width: 260, height: 30 }) as DOMRect
+    fireEvent.click(folder)
+    const menus = screen.getAllByRole('menu') as HTMLElement[]
+    const cascadePanel = menus[1]!
+    expect(cascadePanel.style.left).toBe('436px') // flipped left: 700 - 4 - 260
+    expect(cascadePanel.style.top).toBe('300px') // beside the folder row, not below
+  })
+
+  it('a fresh right-click retires an open cascade along with the flyout (plan-020 must-fix 2)', () => {
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [
+      { id: 'f-ai', kind: 'folder' as const, title: 'AI-HF', children: [
+        { id: 'bm_deep', kind: 'bookmark' as const, title: 'Deep Research Notes', url: 'https://deep.example/' },
+      ] },
+    ] as never } }
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = {
+      ...makeBookmarksFace([]),
+      getSnapshot: () => snapshot,
+    }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'f-ai' }))
+    expect(screen.getAllByRole('menu')).toHaveLength(2)
+    act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) }) // right-click again
+    expect(screen.queryByRole('menuitem', { name: 'bm_deep' })).toBeNull() // the cascade is gone; only the fresh official menu remains
+  })
+
+  it('an empty bookmark tree shows the localized empty note row in the flyout', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([])
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 30, y: 40 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
+    expect((screen.getByRole('menuitem', { name: '__none' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('the flyout clamps inside the viewport at a bottom-right anchor, and the scrim click closes it (plan-018 T62)', () => {
