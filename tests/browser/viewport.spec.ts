@@ -84,8 +84,8 @@ function makeBaseFrame(): BrowserPlusFrame {
   }
 }
 
-/** Minimal lab wiring ONLY the page-language seam (frame + channel + injected). */
-function makeLanguageLab(language: string) {
+/** Minimal lab wiring ONLY the frame channel seam (isolated-flag specs). */
+function makeFrameChannelLab() {
   const listeners = new Set<() => void>()
   let snapshot = emptyBrowserPlusFrame()
   const calls: string[] = []
@@ -117,7 +117,7 @@ function makeLanguageLab(language: string) {
   }
   const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
   const store = createBrowserPlusStore().create('spec')
-  const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, language === '' ? undefined : () => language)
+  const injected = createBrowserPlusControllers(store.actions, factory, () => true)
   injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
   return { injected, channel, frame: { observe, observeLoading, beginNavigation, finishNavigation }, calls }
 }
@@ -235,7 +235,7 @@ describe('viewport settings watcher (plan-011 T42: instant re-apply)', () => {
   })
 })
 
-describe('UA sanitization + page language (plan-015 T51)', () => {
+describe('UA sanitization (plan-015 T51)', () => {
   it('sanitizeElectronUserAgent strips the Electron token, keeps the Chrome tokens', async () => {
     const { sanitizeElectronUserAgent } = await import('../../src/client/browser/viewport.ts')
     const raw = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) dsh-desktop/1.0 Chrome/126.0.0.0 Electron/31.0.0 Safari/537.36'
@@ -244,54 +244,13 @@ describe('UA sanitization + page language (plan-015 T51)', () => {
     expect(sanitized).toContain('Chrome/126')
     expect(sanitizeElectronUserAgent('Mozilla/5.0 Chrome/120.0')).toBe('Mozilla/5.0 Chrome/120.0')
   })
-
-  it('a configured page language injects once per url; re-observing the same url does not re-inject', async () => {
-    const lab = makeLanguageLab('zh-CN')
-    lab.frame.observe('https://a.example/')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    const injections = (): number => lab.calls.filter((code: string) => code.includes("navigator,'language'")).length
-    expect(injections()).toBe(1)
-    lab.frame.observe('https://a.example/') // same url: deduped
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(injections()).toBe(1)
-    lab.frame.observe('https://b.example/')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(injections()).toBe(2)
-    expect(lab.calls.find((code: string) => code.includes("navigator,'language'"))).toContain('zh-CN')
-  })
-
-  it('a same-URL reload re-injects into the fresh document (E2)', async () => {
-    const lab = makeLanguageLab('zh-CN')
-    lab.frame.observe('https://a.example/')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    const injections = (): number => lab.calls.filter((code: string) => code.includes("navigator,'language'")).length
-    expect(injections()).toBe(1)
-    lab.frame.beginNavigation()
-    lab.frame.finishNavigation('https://a.example/') // same URL reload
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(injections()).toBe(2)
-  })
-
-  it('injection fires at the COMMIT edge (loading still true — T55 timing pin)', async () => {
-    const lab = makeLanguageLab('zh-CN')
-    lab.frame.observeLoading('https://c.example/')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(lab.calls.filter((code: string) => code.includes("navigator,'language'")).length).toBe(1)
-  })
-
-  it('an empty page language never injects', async () => {
-    const lab = makeLanguageLab('')
-    lab.frame.observe('https://a.example/')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(lab.calls.some((code: string) => code.includes("navigator,'language'"))).toBe(false)
-  })
 })
 
 describe('isolated agent tab flag (plan-015 T53)', () => {
   const state = (lab: { injected: BrowserPlusInjected }) => lab.injected.keyedHooks.browserState(TAB)!.getSnapshot()
 
   it('an isolated mount exposes the flag on state', () => {
-    const lab = makeLanguageLab('')
+    const lab = makeFrameChannelLab()
     expect(state(lab).isolated).toBeUndefined()
     void lab
   })
@@ -306,7 +265,7 @@ describe('isolated agent tab flag (plan-015 T53)', () => {
     }
     const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
     const store = createBrowserPlusStore().create('spec')
-    const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, undefined, true)
+    const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, true)
     injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
     expect(injected.keyedHooks.browserState(TAB)!.getSnapshot().isolated).toBe(true)
     // persistence rides the tab state once a checkpoint exists

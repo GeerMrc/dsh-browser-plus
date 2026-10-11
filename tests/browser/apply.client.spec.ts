@@ -13,6 +13,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   GuideArtworkBrowser: () => null,
 }))
 import { apply, inject } from '../../src/client/index.ts'
+import { translateEnabledStore } from '../../src/client/translate-enabled.ts'
 
 interface SeatCall { readonly name: string; readonly options: Record<string, unknown> }
 
@@ -52,6 +53,52 @@ describe('apply assembly (apply.client face)', () => {
     expect(lab.tabRegistrations[0].multiple).toBe(true)
     // no bridge injected -> keepMounted false (dual-condition detection)
     expect(lab.tabRegistrations[0].keepMounted).toBe(false)
+  })
+
+  it('seeds and tracks the translate-enabled store through the served settings form (plan-017 T59)', () => {
+    // Drive the real apply()'s settings wiring down to the section inject(),
+    // which hands the served form to the index.ts subscriber (syncDisplay
+    // precedent): the store must seed from the served value and follow flips.
+    const listeners = new Set<() => void>()
+    let served: { translate?: { enabled?: boolean } } = { translate: { enabled: false } }
+    let cached = { status: 'ready' as const, value: served, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const }
+    const form = {
+      getSnapshot: () => cached,
+      subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+      set: vi.fn(), unset: vi.fn(), mutate: vi.fn(async () => true),
+    }
+    const effects: Array<() => void> = []
+    const lazyInjections: Array<[string[], (scope: unknown) => void]> = []
+    const whileServed: Array<() => () => void> = []
+    const slotInjects: Array<() => () => void> = []
+    const slotRegistrations: Array<Record<string, unknown>> = []
+    const ctx = {
+      effect: vi.fn((fn: () => void) => { effects.push(fn); return () => {} }),
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { lazyInjections.push([names, fn]) }),
+      locale: { bind: vi.fn(() => (key: string) => key), register: vi.fn() },
+      sidebarRightTabs: { register: vi.fn() },
+      sidebarRight: { openTabs: { getSnapshot: () => [] }, commandTarget: vi.fn(), openTabFromTarget: vi.fn() },
+      slots: { inject: vi.fn((_name: string, register: () => () => void) => { slotInjects.push(register); return () => {} }), register: vi.fn((options: Record<string, unknown>) => { slotRegistrations.push(options); return () => {} }) },
+      shortcuts: { register: vi.fn() },
+      configForms: { get: vi.fn(() => form), whileServed: vi.fn((_ns: readonly string[], register: () => () => void) => { whileServed.push(register); return () => {} }) },
+    }
+    try {
+      apply(ctx as never)
+      effects.forEach(run => run())
+      lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
+      effects.forEach(run => run())
+      whileServed.forEach(register => register())
+      slotInjects.forEach(register => register())
+      const section = slotRegistrations.find(options => options.id === 'browser-plus')
+      ;(section!.inject as () => unknown)()
+      expect(translateEnabledStore.getSnapshot().enabled).toBe(false) // seeded, subscribe replays nothing
+      served = { translate: { enabled: true } }
+      cached = { ...cached, value: served, revision: 2 }
+      listeners.forEach(listener => listener())
+      expect(translateEnabledStore.getSnapshot().enabled).toBe(true) // follows the form
+    } finally {
+      translateEnabledStore.set({ enabled: true })
+    }
   })
 
   it('keepMounted becomes true only with a protocol-1 bridge', () => {

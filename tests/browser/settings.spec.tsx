@@ -130,7 +130,7 @@ describe('settings section component (T23)', () => {
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(ops).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
 
@@ -287,7 +287,7 @@ describe('settings section component (T34 rows)', () => {
 
 
 
-  it('reset clears all thirteen fields (7 translate + 4 viewport + web language)', () => {
+  it('reset clears all twelve fields (7 translate + 4 viewport + web display)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     expandBoth()
@@ -295,7 +295,7 @@ describe('settings section component (T34 rows)', () => {
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
 })
@@ -339,7 +339,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     expect(ops).toContainEqual({ op: 'set', path: ['translate', 'deeplKey'], value: 'k-1'  })
   })
 
-  it('reset is one atomic mutate clearing all thirteen fields by multi-segment paths', () => {
+  it('reset is one atomic mutate clearing all twelve fields by multi-segment paths', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(sectionProps(form, async () => [{ value: 'deepseek-official/deepseek-chat', label: 'DeepSeek · deepseek-chat' }]) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     expandBoth()
@@ -348,7 +348,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(ops).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
 })
@@ -726,7 +726,7 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(translateCard.textContent).toContain('settings.translate.title')
     expect(translateCard.textContent).not.toContain('settings.web.language.title')
     const userCard = screen.getByText('settings.group.user').closest('section')!
-    expect(userCard.textContent).toContain('settings.web.language.title')
+    expect(userCard.textContent).not.toContain('settings.web.language.title') // T60: page-language row removed
     expect(userCard.textContent).toContain('settings.viewport.object')
     expect(userCard.textContent).not.toContain('settings.translate.title')
   })
@@ -804,31 +804,27 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(hint.closest('h3')?.textContent).toContain('settings.viewport.mobile.title')
   })
 
-  it('reset clears all thirteen fields (7 translate + 4 viewport + web language)', () => {
+  it('reset clears all twelve fields (7 translate + 4 viewport + web display)', () => {
     const { form } = renderSection({ viewport: viewportDefaults })
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([
       'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
-      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay', 'web.language',
+      'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
 })
 
 describe('user-preference save hints (R9-4)', () => {
-  it('the language and bookmark-display rows show the inline saved hint on commit', async () => {
+  it('the bookmark-display row shows the inline saved hint on commit', async () => {
     const form = makeForm({ ...defaults } as never)
     render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     expandBoth()
     fireEvent.change(screen.getByLabelText('settings.user.bookmarkDisplay'), { target: { value: 'bar' } })
     await act(async () => { await Promise.resolve() })
-    let hint = screen.getByRole('status')
+    const hint = screen.getByRole('status')
     expect(hint.textContent).toBe('settings.feedback.saved')
     expect(hint.closest('h3')?.textContent).toContain('settings.user.bookmarkDisplay')
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1600)) })
-    fireEvent.change(screen.getByLabelText('settings.web.language.title'), { target: { value: 'en' } })
-    await act(async () => { await Promise.resolve() })
-    hint = screen.getByRole('status')
-    expect(hint.closest('h3')?.textContent).toContain('settings.web.language.title')
+    expect(screen.queryByLabelText('settings.web.language.title')).toBeNull() // T60: row removed
   })
 })

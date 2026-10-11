@@ -24,8 +24,6 @@ export interface BrowserPlusHostConfig {
     deeplKey: string
   }
   web: {
-    /** Preferred page language injected into guest pages ('' = follow the DSH locale). */
-    language: string
     /** Bookmark display surface: 'menu' (context tree) or 'bar' (address-adjacent). */
     bookmarkDisplay: string
   }
@@ -57,7 +55,6 @@ export const Config = z.object({
     deeplKey: z.string().default('').volatile(),
   }),
   web: z.object({
-    language: z.string().default('').volatile(),
     bookmarkDisplay: z.string().default('menu').volatile(),
   }),
   viewport: z.object({

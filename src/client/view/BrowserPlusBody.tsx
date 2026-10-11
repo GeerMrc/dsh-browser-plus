@@ -28,6 +28,7 @@ import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewp
 import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled, IconFolder } from './device-icons.tsx'
 import { containsUrl, flattenBookmarks, flattenFolders, type BrowserPlusBookmarkNode } from '../bookmarks.ts'
 import { bookmarkDisplayStore } from '../bookmark-display.ts'
+import { translateEnabledStore } from '../translate-enabled.ts'
 import { BookmarkManager } from './BookmarkManager.tsx'
 
 const EMPTY_FRAME = emptyBrowserPlusFrame()
@@ -137,6 +138,12 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     (onStoreChange) => bookmarkDisplayStore.subscribe(onStoreChange),
     () => bookmarkDisplayStore.getSnapshot(),
   ).display
+  // T59: the translate affordances follow the plugin's enabled setting; a done
+  // translation keeps its restore exit (the menu entry) when disabled mid-way.
+  const translateEnabled = useSyncExternalStore(
+    (onStoreChange) => translateEnabledStore.subscribe(onStoreChange),
+    () => translateEnabledStore.getSnapshot(),
+  ).enabled
   // T49 seam: the T20 recovery effect parks its neutralizer here so the submit
   // handler (a different closure) can release the caret and stop retries.
   const addressReleaseRef = useRef<{ input: HTMLInputElement; release: () => void } | undefined>(undefined)
@@ -261,7 +268,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
   const menuEntries = buildBrowserPlusMenuEntries(t, {
     canGoBack: frame.canGoBack, canGoForward: frame.canGoForward,
     hasTarget: target !== undefined, canOpenExternal: externalUrl !== undefined,
-    ...(translation === undefined ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
+    ...(translation === undefined || (!translateEnabled && translation.status !== 'done') ? {} : { translate: { status: translation.status, targetLabel: languageLabel(translation.target) } }),
     bookmarks: bookmarkRows,
     canClearSiteData: true,
     shortcuts: {
@@ -355,7 +362,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
             </button>
           </span>
         </Tooltip>
-        <Tooltip label={translateLabel}
+        {translateEnabled && <Tooltip label={translateLabel}
           shortcutKeys={translation?.status === 'running' ? undefined : navShortcut?.('browserPlus.translate.toggle')?.keys}
           side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
@@ -372,7 +379,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                 && <span className={css.toolBadge}>{t(translation.mode === 'bilingual' ? 'toolbar.translate.badge.bilingual' : 'toolbar.translate.badge.fulltext')}</span>}
             </button>
           </span>
-        </Tooltip>
+        </Tooltip>}
         <Tooltip label={t('external')} side="bottom" delayMs={500}>
           <span className={css.toolWrap}>
             <button type="button" className={css.tool} aria-label={t('external')} disabled={externalUrl === undefined}

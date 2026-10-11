@@ -39,6 +39,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
 }))
 import { BrowserPlusBody } from '../../src/client/view/BrowserPlusBody.tsx'
 import { bookmarkDisplayStore } from '../../src/client/bookmark-display.ts'
+import { translateEnabledStore } from '../../src/client/translate-enabled.ts'
 import type { BrowserPlusControllerState, BrowserPlusInjected, BrowserPlusMountRequest } from '../../src/client/browser/controller.ts'
 import type { BrowserPlusTabState } from '../../src/client/browser/persistence.ts'
 import { emptyBrowserPlusFrame } from '../../src/client/browser/frame.ts'
@@ -430,6 +431,53 @@ describe('translate toolbar icon (T35 three states + convergence)', () => {
     expect((tooltip as HTMLElement).getAttribute('data-tooltip-label')).toBe('toolbar.translate.running')
     expect((tooltip as HTMLElement).getAttribute('data-tooltip-shortcut')).toBeNull()
   })
+
+describe('translate entries gate on the enabled setting (plan-017 T59)', () => {
+  afterEach(() => { translateEnabledStore.set({ enabled: true }) })
+
+  const openContextMenu = (props: Record<string, unknown>): void => {
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 10, y: 10 }) })
+  }
+
+  it('disabled: no toolbar translate button and no context-menu translate entry (other entries intact)', () => {
+    translateEnabledStore.set({ enabled: false })
+    const { props } = makeProps({
+      frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
+      translation: { status: 'off', mode: 'fulltext', target: 'zh-CN', progress: undefined, error: undefined },
+    })
+    openContextMenu(props)
+    expect(screen.queryByRole('button', { name: /toolbar\.translate/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'translate' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'reload' })).not.toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'bookmarkManager' })).not.toBeNull()
+  })
+
+  it('disabled with a done translation: the restore-original entry stays as the exit; no translate entry, no toolbar button', () => {
+    translateEnabledStore.set({ enabled: false })
+    const { props } = makeProps({
+      frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
+      translation: { status: 'done', mode: 'fulltext', target: 'zh-CN', progress: { done: 5, total: 5 }, error: undefined },
+    })
+    openContextMenu(props)
+    expect(screen.queryByRole('button', { name: /toolbar\.translate/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'translate' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'restoreOriginal' })).not.toBeNull()
+  })
+
+  it('enabled (default): the toolbar button and menu entry render as before', () => {
+    const { props } = makeProps({
+      frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https', url: 'https://x.example/', title: 'x' } },
+      translation: { status: 'off', mode: 'fulltext', target: 'zh-CN', progress: undefined, error: undefined },
+    })
+    openContextMenu(props)
+    expect(screen.getByRole('button', { name: /toolbar\.translate\.off/ })).not.toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'translate' })).not.toBeNull()
+  })
+})
 
   it('done state: pressed with the mode badge; click restores through the dedicated command', () => {
     const { props, injected } = makeProps({
