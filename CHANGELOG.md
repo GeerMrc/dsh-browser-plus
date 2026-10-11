@@ -4,6 +4,21 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+## 2026-10-12 — Session 06.2 R16 计划轮（beta.10 → beta.11 [翻译入口随开关显隐 / 网页语言完整移除]；plan-017 独立二次审核）
+
+**新增**
+- R16-T59 翻译入口门控：`启用网页翻译`关闭 → 工具栏翻译图标与右键菜单「翻译为 X」同步消失（apply-scope store translateEnabledStore，bookmarkDisplay 先例）；done 态保留「还原原文」入口（关闭中途的译文仍有出口）
+
+**清偿 / 移除（破坏性，如实标注）**
+- R16-T60 `网页语言`功能完整移除：该偏好仅 JS 层覆盖 navigator.languages，google.com/cloudflare.com 等服务端按 IP+Accept-Language 定语言的站点结构性无效；插件侧无完整实现途径（Electron 44：acceptLanguages 仅 Session.setUserAgent；webview 标签无此参、getWebContents 已移除；宿主 bridge 仅 acquire/release/onOpenRequested——上游 R-U3）。删除 Config 键、注入链、设置行与文案；**已持久化的 web.language 旧值惰性残留**（schemastery 非 strict 保留未知键；无读方、无行为影响；若未来重引入同名字段需先清理）
+
+**治理**
+- 计划轮：审核确认（Electron 44 typings 亲查）→ plan-017 → 独立 Agent 二次审核（NEEDS REVISION 3 必改+3 建议全吸收）→ T59/T60 逐项红绿 → 374/374 六门；beta.11 装版 cmp 三态合一 + 特征亲验 + 冒烟
+
+**诚实标注（遗留项）**
+- 复验 2 项移交（关闭开关后图标/菜单项消失且 done 态还原入口在；设置页无网页语言行）
+
+---
 ## 2026-10-12 — Session 06.2 hotfix R15（beta.9 → beta.10 [悬停按字段分行]）
 
 **新增**
