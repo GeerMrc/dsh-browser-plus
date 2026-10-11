@@ -97,12 +97,13 @@ describe('injectBrowserPlusStyles (claimStyles-aligned)', () => {
     expect(browserPlusCssText).toContain('.bp-settingNumber{width:56px}')
     expect(browserPlusCssText).toContain('.bp-settingNumber input{text-align:center}')
   })
-  it('the flyout panel has an exact fixed width so edge clamps and cascade flips land flush (R20 drift fix)', () => {
+  it('the flyout panel is content-fit with pinned bounds so measured placement matches the estimate ceiling (R20/R21)', () => {
     expect(browserPlusCssText).toContain('.bp-barDrop{')
     const rule = browserPlusCssText.slice(browserPlusCssText.indexOf('.bp-barDrop{'))
     const body = rule.slice(0, rule.indexOf('}') + 1)
     expect(body).toContain('box-sizing:border-box')
-    expect(body).toContain('width:260px')
-    expect(body).not.toContain('min-width:180px')
+    expect(body).toContain('width:max-content')
+    expect(body).toContain('min-width:120px')
+    expect(body).toContain('max-width:260px')
   })
 })

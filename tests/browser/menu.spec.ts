@@ -4,7 +4,7 @@
 // entry builder shared with T35.
 import { describe, expect, it } from 'vitest'
 import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
-import { buildBrowserPlusMenuEntries, clampFlyoutRect, clampPointIntoRect } from '../../src/client/browser/menu.ts'
+import { buildBrowserPlusMenuEntries, clampFlyoutRect, clampFlyoutRectSized, clampPointIntoRect } from '../../src/client/browser/menu.ts'
 
 const t = (key: string, params?: Record<string, string>): string => key + (params === undefined ? '' : JSON.stringify(params))
 const items = (entries: ReturnType<typeof buildBrowserPlusMenuEntries>): MenuItem[] =>
@@ -41,6 +41,17 @@ describe('clampFlyoutRect edge containment (plan-018 T62)', () => {
 
   it('never clamps past the margin when the panel would exceed the viewport', () => {
     expect(clampFlyoutRect(500, 400, 60, { width: 300, height: 300 })).toEqual({ left: 32, top: 8 })
+  })
+})
+
+describe('clampFlyoutRectSized (measured-placement path, plan-021 T66)', () => {
+  it('agrees with the estimate variant at the estimate sizes', () => {
+    const viewport = { width: 1024, height: 768 }
+    expect(clampFlyoutRectSized(1000, 740, 260, 348, viewport)).toEqual(clampFlyoutRect(1000, 740, 10, viewport))
+  })
+
+  it('clamps with the measured width, not the 260 estimate', () => {
+    expect(clampFlyoutRectSized(1000, 740, 200, 76, { width: 1024, height: 768 })).toEqual({ left: 816, top: 684 })
   })
 })
 

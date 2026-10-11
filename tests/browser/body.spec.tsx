@@ -721,6 +721,37 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     expect(screen.queryByRole('menuitem', { name: 'bm_deep' })).toBeNull() // the cascade is gone; only the fresh official menu remains
   })
 
+  it('measured placement re-clamps with the real panel size before paint (plan-021 T66)', () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([{ url: 'https://b.example/', title: 'B Site', addedAt: 2 }])
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    // happy-dom reports offsetWidth/Height as 0 on the prototype; patch the
+    // prototype so the measured path runs with deterministic numbers.
+    const proto = Object.getPrototypeOf(document.createElement('div')) as { offsetWidth: number; offsetHeight: number }
+    const originalWidth = Object.getOwnPropertyDescriptor(proto, 'offsetWidth')
+    const originalHeight = Object.getOwnPropertyDescriptor(proto, 'offsetHeight')
+    Object.defineProperty(proto, 'offsetWidth', { configurable: true, get: () => 200 })
+    Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => 76 })
+    try {
+      render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      const container = document.querySelector('.bp-viewport')
+      container!.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1024, bottom: 768, width: 1024, height: 768 }) as DOMRect
+      act(() => { for (const listener of listeners) listener({ x: 1000, y: 740 }) })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
+      const panel = screen.getByRole('menu') as HTMLElement
+      expect(panel.style.left).toBe('816px') // 1024 - 8 - measured 200 (not the 260 estimate → 756)
+      expect(panel.style.top).toBe('684px') // 768 - 8 - measured 76
+      expect(panel.style.visibility).toBe('') // measured pass completed before paint
+    } finally {
+      if (originalWidth !== undefined) Object.defineProperty(proto, 'offsetWidth', originalWidth)
+      else delete (proto as { offsetWidth?: number }).offsetWidth
+      if (originalHeight !== undefined) Object.defineProperty(proto, 'offsetHeight', originalHeight)
+      else delete (proto as { offsetHeight?: number }).offsetHeight
+    }
+  })
+
   it('an empty bookmark tree shows the localized empty note row in the flyout', () => {
     const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
     ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([])
@@ -855,6 +886,8 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'bookmark.manager.done' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    const note = screen.queryByLabelText('bookmark.note') as HTMLInputElement
+    if (note !== null) expect(note.getAttribute('maxlength')).toBe('10') // R21: note input caps like folder titles
   })
 
   it('bar mode renders the bookmark bar under the toolbar; menu mode does not', () => {

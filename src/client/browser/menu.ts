@@ -37,14 +37,19 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
  * with 34px rows (barDropItem padding 7×2 + the 13px/20px line) plus 8px of
  * panel padding; the numbers match the laid-out panel so edge clamps and the
  * cascade left-flip land flush without measuring (deterministic in jsdom). */
-export function clampFlyoutRect(x: number, y: number, rowCount: number, viewport: { width: number; height: number }): { left: number; top: number } {
+/** Clamp with an explicit panel size (the measured-placement path); the
+ * estimate constants live with {@link clampFlyoutRect}, this variant implies
+ * none. */
+export function clampFlyoutRectSized(x: number, y: number, width: number, height: number, viewport: { width: number; height: number }): { left: number; top: number } {
   const margin = 8
-  const width = 260
-  const height = rowCount * 34 + 8
   return {
     left: Math.min(Math.max(x, margin), Math.max(margin, viewport.width - margin - width)),
     top: Math.min(Math.max(y, margin), Math.max(margin, viewport.height - margin - height)),
   }
+}
+
+export function clampFlyoutRect(x: number, y: number, rowCount: number, viewport: { width: number; height: number }): { left: number; top: number } {
+  return clampFlyoutRectSized(x, y, 260, rowCount * 34 + 8, viewport)
 }
 
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */

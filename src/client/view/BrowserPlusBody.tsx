@@ -17,7 +17,7 @@ import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-cli
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusInjected, BrowserPlusControllerState } from '../browser/controller.ts'
 import { emptyBrowserPlusFrame } from '../browser/frame.ts'
-import { buildBrowserPlusMenuEntries, clampFlyoutRect, clampPointIntoRect, type BrowserPlusHostPoint } from '../browser/menu.ts'
+import { buildBrowserPlusMenuEntries, clampFlyoutRectSized, clampPointIntoRect, type BrowserPlusHostPoint } from '../browser/menu.ts'
 import { currentBrowserPlusTarget, type BrowserPlusTabState } from '../browser/persistence.ts'
 import type { BrowserPlusStore } from '../browser/store.ts'
 import { parseBrowserAddress } from '../browser/url.ts'
@@ -60,6 +60,48 @@ function bookmarkShortLabel(node: { title: string; url?: string; note?: string }
 function bookmarkHoverLabel(node: { title: string; url?: string; note?: string }, path = ''): string {
   const parts = [path, node.note ?? '', node.title, node.url ?? '']
   return parts.filter(part => part !== '').join('\n')
+}
+
+/** The shared flyout panel: estimate-first placement (deterministic in
+ * happy-dom where offsetWidth is 0), then a pre-paint pass re-clamps with the
+ * MEASURED size — content-fit width without the R20 drift, and the cascade
+ * flip decided by the real width (plan-021 T66). */
+function BarDropPanel({ spec, rowCount, children }: {
+  spec: { kind: 'below'; x: number; y: number } | { kind: 'beside'; rowLeft: number; rowRight: number; rowTop: number }
+  rowCount: number
+  children: ReactNode
+}): ReactNode {
+  const ref = useRef<HTMLDivElement>(null)
+  const [placed, setPlaced] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined)
+  const positionOf = (width: number, height: number): { left: number; top: number } => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    if (spec.kind === 'below') {
+      const { left, top } = clampFlyoutRectSized(spec.x, spec.y, width, height, viewport)
+      return { left, top }
+    }
+    const x = spec.rowRight + 4 + width <= viewport.width - 8 ? spec.rowRight + 4 : spec.rowLeft - 4 - width
+    const { left, top } = clampFlyoutRectSized(x, spec.rowTop, width, height, viewport)
+    return { left, top }
+  }
+  const estimate = positionOf(260, rowCount * 34 + 8)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el === null) return
+    const apply = (): void => {
+      const width = el.offsetWidth || 260
+      const height = el.offsetHeight || rowCount * 34 + 8
+      const next = positionOf(width, height)
+      // Settle guard: identical placement must not re-set (the ResizeObserver
+      // fires once on observe; value-identical updates would loop).
+      setPlaced(previous => previous !== undefined && previous.left === next.left && previous.top === next.top ? previous : next)
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(el)
+    return () => { observer.disconnect() }
+  }, [spec.kind, spec.kind === 'below' ? spec.x : spec.rowLeft, spec.kind === 'below' ? spec.y : spec.rowRight, spec.kind === 'beside' ? spec.rowTop : 0, rowCount])
+  const { left, top } = placed ?? estimate
+  return <div ref={ref} className={css.barDrop} role="menu" style={{ left, top, ...(placed === undefined ? { visibility: 'hidden' } : {}) }}>{children}</div>
 }
 
 /** One bar-dropdown row set: subtree bookmarks with RELATIVE paths; EMPTY
@@ -446,23 +488,19 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                     setBarFolderId(barFolderId === child.id ? undefined : child.id)
                     setBarFolderRect(event.currentTarget.getBoundingClientRect())
                   }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)
-          const { left, top } = clampFlyoutRect(bookmarkFlyoutPoint.x, bookmarkFlyoutPoint.y, Math.max(children.length, 1), viewport)
-          return <div className={css.barDrop} role="menu" style={{ left, top }}>{rows}</div>
+          return <BarDropPanel spec={{ kind: 'below', x: bookmarkFlyoutPoint.x, y: bookmarkFlyoutPoint.y }} rowCount={Math.max(children.length, 1)}>{rows}</BarDropPanel>
         })()
         // Rendered AFTER the flyout: at the same z-index the cascade stacks above.
         const dropdown = barFolderId === undefined || barFolderRect === undefined ? null : (() => {
           const items = barFolderItems(bookmarkTree.root.children?.find(c => c.id === barFolderId), t('bookmark.manager.empty'))
-          // plan-020 must-fix 1: a cascade opens BESIDE its folder row,
-          // flipping LEFT when the right side lacks the 260px panel.
-          const besideX = cascade
-            ? barFolderRect.right + 4 + 260 <= viewport.width - 8 ? barFolderRect.right + 4 : barFolderRect.left - 4 - 260
-            : barFolderRect.x
-          const besideY = cascade ? barFolderRect.top : barFolderRect.bottom
-          const { left, top } = clampFlyoutRect(besideX, besideY, items.length, viewport)
           const close = cascade
             ? () => { setBarFolderId(undefined); setBookmarkFlyoutPoint(undefined) }
             : () => setBarFolderId(undefined)
-          return <div className={css.barDrop} role="menu" style={{ left, top }}>{renderRows(items, close)}</div>
+          // Bar-origin drops below the bar button; a cascade opens BESIDE its
+          // folder row (the panel flips LEFT by its measured width).
+          return <BarDropPanel spec={cascade
+            ? { kind: 'beside', rowLeft: barFolderRect.left, rowRight: barFolderRect.right, rowTop: barFolderRect.top }
+            : { kind: 'below', x: barFolderRect.x, y: barFolderRect.bottom }} rowCount={items.length}>{renderRows(items, close)}</BarDropPanel>
         })()
         return <>{flyout}{dropdown}</>
       })() : null}
