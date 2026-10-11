@@ -14,6 +14,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
 }))
 import { apply, inject } from '../../src/client/index.ts'
 import { translateEnabledStore } from '../../src/client/translate-enabled.ts'
+import { bookmarkDisplayStore } from '../../src/client/bookmark-display.ts'
 
 interface SeatCall { readonly name: string; readonly options: Record<string, unknown> }
 
@@ -56,9 +57,10 @@ describe('apply assembly (apply.client face)', () => {
   })
 
   it('seeds and tracks the translate-enabled store through the served settings form (plan-017 T59)', () => {
-    // Drive the real apply()'s settings wiring down to the section inject(),
-    // which hands the served form to the index.ts subscriber (syncDisplay
-    // precedent): the store must seed from the served value and follow flips.
+    // Drive the real apply()'s settings wiring: the configForms lazy
+    // injection hands the form to the index.ts subscriber at apply time
+    // (plan-019 T63 — no settings page needed); the store must seed from the
+    // served value and follow flips.
     const listeners = new Set<() => void>()
     let served: { translate?: { enabled?: boolean } } = { translate: { enabled: false } }
     let cached = { status: 'ready' as const, value: served, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const }
@@ -97,6 +99,81 @@ describe('apply assembly (apply.client face)', () => {
       listeners.forEach(listener => listener())
       expect(translateEnabledStore.getSnapshot().enabled).toBe(true) // follows the form
     } finally {
+      translateEnabledStore.set({ enabled: true })
+    }
+  })
+
+  it('preferences seed as soon as the configForms injection runs — no settings page opened (plan-019 T63)', () => {
+    const listeners = new Set<() => void>()
+    let cached = { status: 'ready' as const, value: { translate: { enabled: false }, web: { bookmarkDisplay: 'bar' } }, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const }
+    const form = {
+      getSnapshot: () => cached,
+      subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+      set: vi.fn(), unset: vi.fn(), mutate: vi.fn(async () => true),
+    }
+    const effects: Array<() => void> = []
+    const lazyInjections: Array<[string[], (scope: unknown) => void]> = []
+    const ctx = {
+      effect: vi.fn((fn: () => void) => { effects.push(fn); return () => {} }),
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { lazyInjections.push([names, fn]) }),
+      locale: { bind: vi.fn(() => (key: string) => key), register: vi.fn() },
+      sidebarRightTabs: { register: vi.fn() },
+      sidebarRight: { openTabs: { getSnapshot: () => [] }, commandTarget: vi.fn(), openTabFromTarget: vi.fn() },
+      slots: { inject: vi.fn(() => () => {}), register: vi.fn() },
+      shortcuts: { register: vi.fn() },
+      configForms: { get: vi.fn(() => form), whileServed: vi.fn(() => () => {}) },
+    }
+    try {
+      apply(ctx as never)
+      effects.forEach(run => run())
+      // ONLY the configForms lazy injection — whileServed / settings.section / panel never run.
+      lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
+      expect(bookmarkDisplayStore.getSnapshot().display).toBe('bar') // seeded at apply, not on first settings visit
+      expect(translateEnabledStore.getSnapshot().enabled).toBe(false)
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+      translateEnabledStore.set({ enabled: true })
+    }
+  })
+
+  it('re-rendering the settings section inject adds no further form subscriptions (plan-019 T63; review B-3)', () => {
+    const listeners = new Set<() => void>()
+    let subscribeCalls = 0
+    let cached = { status: 'ready' as const, value: undefined, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const }
+    const form = {
+      getSnapshot: () => cached,
+      subscribe: (listener: () => void) => { subscribeCalls += 1; listeners.add(listener); return () => { listeners.delete(listener) } },
+      set: vi.fn(), unset: vi.fn(), mutate: vi.fn(async () => true),
+    }
+    const effects: Array<() => void> = []
+    const lazyInjections: Array<[string[], (scope: unknown) => void]> = []
+    const whileServed: Array<() => () => void> = []
+    const slotInjects: Array<() => () => void> = []
+    const slotRegistrations: Array<Record<string, unknown>> = []
+    const ctx = {
+      effect: vi.fn((fn: () => void) => { effects.push(fn); return () => {} }),
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { lazyInjections.push([names, fn]) }),
+      locale: { bind: vi.fn(() => (key: string) => key), register: vi.fn() },
+      sidebarRightTabs: { register: vi.fn() },
+      sidebarRight: { openTabs: { getSnapshot: () => [] }, commandTarget: vi.fn(), openTabFromTarget: vi.fn() },
+      slots: { inject: vi.fn((_n: string, register: () => () => void) => { slotInjects.push(register); return () => {} }), register: vi.fn((options: Record<string, unknown>) => { slotRegistrations.push(options); return () => {} }) },
+      shortcuts: { register: vi.fn() },
+      configForms: { get: vi.fn(() => form), whileServed: vi.fn((_ns: readonly string[], register: () => () => void) => { whileServed.push(register); return () => {} }) },
+    }
+    try {
+      apply(ctx as never)
+      effects.forEach(run => run())
+      lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
+      expect(subscribeCalls).toBe(3) // syncDisplay + translateEnabled + the viewport watcher — exactly one onForm
+      effects.forEach(run => run())
+      whileServed.forEach(register => register())
+      slotInjects.forEach(register => register())
+      const section = slotRegistrations.find(options => options.id === 'browser-plus')
+      ;(section!.inject as () => unknown)()
+      ;(section!.inject as () => unknown)() // re-render: the cached inject result adds no subscription
+      expect(subscribeCalls).toBe(3)
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
       translateEnabledStore.set({ enabled: true })
     }
   })
