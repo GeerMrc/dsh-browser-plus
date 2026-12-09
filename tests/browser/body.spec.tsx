@@ -9,12 +9,12 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 // mock the consumed faces for node-resolved component specs.
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: (props: { children?: unknown }) => props.children,
-  Tooltip: (props: { children?: unknown; label?: unknown; shortcutKeys?: readonly string[] }) => (
-    <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')}>{props.children as ReactNode}</span>
+  Tooltip: (props: { children?: unknown; label?: unknown; shortcutKeys?: readonly string[]; maxWidth?: number }) => (
+    <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')} data-tooltip-maxwidth={props.maxWidth === undefined ? undefined : String(props.maxWidth)}>{props.children as ReactNode}</span>
   ),
-  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; danger?: boolean; shortcut?: { keys: readonly string[] }; submenu?: readonly { id: string; label: unknown; disabled?: boolean; danger?: boolean }[] }[]; selectedId?: string; onSelect?: (id: string) => void; getAnchorRect?: () => { x: number; y: number } }) =>
+  Menu: (props: { open: boolean; items?: readonly { id: string; label: unknown; disabled?: boolean; danger?: boolean; shortcut?: { keys: readonly string[] }; submenu?: readonly { id: string; label: unknown; disabled?: boolean; danger?: boolean }[] }[]; selectedId?: string; onSelect?: (id: string) => void; anchorPoint?: { x: number; y: number }; contextual?: boolean }) =>
     props.open
-      ? <div role="menu" data-anchor={props.getAnchorRect === undefined ? '' : `${props.getAnchorRect().x},${props.getAnchorRect().y}`}>{(props.items ?? []).map((item) => [
+      ? <div role="menu" data-anchor={props.anchorPoint === undefined ? '' : `${props.anchorPoint.x},${props.anchorPoint.y}`} data-contextual={props.contextual === true ? 'true' : undefined}>{(props.items ?? []).map((item) => [
           <button key={item.id} role="menuitem" aria-label={item.id} data-selected={props.selectedId === item.id ? 'true' : undefined} data-danger={item.danger ? 'true' : undefined} disabled={item.disabled} onClick={() => { if (item.submenu === undefined) props.onSelect?.(item.id) }}>{String(item.label)}{item.shortcut === undefined ? '' : `·${item.shortcut.keys.join('')}`}</button>,
           ...(item.submenu ?? []).map(child => <button key={`${item.id}:${child.id}`} role="menuitem" aria-label={`${item.id}:${child.id}`} data-danger={child.danger ? 'true' : undefined} disabled={child.disabled} onClick={() => { props.onSelect?.(child.id) }}>{String(child.label)}</button>),
         ].flat())}</div>
@@ -262,6 +262,24 @@ describe('context menu (T21: infrastructure + dynamic label framework)', () => {
       expect(screen.getByRole('menu').getAttribute('data-anchor')).toBe('492,392')
       act(() => { for (const listener of listeners) listener({ x: 200, y: 120 }) })
       expect(screen.getByRole('menu').getAttribute('data-anchor')).toBe('200,120')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('R22-2: the page context menu is a cursor-positioned contextual menu (rc.5 anchorPoint contract)', () => {
+    // rc.5 removed getAnchorRect; cursor coordinates travel as anchorPoint and
+    // the page menu opts into contextual (cursor clearance + context gestures).
+    const rect = { left: 0, top: 0, right: 1024, bottom: 768, width: 1024, height: 768, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect)
+    try {
+      const { props } = makeProps()
+      const listeners = collectListeners(props)
+      render(<BrowserPlusBody {...(props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      act(() => { for (const listener of listeners) listener({ x: 200, y: 120 }) })
+      const menu = screen.getByRole('menu')
+      expect(menu.getAttribute('data-anchor')).toBe('200,120')
+      expect(menu.getAttribute('data-contextual')).toBe('true')
     } finally {
       spy.mockRestore()
     }
@@ -627,6 +645,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     const item = screen.getByRole('menuitem', { name: 'bm_https://b.example/' })
     expect(item.textContent).toBe('B Site') // short label, no URL in the row
     expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['B Site', 'https://b.example/'].join('\n')) // multi-line hover
+    expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
     const long = screen.getByRole('menuitem', { name: 'bm_https://long.example/x' })
     expect(long.textContent).toBe('AVeryLongP…') // 10-char cap + ellipsis
     fireEvent.click(item)
@@ -664,6 +683,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     expect(deep.textContent).toBe('Deep Resea…')
     // the hover's FIRST line is the directory path — the moved bookmark's home
     expect(deep.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['AI-HF', 'Deep Research Notes', 'https://deep.example/'].join('\n'))
+    expect(deep.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
     fireEvent.click(deep)
     expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://deep.example/')
     expect(screen.queryByRole('menu')).toBeNull() // picking closes the flyout AND the cascade
@@ -1046,6 +1066,7 @@ describe('R11 polish: bar short labels, star-picker scrim, manager input cap', (
       const item = screen.getByRole('button', { name: 'team docs' }) as HTMLButtonElement
       expect(item.textContent).toBe('team docs') // ONE segment: note wins, <= 10 chars (R13)
       expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['team docs', 'LongTitleHere', 'https://long.example/'].join('\n')) // R15 one field per line
+      expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
     } finally {
       bookmarkDisplayStore.set({ display: 'menu' })
     }
@@ -1092,6 +1113,7 @@ describe('R12: manager title cap + no horizontal overflow', () => {
     const title = document.querySelector('.bp-managerTitle') as HTMLElement
     expect(title.textContent).toBe(`${'AVeryLongPageTitle'.slice(0, 10)}…`) // 10 chars + ellipsis
     expect(title.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['AVeryLongPageTitle', 'https://long.example/x'].join('\n')) // R15 one field per line
+    expect(title.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
     // R13-2: the note input renders BEFORE the title (note leads the row)
     const note = screen.getByLabelText('bookmark.note') as HTMLInputElement
     expect((note.closest('.bp-managerRow') as HTMLElement).firstElementChild?.contains(note)).toBe(true)

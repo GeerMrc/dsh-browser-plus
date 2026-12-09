@@ -4,6 +4,31 @@
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
 
 ---
+
+## 2026-12-09 — Session 07 接管轮 R22（beta.16 → beta.17 [宿主 0.2.2-rc.5 断代修复 / 悬停与管理器样式统一 / 合规补装]；takeover 2026-12-09 全套审核产物 + 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 + 阶段 4 回顾审核两必改吸收）
+
+**背景**：DSH 桌面客户端升级 0.2.0-rc.2 → 0.2.2-rc.5 后三回归（用户截图报障）：右键菜单贴窗口边缘、书签悬停卡大小不一、书签管理器边框/尺寸不一。接管审核（docs/takeover/2026-12-09/）：legacy-diagnose 初筛 + clone 基线 388/388 + 密钥扫描零命中 + 独立交叉验证 PASS-WITH-FINDINGS（4 必改当日回改：maxWidth/gap 与 dense/compact 系 rc.2 已有之误记勘正、review 计数对账补 G-17、G-13 依宿主 profile.ts:59-61 双 tag 亲证关闭、R22-1 验收补 manifest.spec 断言同步）。
+
+**新增**
+- R22-2 右键菜单定位修复（Bug① 根因）：宿主 rc.5 Menu 原语**删除 `getAnchorRect` prop**，旧锚点被静默忽略致菜单回落至隐形锚 span（面板布局端点=贴边现象）。迁移 rc.5 契约：右键菜单传 `anchorPoint={{x,y}}` + `contextual`（光标定位/上下文手势，内建 WebKit 视觉视口补偿）；星标选择器传 `anchorPoint`（按钮下缘点）；**测试假件镜像 rc.5 契约**（Menu mock 回显 anchorPoint/contextual——修复「假件钉死旧语义」盲区）；+1 契约用例
+- R22-4 尺寸常量层：`browserPlusMetrics`（styles.ts）单源持有 chrome/管理器/浮层全部共享像素值；cssText 模板插值消费（styles.spec 钉 metrics↔cssText 对应）；menu.ts clampFlyoutRect 估计与 BookmarkManager 缩进同源消费（menu.spec 钉「估计=sized(常量)」等价）；**模板化前后 cssText 逐字节一致**（重构视觉零变化，双侧求值亲证）；rc.5 原语重校结论入 evidence/T25
+- R22-3 悬停卡统一上限：四处书签悬停 Tooltip（栏项/栏下拉行/右键浮层行/管理器标题）传 `maxWidth={320}`（仓内先例 Settings:44 同值；宿主惯例 300–360 区间）——长 URL 不再撑至半视口宽；R15 按字段分行约定不变
+- R22-5 合规补装：LICENSE（MIT，GeerMrc；与 package.json license 字段一致）、README.md（对外分发面：功能/兼容/安装/开发）、packageManager 钉版 pnpm@11.23.0
+
+**清偿**
+- R22-1 依赖对齐：devDeps **17 项升版至 0.2.2-rc.5**（16×0.2.0-rc.2〔含 typert-protocol 伴生〕+ code-language 0.1.7-rc.2〔npm 与宿主 rc.5 双证其 0.2.x 线〕）+ dsh-app-boot devDep 镜像新增（合计 18 项 rc.5 线）；peer `^0.2.0-rc.2` → `^0.2.2-rc.5`（semver 预发布元组规则不收容旧值）；**typert-protocol 双处 0.2.0-rc.2→0.2.2-rc.5**（伴生改动：rc.5 api-gateway ClientRemote 消费 rc.5 协议类型，根级单版本解析使 split 不可行；协议 rc.2→rc.5 纯增量，wire 契约仍由 remote-descriptors.spec 钉死；ruling-record 伴生条目在案）；manifest.spec 钉版断言同步。**typecheck 红清单即断代面实证**：getAnchorRect ×2（R22-2 消解）+ ClientRemote 命名空间（typert 升版消解）
+- 治理文档三异常修正：plan-020 文件名日期 10-20→10-12（git mv，内容为准）；STATUS 台账 06.2 双管道粘行按 33f3521 原行忠实还原为两行；error-log E-7「alpha.10 复测待确认」回填注记（挂账交代 + 贴边根因归 E-12 澄清）
+
+**诚实标注（遗留项）**
+- E-7 H1 坐标语义在 0.2.2-rc.5 的真机复证随装版冒烟执行（bp-debug-menu=1 通道在；Electron 同留 44.x 无断代先验）
+- 挂账（裁定 D-2/D-3）：git remote/repository 字段/CI 发布链（发布专项）；tag v0.1.0-beta.1 漂移在 M-P5 版本门四方一致对齐
+- LICENSE 版权人取 GeerMrc（用户公开身份），如需变更随 M-P5 一并处理
+
+**治理**
+- 接管轮（dsh-plugin-dev 技能）：阶段 0-7 全程——宿主事实（0.2.2-rc.5=技能基线上界）→ 3 独立探索报告 + 宿主 tags 定向取证 → 差距报告（P0×1/P1×3/P2×5/P3×1/review×7，G-01..G-17）→ 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 → 用户裁定（计划批准为证，D-1..D-4=A/A/A/A + 伴生改动 1 条）→ R22-1..5 逐项 TDD → 六门绿 392/392 → 阶段 4 独立回顾审核 NEEDS REVISION 两必改吸收（「装版未发生不得记已完成」改记待执行；依赖计数 17 项勘正）
+- **装版状态**：beta.17 bump 与真机装版（cmp 三态合一+重启存活）**随 release 提交执行，完成后本条目回填**——阶段 4 审核时点未发生，不预记
+
+---
 ## 2026-10-12 — Session 06.2 R21 计划轮（beta.15 → beta.16 [浮层内容自适应宽+实测定位 / 间歇变暗定性 / 备注上限]；plan-021 独立二次审核）
 
 **新增**

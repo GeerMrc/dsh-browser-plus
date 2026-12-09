@@ -40,3 +40,9 @@
 ## styles.spec 扩展
 
 token 白名单断言（本棒新增 describe）：cssText 中每个 `var(--dsw-*)` 引用必须 ∈ alias 清单或 radius/font 刻度家族——新增类名/规则越清单即红。
+
+## R22-4 常量层与 rc.5 原语重校（2026-12-09 接管轮）
+
+- **常量层**：`browserPlusMetrics`（src/client/view/styles.ts）单源持有上表与浮层/管理器全部共享像素值（38/28、400/110/170/34/24/80、120/260/34/8、32/180、16+20×depth）；cssText 以模板插值消费（styles.spec 钉 metrics↔cssText 对应）；menu.ts 的 clampFlyoutRect 估计与 BookmarkManager 缩进同源消费（menu.spec 钉「估计=sized(常量)」等价）。**重构视觉零变化**：模板化前后 cssText 逐字节比对一致（/tmp 双侧求值亲证，2026-12-09）。
+- **rc.5 原语重校**（0.2.0-rc.2 → 0.2.2-rc.5，宿主仓 tags diff）：Input.module.css 零变更（管理器输入外壳稳定）；Button.module.css outline 面 border 改 transparent+inset box-shadow hairline（宿主内部渲染修正，宿主全域一致，插件侧无动作）；MenuSurface 变更=过渡动画面（MENU_TRANSITION_MS/phase）；Menu.module.css 排版面变更 236 行——由 Menu 原语自带样式吸收（插件零自绘菜单类名，T21 追认口径不变）。
+- **R22-3 悬停上限**：四处书签悬停 Tooltip 传 `maxWidth={320}`（仓内先例 Settings:44 同值；宿主面惯例 300–360）；R15 按字段分行约定不变。

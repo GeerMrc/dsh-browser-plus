@@ -439,7 +439,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
       </form>
       {bookmarkDisplay === 'bar' ? <div className={css.bookmarkBar} role="toolbar" aria-label={t('menu.bookmarks')}>
         {(bookmarkTree.root.children ?? []).map(child => child.kind === 'bookmark' && child.url !== undefined
-          ? <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="bottom" delayMs={150}>
+          ? <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="bottom" delayMs={150} maxWidth={320}>
               <button type="button" className={css.bookmarkBarItem}
                 onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{bookmarkShortLabel(child)}</button>
             </Tooltip>
@@ -465,7 +465,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                 close()
                 if (row !== undefined) loadUrl(tab.id, row.url)
               }}>{item.shortLabel ?? item.label}</button>
-            return node === undefined ? button : <Tooltip key={item.id} label={bookmarkHoverLabel(node, bookmarkPathOf(bookmarkTree, item.id))} side="right" delayMs={150}>{button}</Tooltip>
+            return node === undefined ? button : <Tooltip key={item.id} label={bookmarkHoverLabel(node, bookmarkPathOf(bookmarkTree, item.id))} side="right" delayMs={150} maxWidth={320}>{button}</Tooltip>
           })
         const viewport = { width: window.innerWidth, height: window.innerHeight }
         const cascade = barFolderId !== undefined && barFolderRect !== undefined && bookmarkFlyoutPoint !== undefined
@@ -480,7 +480,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                 const url = child.url
                 const button = <button key={child.id} type="button" role="menuitem" aria-label={child.id} className={css.barDropItem}
                   onClick={() => { setBookmarkFlyoutPoint(undefined); if (url !== undefined) loadUrl(tab.id, url) }}>{bookmarkShortLabel(child)}</button>
-                return <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="right" delayMs={150}>{button}</Tooltip>
+                return <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="right" delayMs={150} maxWidth={320}>{button}</Tooltip>
               })()
               : <button key={child.id} type="button" role="menuitem" aria-label={child.id} className={css.barDropItem}
                   aria-haspopup="menu" aria-expanded={barFolderId === child.id}
@@ -508,7 +508,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         <Menu open portal autoFocus
           anchor={<span aria-hidden />}
           items={starPickerItems()}
-          getAnchorRect={() => new DOMRect(starPickerRect.x, starPickerRect.bottom, 0, 0)}
+          anchorPoint={{ x: starPickerRect.x, y: starPickerRect.bottom }}
           onClose={() => { setStarPickerRect(undefined) }}
           onSelect={(id) => {
             setStarPickerRect(undefined)
@@ -529,10 +529,11 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         open={menuPoint !== undefined}
         portal
         autoFocus
+        contextual
         align={menuAlignEnd ? 'end' : 'start'}
         anchor={<span aria-hidden />}
         items={menuEntries}
-        getAnchorRect={menuPoint === undefined ? undefined : () => new DOMRect(menuPoint.x, menuPoint.y, 0, 0)}
+        anchorPoint={menuPoint === undefined ? undefined : { x: menuPoint.x, y: menuPoint.y }}
         onClose={() => { setMenuPoint(undefined) }}
         onSelect={selectMenuEntry}
       />

@@ -10,7 +10,7 @@ import { Button, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { BrowserPlusBookmarkNode, BrowserPlusBookmarksFace } from '../bookmarks.ts'
 import { IconClose, IconMinus, IconPlus } from './device-icons.tsx'
-import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
+import { browserPlusClasses as css, browserPlusMetrics, injectBrowserPlusStyles } from './styles.ts'
 
 interface ManagerProps {
   open: boolean
@@ -73,7 +73,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
   const rows: ReactNode[] = []
   const walk = (node: BrowserPlusBookmarkNode, depth: number): void => {
     for (const child of node.children ?? []) {
-      const pad = { paddingLeft: `${String(16 + depth * 20)}px` }
+      const pad = { paddingLeft: `${String(browserPlusMetrics.managerIndentBase + depth * browserPlusMetrics.managerIndentStep)}px` }
       rows.push(child.kind === 'folder'
         ? <div key={child.id} className={css.managerRow} style={pad}>
             <IconTool label={t('bookmark.newFolder')} onClick={() => { bookmarks.createFolder(child.id, t('bookmark.newFolder')) }}><IconPlus /></IconTool>
@@ -84,7 +84,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
             {/* Note first (R13-2): the user's own words lead the row; the
              * capped page title rides behind with its full URL on hover. */}
             <StagedText value={child.note ?? ''} placeholder={t('bookmark.note')} maxLength={10} onCommit={next => { bookmarks.setNote(child.id, next) }} />
-            <Tooltip label={[child.title, child.url ?? ''].filter(part => part !== '').join('\n')} side="top" delayMs={150}>
+            <Tooltip label={[child.title, child.url ?? ''].filter(part => part !== '').join('\n')} side="top" delayMs={150} maxWidth={320}>
               <span className={css.managerTitle}>{child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</span>
             </Tooltip>
             <select className={css.settingSelect} aria-label={t('bookmark.moveTo')} value={node.id}

@@ -2,7 +2,7 @@
 // cssText ported from the official compiled stylesheet, and a claimStyles-
 // aligned one-shot injection.
 import { describe, expect, it } from 'vitest'
-import { browserPlusClasses, browserPlusCssText, injectBrowserPlusStyles } from '../../src/client/view/styles.ts'
+import { browserPlusClasses, browserPlusCssText, browserPlusMetrics, injectBrowserPlusStyles } from '../../src/client/view/styles.ts'
 
 const STYLE_TAG = 'dsh-browser-plus/Browser.module.css'
 
@@ -105,5 +105,38 @@ describe('injectBrowserPlusStyles (claimStyles-aligned)', () => {
     expect(body).toContain('width:max-content')
     expect(body).toContain('min-width:120px')
     expect(body).toContain('max-width:260px')
+  })
+})
+
+describe('R22-4 metric constants layer (single source for style + placement math)', () => {
+  it('exports the pinned scale (T25 evidence table values)', () => {
+    expect(browserPlusMetrics).toEqual({
+      toolbarHeight: 38,
+      toolSize: 28,
+      managerBodyWidth: 400,
+      managerNoteInputWidth: 110,
+      managerLabelWidth: 170,
+      managerRowHeight: 34,
+      managerToolSize: 24,
+      managerUrlMinWidth: 80,
+      barDropMinWidth: 120,
+      barDropMaxWidth: 260,
+      barDropRowHeight: 34,
+      barDropPanelPad: 8,
+      bookmarkBarItemMinWidth: 32,
+      bookmarkBarItemMaxWidth: 180,
+      managerIndentBase: 16,
+      managerIndentStep: 20,
+    })
+  })
+
+  it('cssText derives from the constants (no free-floating copies of the shared numbers)', () => {
+    expect(browserPlusCssText).toContain(`width:min(${browserPlusMetrics.managerBodyWidth}px,100%)`)
+    expect(browserPlusCssText).toContain(`min-width:${browserPlusMetrics.barDropMinWidth}px`)
+    expect(browserPlusCssText).toContain(`max-width:${browserPlusMetrics.barDropMaxWidth}px`)
+    expect(browserPlusCssText).toContain(`width:${browserPlusMetrics.managerNoteInputWidth}px`)
+    expect(browserPlusCssText).toContain(`width:${browserPlusMetrics.managerLabelWidth}px`)
+    expect(browserPlusCssText).toContain(`min-height:${browserPlusMetrics.managerRowHeight}px`)
+    expect(browserPlusCssText).toContain(`max-width:${browserPlusMetrics.bookmarkBarItemMaxWidth}px;min-width:${browserPlusMetrics.bookmarkBarItemMinWidth}px`)
   })
 })

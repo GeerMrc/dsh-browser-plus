@@ -29,7 +29,7 @@ describe('package identity (four-string discipline, ADR-004)', () => {
   })
 
   it('peers use real semver ranges (install-time compatibility check)', () => {
-    expect(pkg.peerDependencies['@deepseek-ai/dsh-app-boot']).toBe('^0.2.0-rc.2')
+    expect(pkg.peerDependencies['@deepseek-ai/dsh-app-boot']).toBe('^0.2.2-rc.5')
     expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4')
   })
 
@@ -38,19 +38,23 @@ describe('package identity (four-string discipline, ADR-004)', () => {
     // schemastery from the profile's node_modules (dsh-websearch precedent).
     expect(pkg.dependencies['@deepseek-ai/schemastery']).toBe('^3.18.4')
     // ui-settings is build-time only (type imports erase; not in the baseline).
-    expect(pkg.devDependencies['@deepseek-ai/dsh-client-ui-settings']).toBe('0.2.0-rc.2')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-client-ui-settings']).toBe('0.2.2-rc.5')
   })
 
   it('typert-protocol is a pinned runtime dependency of the host half (T30)', () => {
     // Same resolution reasoning as schemastery: the host module imports
     // TypertRemoteService/Remote at runtime and runs from the profile's
-    // node_modules; peer-only would rely on transitive hoisting.
-    expect(pkg.dependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.0-rc.2')
-    expect(pkg.devDependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.0-rc.2')
+    // node_modules; peer-only would rely on transitive hoisting. The pin
+    // tracks the takeover host line 0.2.2-rc.5 (ruling D-4 + R22-1 companion
+    // bump: rc.5's api-gateway ClientRemote resolves the namespace map from
+    // this version, and rc.2→rc.5 protocol growth is additive — wire fields
+    // stay pinned by tests/remote-descriptors.spec.ts).
+    expect(pkg.dependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.2-rc.5')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.2-rc.5')
   })
 
   it('dsh-llm is a type-only devDependency for the dsh-llm provider face (T38)', () => {
-    expect(pkg.devDependencies['@deepseek-ai/dsh-llm']).toBe('0.2.0-rc.2')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-llm']).toBe('0.2.2-rc.5')
     expect(pkg.dependencies['@deepseek-ai/dsh-llm']).toBeUndefined()
   })
 

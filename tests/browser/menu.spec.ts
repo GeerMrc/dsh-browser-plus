@@ -4,6 +4,7 @@
 // entry builder shared with T35.
 import { describe, expect, it } from 'vitest'
 import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
+import { browserPlusMetrics } from '../../src/client/view/styles.ts'
 import { buildBrowserPlusMenuEntries, clampFlyoutRect, clampFlyoutRectSized, clampPointIntoRect } from '../../src/client/browser/menu.ts'
 
 const t = (key: string, params?: Record<string, string>): string => key + (params === undefined ? '' : JSON.stringify(params))
@@ -52,6 +53,15 @@ describe('clampFlyoutRectSized (measured-placement path, plan-021 T66)', () => {
 
   it('clamps with the measured width, not the 260 estimate', () => {
     expect(clampFlyoutRectSized(1000, 740, 200, 76, { width: 1024, height: 768 })).toEqual({ left: 816, top: 684 })
+  })
+
+  it('R22-4: the estimate derives from the shared metric constants, not local copies', () => {
+    // Single source: menu.ts consumes browserPlusMetrics for the panel width,
+    // row height, and panel padding — styles.spec pins the same values.
+    const viewport = { width: 1024, height: 768 }
+    const rows = 4
+    expect(clampFlyoutRect(1000, 740, rows, viewport))
+      .toEqual(clampFlyoutRectSized(1000, 740, browserPlusMetrics.barDropMaxWidth, rows * browserPlusMetrics.barDropRowHeight + browserPlusMetrics.barDropPanelPad, viewport))
   })
 })
 

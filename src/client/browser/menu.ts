@@ -1,5 +1,6 @@
 /** Context-menu construction shared by the chrome face and future dynamic entries (T35 seam). */
 import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { browserPlusMetrics } from '../view/styles.ts'
 
 /** A right-click position in host-window client coordinates, as delivered by the Electron webview context-menu params (E-7 H1). */
 export interface BrowserPlusHostPoint {
@@ -49,7 +50,9 @@ export function clampFlyoutRectSized(x: number, y: number, width: number, height
 }
 
 export function clampFlyoutRect(x: number, y: number, rowCount: number, viewport: { width: number; height: number }): { left: number; top: number } {
-  return clampFlyoutRectSized(x, y, 260, rowCount * 34 + 8, viewport)
+  // Estimate consumes the shared metrics (R22-4): the width ceiling and the
+  // row-height derivation live with the cssText they must match.
+  return clampFlyoutRectSized(x, y, browserPlusMetrics.barDropMaxWidth, rowCount * browserPlusMetrics.barDropRowHeight + browserPlusMetrics.barDropPanelPad, viewport)
 }
 
 /** Locale keys the menu entries consume (T35 adds the translate two-state pair). */

@@ -50,6 +50,7 @@
 - **根因（H1：params 已是宿主窗口 client 坐标）**——判别算术（四观测交叉，无一竞争假说可同时通过）：①guest-local 被 alpha.8 否证（params+rect.left ≈1930 溢出视口 → 右缘钳位，录屏实证）；②screen-DIP 被 alpha.9 否证（params−screenX/Y 的欠位移 ≈ 窗口原点〔帧测窗口原点 ≈(77-127, 79) DIP，H1 预测位移=(−77..−127, −107)，与实测左 130-200/上 75-130 方向精确、量级在缩略图测量误差带内吻合——措辞按"方向精确、量级吻合"不称精确相等〕）；③物理像素被全屏正确否证（2× Retina 下应现 2× 偏移）；④混合 DPR 被单显示器否证（两段录屏均单屏单菜单栏）。alpha.8 一条的 ≈1930 出自 R2 轮症状算术（session-03 记录 R2 节）。**运行时第二证：alpha.10 复测（待确认；证伪路径=若窗口化仍偏，设 localStorage bp-debug-menu=1 后 console.warn 回报原始/钳后值）。**
 - **修复**：F7（5a47b3c）——params 直用为锚点（H1）；clampPointIntoRect 兜底（viewport 容器 rect，margin 8，null 守卫）；诊断开关（bp-debug-menu=1 → console.warn 原始/钳后）；zoom 假设随坐标系定版删除（client 坐标与 zoom 无关）。
 - **预防**：坐标类语义定版须四要素齐——竞争假说穷举/逐假说否证/量级数字与误差带/运行时证伪通道；"待确认第二证"显式标注，复测通过后回填（证据时序纪律）。
+- **回填注记（2026-12-09 接管轮）**：「alpha.10 复测待确认」挂账至本日仍未单独特录；beta.16 后宿主升至 0.2.2-rc.5，右键菜单贴边经查为 **Menu 原语删除 getAnchorRect 所致（E-12，R22-2 迁移 anchorPoint+contextual）**，非坐标语义漂移——H1 本身在新宿主的复证随接管轮真机冒烟执行（Electron 同留 44.x，语义无断代先验）。
 
 ## E-8 「浏览器增强」设置页空白（Session 04 hotfix R4，用户冒烟 C12 拦截）
 
@@ -78,3 +79,10 @@
 - **根因**：mock 契约偏离真实组件 props 形态——E-8/E-9 同一元类第三发（形态类）。旧代码每键把 SyntheticEvent 对象作为 `translate.deeplKey` 的值 mutate（事件对象经 RPC 序列化≈空对象），且 `setTranslateField` 形参 `value: unknown` 连类型检查也吞掉，缺陷在编译层不可见。用户侧从未报出：key 行仅在选 DeepL 时渲染且用户尚未实配 key。
 - **修复**（d7b2e21）：组件改读 `event.currentTarget.value`；spec mock 的 onChange 改为 DOM 形态 `(event: { currentTarget: { value: string } }) => void` 并以 `{ currentTarget: { value } }` 调用——假件与真实契约同形；T48 的 blur 提交顺带消灭了逐键 mutate 面。
 - **预防**：mock 官方原语时 props 类型必须对照安装包 d.ts（Input = InputHTMLAttributes 透传）而非想当然的受控回调签名；回调/写入辅助函数的形参保持具体类型（不用 `unknown`），让契约错配在编译期即红。
+
+## E-12 宿主升级 0.2.2-rc.5 后右键菜单贴边、悬停/管理器样式漂移（Session 07 接管轮 R22，2026-12-09）
+
+- **现象**：宿主 0.2.0-rc.2 → 0.2.2-rc.5 升级后三回归（用户六截图）：①页面右键菜单贴窗口左/右边缘，不在鼠标附近；②收藏 URL 悬停预览卡「大的大、小的小」；③书签管理器边框/尺寸观感不一。
+- **根因**：①宿主 rc.5 Menu 原语**删除 `getAnchorRect` prop**（rc.2 存在），插件传入的鼠标坐标锚点被静默忽略，菜单回落锚定到隐形 `<span aria-hidden/>`（面板流式布局端点）——断代在 typecheck（devDeps 钉旧类型）与测试（Menu 全 mock）两层均不可见；②悬停卡=宿主 Tooltip 原语（width:max-content/上限 50vw，内容行数驱动），rc.5 气泡 CSS 重构后长 URL 气泡可达半视口宽；③插件散落 magic number × 宿主原语排版面变更（Menu.module.css 两版 diff 236 行）失配。E-8/E-9/E-11「形态类」元类的第四发，且首次由**宿主外部断代**触发。
+- **修复**：R22-1 devDeps/peer 全升 0.2.2-rc.5（typecheck 红清单即断代面清单：getAnchorRect×2 + ClientRemote 命名空间〔typert-protocol 伴生升版〕）；R22-2 迁移 `anchorPoint`+`contextual`（rc.5 契约）+ Menu mock 镜像新契约；R22-3 四处悬停 Tooltip `maxWidth={320}`；R22-4 `browserPlusMetrics` 常量层单源（cssText 逐字节不变亲证）。
+- **预防**：**消费宿主原语的插件，devDeps 必须跟随宿主线升级**——typecheck 锚在旧类型时原语 props 断代静默通过（本例距宿主升级近两月未显形）；测试假件只镜像「本仓期待的契约」，宿主契约变更必须同步改假件（假件钉死旧语义=永久盲区）；宿主升级后先跑 `pnpm typecheck` 再跑测试——红在类型层先于红在行为层。
