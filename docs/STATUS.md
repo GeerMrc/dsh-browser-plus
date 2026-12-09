@@ -29,7 +29,7 @@
 | 04.6 | 2026-10-09 | P3.5 增量完善：用户 7 项反馈——T39 刷新状态同步/T40 翻译中 spinner/T41 模型通道修复/T42 条件配置区/T43 ⓘ 提示/T44 官方 select+SegmentedControl/T45 短标签 | ✅ | docs/sessions/2026-10-09-session-04.6.md（9 commits；plan-007 R1-R9 全 PASS；阶段4 基线 276/276+M-1；阶段5 COMPLETE cmp 三态合一；alpha.16；复验 7 项移交用户） | 无增减 |
 | 06.2 | 2026-10-11 | hotfix R9+R10 + 计划轮 R16-R19/R21 + R20 hotfix：R9-R15 书签全链精修 + R16 翻译入口门控/网页语言移除 + R17 原生菜单抑制/clamped 浮层 + R18 apply 期播种 + R19 两入口一致化 + R20 漂移修复 + R21 内容自适应宽/变暗定性/备注上限（plan-017..021 独立审核）（含 cookies 根因分析） | ✅ | docs/sessions/2026-10-11-session-06.2.md（24 commits；beta.4→16；复验移交累计） | 无增减 |
 | 06.2 | 2026-10-11 | hotfix R9：星标点击/管理器 in-pane+图标化/书签栏文件夹/菜单避让/保存提示/更名 + cookies 根因分析 | ✅ | docs/sessions/2026-10-11-session-06.2.md（2 commits；beta.4；复验 4 项+决策 1 项移交） | 无增减 |
-| 07 | 2026-12-09 | 接管轮 R22（dsh-plugin-dev 全程序）：宿主 0.2.2-rc.5 断代修复（Menu anchorPoint 迁移=E-12）/悬停 maxWidth 320 统一/管理器尺寸常量层/依赖对齐+合规补装（LICENSE/README/packageManager/治理三异常） | 🚧→✅（整改与六门完成；**装版 beta.17 待执行**——宿主应用运行中，待退出后装版+冒烟；阶段 4 独立审核 NEEDS REVISION 两必改已吸收） | docs/sessions/2026-12-09-session-07.md + docs/takeover/2026-12-09/（六门 392/392） | 挂账：远端/CI/repository（D-2）、tag 对齐（D-3）→ M-P5 |
+| 07 | 2026-12-09 | 接管轮 R22（dsh-plugin-dev 全程序）：宿主 0.2.2-rc.5 断代修复（Menu anchorPoint 迁移=E-12）/悬停 maxWidth 320 统一/管理器尺寸常量层/依赖对齐+合规补装（LICENSE/README/packageManager/治理三异常） | ✅（**beta.17 已装版**：用户退出应用授权 → cmp 三态合一 + 装运特征亲验 + 重启存活；阶段 4 独立审核两必改吸收；冒烟三场景移交用户） | docs/sessions/2026-12-09-session-07.md + docs/takeover/2026-12-09/（六门 392/392；beta.17） | 挂账：远端/CI/repository（D-2）、tag 对齐（D-3）→ M-P5 |
 | 06.1 | 2026-10-11 | UX 第三轮：T54 图标交替/T55 语言时机+如实边界/T56 书签树 v2/T57 管理器+显示偏好/T58 设置折叠双卡 | ✅ | docs/sessions/2026-10-11-session-06.1.md（8 commits；阶段 4 F1-F6 闭环；beta.3；复验 5 项移交） | 🟢 观察 3 条 |
 | 06-pre | 2026-10-10 | 扩展轮：T49 焦点释放+beta.1 归档锚点+T50 收藏夹+T51 语言/UA 净化+T52 站点清除+T53 隔离 Agent 档+上游需求单 | ✅ | docs/sessions/2026-10-10-session-06pre.md（10 commits；阶段 4 E1-E5 闭环；beta.1→beta.2；复验 5 项移交） | 🟢 观察 4 条+上游依赖 4 项 |
 | 05.7 | 2026-10-10 | P4 增量第四轮：T48 尺寸下拉「默认」收起项（翻译服务条件区同构） | ✅ | docs/sessions/2026-10-10-session-05.7.md（3 commits；plan-014 一轮 APPROVED；alpha.26；复验 1 项移交） | 无增减（🟢 观察 1 条） |
@@ -42,9 +42,9 @@
 
 ## 当前位置块
 
-- **当前 session**: 07（接管轮 R22 整改完成、**装版待执行**：用户三回归报障〔附六截图〕→ dsh-plugin-dev 接管程序阶段 0-7〔宿主事实 0.2.2-rc.5=技能基线上界 → 3 独立探索 + 宿主 tags 取证 → 差距报告 G-01..G-17 → 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 → 用户裁定（计划批准为证 D-1..D-4=A/A/A/A）〕→ R22-1 依赖对齐〔17 项升版至 0.2.2-rc.5（16×0.2.0-rc.2 含 typert 伴生 + code-language）+ app-boot devDep 镜像新增；typecheck 红清单=断代面实证〕→ R22-2 Menu anchorPoint+contextual 迁移〔Bug① 根因=宿主删 getAnchorRect；假件镜像 rc.5 契约〕→ R22-3 悬停 maxWidth=320 统一 → R22-4 browserPlusMetrics 常量层〔cssText 逐字节不变亲证〕→ R22-5 合规补装〔LICENSE/README/治理三异常修正〕→ E-12 沉淀 → 六门 392/392 → 阶段 4 独立回顾审核 NEEDS REVISION 两必改吸收〔装版记载不实/计数勘正〕→ **待宿主应用退出后：beta.17 bump+装版+cmp 三态+冒烟三场景移交用户**。前棒 06.2 ✅ beta.16）
+- **当前 session**: 07（接管轮 R22 ✅ 收官：用户三回归报障〔附六截图〕→ dsh-plugin-dev 接管程序阶段 0-7〔宿主事实 0.2.2-rc.5=技能基线上界 → 3 独立探索 + 宿主 tags 取证 → 差距报告 G-01..G-17 → 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 → 用户裁定（计划批准为证 D-1..D-4=A/A/A/A）〕→ R22-1 依赖对齐〔17 项升版至 0.2.2-rc.5（16×0.2.0-rc.2 含 typert 伴生 + code-language）+ app-boot devDep 镜像新增；typecheck 红清单=断代面实证〕→ R22-2 Menu anchorPoint+contextual 迁移〔Bug① 根因=宿主删 getAnchorRect；假件镜像 rc.5 契约〕→ R22-3 悬停 maxWidth=320 统一 → R22-4 browserPlusMetrics 常量层〔cssText 逐字节不变亲证〕→ R22-5 合规补装〔LICENSE/README/治理三异常修正〕→ E-12 沉淀 → 六门 392/392 → 阶段 4 独立回顾审核 NEEDS REVISION 两必改吸收 → **beta.17 装版**〔用户退出应用授权 → bump/build/pack/冒烟 → dsh plugin add → cmp 三态合一 + 特征亲验 + 重启存活〕→ **接管态运行，冒烟三场景移交用户**。前棒 06.2 ✅ beta.16）
 - **所处里程碑**: M-P5 收口 v0.1.0（下一棒；M-P4 已于 2026-10-10 收官；接管轮 R22 为 M-P5 前置的宿主对齐完成）
 - **上一棒**: Session 07（beta.17）— 记录：docs/sessions/2026-12-09-session-07.md；接管产物：docs/takeover/2026-12-09/
 - **下一棒**: roadmap 最后 ⏳ 行 = Session 06（P5 收口 v0.1.0：版本/打包分发双向恢复/兼容升级预案/终验交叉验证/沉淀；含裁定挂账 D-2 远端/CI、D-3 tag 四方一致对齐）
 - **活跃债务**: 🔴×0 🟡×0 🟢×2+1 条件清偿（L-1/L-7 活跃；L-3 代码清偿、证据随 05 复验采集销账）+ 接管轮挂账 2 项（D-2 发布链、D-3 tag 对齐→M-P5 版本门）—— 正本：docs/progress/progress-P3.5.md + docs/takeover/2026-12-09/ruling-record.md
-- **更新时间**: 2026-12-09（Session 07 接管轮 R22 整改+审核收口；装版待执行）
+- **更新时间**: 2026-12-09（Session 07 接管轮 R22 + beta.17 装版收官）

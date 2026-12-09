@@ -26,7 +26,7 @@
 
 **治理**
 - 接管轮（dsh-plugin-dev 技能）：阶段 0-7 全程——宿主事实（0.2.2-rc.5=技能基线上界）→ 3 独立探索报告 + 宿主 tags 定向取证 → 差距报告（P0×1/P1×3/P2×5/P3×1/review×7，G-01..G-17）→ 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 → 用户裁定（计划批准为证，D-1..D-4=A/A/A/A + 伴生改动 1 条）→ R22-1..5 逐项 TDD → 六门绿 392/392 → 阶段 4 独立回顾审核 NEEDS REVISION 两必改吸收（「装版未发生不得记已完成」改记待执行；依赖计数 17 项勘正）
-- **装版状态**：beta.17 bump 与真机装版（cmp 三态合一+重启存活）**随 release 提交执行，完成后本条目回填**——阶段 4 审核时点未发生，不预记
+- **装版状态（回填，2026-12-09 当日完成）**：用户退出宿主应用并授权装版 → beta.17 bump → build → pack → Node 冒烟（tarball 全产物 + anchorPoint/contextual/metrics/maxWidth:320 特征亲验 + getAnchorRect 零残留）→ `dsh plugin --profile desktop add`（0.1.0-beta.16→beta.17，610ms）→ **cmp 三态合一**（源码 lib == tarball == 安装副本，client.js/index.js 逐字节）→ 装运特征亲验（安装副本 anchorPoint×2/getAnchorRect×0）→ profile patch 行与用户配置完好 → 应用重启存活（GUI+desktop-host 进程稳定）。冒烟三场景移交用户（session-07 复验清单）。
 
 ---
 ## 2026-10-12 — Session 06.2 R21 计划轮（beta.15 → beta.16 [浮层内容自适应宽+实测定位 / 间歇变暗定性 / 备注上限]；plan-021 独立二次审核）

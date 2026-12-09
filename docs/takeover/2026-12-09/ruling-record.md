@@ -38,4 +38,4 @@
 
 ## 整改终态达成
 
-- 2026-12-09 回填（**3.5/4 步达成，装版挂账**）：① 初筛缺口核销——G-01（三回归）/G-02/G-05/G-06/G-07/G-16 已整改（R22-1..5）；G-03/G-04/G-08/G-09 挂账有主（D-2/D-3→M-P5）；G-10 空 catch 记 P3 观察（清理路径容错为主，url.ts:38/providers.ts:107 已带注释）；G-11..G-17 已核实记录 ✓ ② 补装验证全绿——LICENSE/README/packageManager 落地，六门 392/392 ③ `typecheck+build+test` 门序绿 ④ 工作树提交（497af5f）+lockfile 随提交——**装版 beta.17 未执行**（宿主应用运行中，退出属用户裁定项，问询未获答）：bump+装版+cmp 三态+重启存活随 release 提交执行，完成后 CHANGELOG 回填。阶段 4 独立回顾审核（NEEDS REVISION 两必改：装版记载不实/计数差一）已吸收并复提交。
+- 2026-12-09 回填（**4/4 步达成**）：① 初筛缺口核销——G-01（三回归）/G-02/G-05/G-06/G-07/G-16 已整改（R22-1..5）；G-03/G-04/G-08/G-09 挂账有主（D-2/D-3→M-P5）；G-10 空 catch 记 P3 观察（清理路径容错为主，url.ts:38/providers.ts:107 已带注释）；G-11..G-17 已核实记录 ✓ ② 补装验证全绿——LICENSE/README/packageManager 落地，六门 392/392 ③ `typecheck+build+test` 门序绿 ④ **beta.17 装版完成**（用户退出应用授权 → bump/build/pack/冒烟 → dsh plugin add → cmp 三态合一逐字节 + 装运特征亲验〔anchorPoint×2/getAnchorRect×0〕+ 重启存活）+ release 提交（lockfile 随 fix 提交 497af5f）。阶段 4 独立回顾审核（NEEDS REVISION 两必改）已吸收。剩余：用户冒烟三场景（session-07 复验清单）。
