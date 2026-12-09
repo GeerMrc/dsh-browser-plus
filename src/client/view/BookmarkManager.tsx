@@ -75,7 +75,7 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
     for (const child of node.children ?? []) {
       const pad = { paddingLeft: `${String(browserPlusMetrics.managerIndentBase + depth * browserPlusMetrics.managerIndentStep)}px` }
       rows.push(child.kind === 'folder'
-        ? <div key={child.id} className={css.managerRow} style={pad}>
+        ? <div key={child.id} className={[css.managerRow, css.managerFolder].join(' ')} style={pad}>
             <IconTool label={t('bookmark.newFolder')} onClick={() => { bookmarks.createFolder(child.id, t('bookmark.newFolder')) }}><IconPlus /></IconTool>
             <StagedText value={child.title} placeholder={t('bookmark.rename')} maxLength={10} onCommit={next => { bookmarks.renameNode(child.id, next) }} />
             <IconTool label={t('bookmark.delete')} onClick={() => { bookmarks.removeNode(child.id) }}><IconMinus /></IconTool>

@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-09 — Session 07 hotfix R23（beta.17 → beta.18 [书签管理器比例精修：结构不变，比例/边框/层级调优]；用户截图取证）
+
+**新增**
+- R23 管理器比例精修（用户复验反馈：面板偏修长/列比例失调/边框噪点/层级不清；**整体排版布局结构不变**为前提）：①body 宽 400→**460**（min(460px,100%)——列不再挤压；R11 期 460-520 的「过大」痛点在 520，460+100% 上限无双滚动回归）②面板 max-height 82%→**78%**（16 行场景不再逼近屏底）③备注输入 110→**96**（=R11 文件夹重命名同值，maxLength 10 足容）④移动到下拉作用域收窄 max-width 240→**132**（`.bp-managerRow .bp-settingSelect` 作用域覆盖——设置页共用类不受影响；短分组名不再大面积留白）⑤**去逐行分隔线**（`.bp-managerRow + .bp-managerRow` border 规则删除），分组行接 `bp-managerFolder` 类以 **8px 组间距**成块（边框噪点减半：输入框自边框 + hover 高亮承担行识别，分组块承担层级识别）⑥全部值入 `browserPlusMetrics` 单源（+managerSelectMaxWidth/managerGroupGap），styles.spec 钉死结构不变断言（无逐行 border 规则 + 组间距 + 面板 78%）
+
+**治理**
+- hotfix（R20 先例：截图取证→spec 钉死红绿→六门）：截图分析（修长 1:1.6/URL 列全截断/下拉留白/边框双网格）→ 红绿 → **393/393** 六门 → beta.18 装版
+
+---
 ## 2026-12-09 — Session 07 接管轮 R22（beta.16 → beta.17 [宿主 0.2.2-rc.5 断代修复 / 悬停与管理器样式统一 / 合规补装]；takeover 2026-12-09 全套审核产物 + 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 + 阶段 4 回顾审核两必改吸收）
 
 **背景**：DSH 桌面客户端升级 0.2.0-rc.2 → 0.2.2-rc.5 后三回归（用户截图报障）：右键菜单贴窗口边缘、书签悬停卡大小不一、书签管理器边框/尺寸不一。接管审核（docs/takeover/2026-12-09/）：legacy-diagnose 初筛 + clone 基线 388/388 + 密钥扫描零命中 + 独立交叉验证 PASS-WITH-FINDINGS（4 必改当日回改：maxWidth/gap 与 dense/compact 系 rc.2 已有之误记勘正、review 计数对账补 G-17、G-13 依宿主 profile.ts:59-61 双 tag 亲证关闭、R22-1 验收补 manifest.spec 断言同步）。

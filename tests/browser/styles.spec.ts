@@ -113,12 +113,14 @@ describe('R22-4 metric constants layer (single source for style + placement math
     expect(browserPlusMetrics).toEqual({
       toolbarHeight: 38,
       toolSize: 28,
-      managerBodyWidth: 400,
-      managerNoteInputWidth: 110,
+      managerBodyWidth: 460,
+      managerNoteInputWidth: 96,
       managerLabelWidth: 170,
       managerRowHeight: 34,
       managerToolSize: 24,
       managerUrlMinWidth: 80,
+      managerSelectMaxWidth: 132,
+      managerGroupGap: 8,
       barDropMinWidth: 120,
       barDropMaxWidth: 260,
       barDropRowHeight: 34,
@@ -138,5 +140,16 @@ describe('R22-4 metric constants layer (single source for style + placement math
     expect(browserPlusCssText).toContain(`width:${browserPlusMetrics.managerLabelWidth}px`)
     expect(browserPlusCssText).toContain(`min-height:${browserPlusMetrics.managerRowHeight}px`)
     expect(browserPlusCssText).toContain(`max-width:${browserPlusMetrics.bookmarkBarItemMaxWidth}px;min-width:${browserPlusMetrics.bookmarkBarItemMinWidth}px`)
+  })
+
+  it('R23: manager proportion polish — wider body, group blocks, no per-row rule lines (structure unchanged)', () => {
+    // The panel reads elongated at 400px with 16 rows; 460 + 78% cap shortens
+    // the aspect, folder rows become visual blocks via an 8px gap instead of
+    // per-row hairlines (border noise halved), and the moveTo select sheds its
+    // settings-page width (240) for its short group names.
+    expect(browserPlusCssText).toContain('.bp-managerPanel{display:flex;flex-direction:column;max-height:78%')
+    expect(browserPlusCssText).toContain(`.bp-managerRow.bp-managerFolder{margin-top:${browserPlusMetrics.managerGroupGap}px}`)
+    expect(browserPlusCssText).toContain(`.bp-managerRow .bp-settingSelect{max-width:${browserPlusMetrics.managerSelectMaxWidth}px}`)
+    expect(browserPlusCssText).not.toContain('.bp-managerRow + .bp-managerRow{border-top')
   })
 })
