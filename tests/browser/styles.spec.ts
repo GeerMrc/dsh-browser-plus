@@ -121,6 +121,8 @@ describe('R22-4 metric constants layer (single source for style + placement math
       managerUrlMinWidth: 80,
       managerSelectMaxWidth: 132,
       managerGroupGap: 8,
+      managerPanelMaxHeightPct: 78,
+      managerPanelMaxHeightPx: 560,
       barDropMinWidth: 120,
       barDropMaxWidth: 260,
       barDropRowHeight: 34,
@@ -147,9 +149,18 @@ describe('R22-4 metric constants layer (single source for style + placement math
     // the aspect, folder rows become visual blocks via an 8px gap instead of
     // per-row hairlines (border noise halved), and the moveTo select sheds its
     // settings-page width (240) for its short group names.
-    expect(browserPlusCssText).toContain('.bp-managerPanel{display:flex;flex-direction:column;max-height:78%')
+    expect(browserPlusCssText).toContain('.bp-managerPanel{display:flex;flex-direction:column;')
     expect(browserPlusCssText).toContain(`.bp-managerRow.bp-managerFolder{margin-top:${browserPlusMetrics.managerGroupGap}px}`)
     expect(browserPlusCssText).toContain(`.bp-managerRow .bp-settingSelect{max-width:${browserPlusMetrics.managerSelectMaxWidth}px}`)
     expect(browserPlusCssText).not.toContain('.bp-managerRow + .bp-managerRow{border-top')
+  })
+
+  it('R24: the panel height is bounded by an absolute pixel ceiling, not only the viewport share', () => {
+    // A viewport-percentage cap alone lets the panel grow lanky on tall
+    // windows before scrolling engages. The px ceiling (~head + 12 rows +
+    // foot) bounds the dialog to a fixed aspect regardless of window size:
+    // beyond ~12 visible rows the body scrolls.
+    expect(browserPlusCssText).toContain(`max-height:min(${browserPlusMetrics.managerPanelMaxHeightPct}%, ${browserPlusMetrics.managerPanelMaxHeightPx}px)`)
+    expect(browserPlusMetrics.managerPanelMaxHeightPx).toBe(560)
   })
 })
