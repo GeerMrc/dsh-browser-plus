@@ -86,3 +86,10 @@
 - **根因**：①宿主 rc.5 Menu 原语**删除 `getAnchorRect` prop**（rc.2 存在），插件传入的鼠标坐标锚点被静默忽略，菜单回落锚定到隐形 `<span aria-hidden/>`（面板流式布局端点）——断代在 typecheck（devDeps 钉旧类型）与测试（Menu 全 mock）两层均不可见；②悬停卡=宿主 Tooltip 原语（width:max-content/上限 50vw，内容行数驱动），rc.5 气泡 CSS 重构后长 URL 气泡可达半视口宽；③插件散落 magic number × 宿主原语排版面变更（Menu.module.css 两版 diff 236 行）失配。E-8/E-9/E-11「形态类」元类的第四发，且首次由**宿主外部断代**触发。
 - **修复**：R22-1 devDeps/peer 全升 0.2.2-rc.5（typecheck 红清单即断代面清单：getAnchorRect×2 + ClientRemote 命名空间〔typert-protocol 伴生升版〕）；R22-2 迁移 `anchorPoint`+`contextual`（rc.5 契约）+ Menu mock 镜像新契约；R22-3 四处悬停 Tooltip `maxWidth={320}`；R22-4 `browserPlusMetrics` 常量层单源（cssText 逐字节不变亲证）。
 - **预防**：**消费宿主原语的插件，devDeps 必须跟随宿主线升级**——typecheck 锚在旧类型时原语 props 断代静默通过（本例距宿主升级近两月未显形）；测试假件只镜像「本仓期待的契约」，宿主契约变更必须同步改假件（假件钉死旧语义=永久盲区）；宿主升级后先跑 `pnpm typecheck` 再跑测试——红在类型层先于红在行为层。
+
+## E-13 宿主升级 0.2.2-rc.5 → 0.3.0-rc.1 后插件被拒载（Session 08 适配轮 R25，2026-12-16）
+
+- **现象**：用户升级桌面客户端至 0.3.0-rc.1 后，插件管理页显示 dsh-browser-plus「未运行」+ 红色不兼容警告（截图在案）；插件已安装但 bundle 被准入门跳过（行不挂载）。
+- **根因**：①peer `@deepseek-ai/dsh-app-boot ^0.2.2-rc.5` 为 caret 上 prerelease——去糖上界 `<0.3.0-0` sentinel 排斥 0.3.0 线一切预发布，新线 rc 发布当天即拒（形态 A）；插件未声明 `engines.dsh`（宿主准入独裁字段），落回 peers 全匹配判定。②类型/运行面伴生断代：宿主供 React 19（devDeps 锚 18 则类型面失真）、`remote.session.modelCatalog()` 改名 `remote.models.catalog()`（v0.2.3-alpha.3）、cordis 4.1→4.2。
+- **修复**：R25-1 双声明 `engines.dsh` + peer 同值显式区间 `>=0.3.0-rc.1 <0.4.0`（**禁 caret/tilde 上界**——sentinel 陷阱）+ cordis `~4.2.0`；R25-2 devDeps 18 项 → 0.3.0-rc.1 + react/^19.3.1 + @types ~19.3（typecheck 0 错=消费面落兼容区）；R25-3 models 迁移**双改**（inject 键 `remote.models` + `.models.catalog()`——只改调用不改键是惰性失败，沙箱激活无 warning 抓不住，冒烟点名模型下拉）；六门 395/395；沙箱装入+接管补丁生效+零警告。
+- **预防**：**宿主线升级先跑 upgrade-guide 索引法**（host-upgrade §1 三步：得区间→逐版本读→对仓扫描命中落盘），不凭报错猜；**peer 上界一律显式区间写完整版本号**，prerelease 线上 caret/tilde 即雷（semver sentinel）；engines.dsh 显式声明为准入正道（有则独裁、免 peer 枚举漂移连坐）；上界 `<0.4.0` 在宿主 includePrerelease 语义下会放行 0.4.0-rc.*——**0.4 线 rc 出现时须收紧上界再装**（breakage 简表注记在案）。

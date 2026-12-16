@@ -72,12 +72,14 @@ export function apply(ctx: Context): void {
   // T38: model options for the dsh-llm row come from the session model catalog
   // (RemoteResult envelope unwrapped by flattenModelCatalogOptions — stage-5 C-1).
   let loadModelOptions: () => Promise<readonly { value: string; label: string }[]> = async () => []
-  // remote.session is a separate cordis service key (official ui-settings-models
-  // injects it explicitly): without it in the inject list the .session read on
-  // the remote proxy throws — the alpha.14/15 model row was unreachable for
-  // exactly this reason (stage-5 C-1 fixed the envelope, not the channel).
-  ctx.inject(['remote', 'remote.session'], (scope) => {
-    const catalog: () => Promise<unknown> = (scope as Context & { remote: { session: { modelCatalog(): Promise<unknown> } } }).remote.session.modelCatalog
+  // remote.models is a separate cordis service key (the models namespace is
+  // traced by the host's settings controller): without it in the inject list
+  // the .models read on the remote proxy throws — the alpha.14/15 model row
+  // was unreachable for exactly this reason (stage-5 C-1 fixed the envelope,
+  // not the channel; R25 moved the catalog from remote.session.modelCatalog
+  // to remote.models.catalog per the 0.2.3-alpha.3 upgrade guide).
+  ctx.inject(['remote', 'remote.models'], (scope) => {
+    const catalog: () => Promise<unknown> = (scope as Context & { remote: { models: { catalog(): Promise<unknown> } } }).remote.models.catalog
     loadModelOptions = async () => flattenModelCatalogOptions(await catalog() as ModelCatalogWire | undefined)
   })
   let stopViewportWatch: (() => void) | undefined

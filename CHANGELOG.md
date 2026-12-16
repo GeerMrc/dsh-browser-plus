@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-16 — Session 08 适配轮 R25（beta.19 → beta.20 [宿主 0.3.0-rc.1 适配：准入双声明 / React 19 / models remote 迁移]；host-upgrade 四步闭环 + 独立二次审核 PASS-WITH-FINDINGS 2 必改吸收；**beta.18/19 打包未装，R23/R24/R25 三轮合并随 beta.20 一轮装版**）
+
+**背景**：用户升级桌面客户端至 0.3.0-rc.1，插件管理页「未运行」不兼容警告（拒载实证）；npm 线已至 0.3.0-rc.3（本仓源码核验锚 rc.1，engines 上界 `<0.4.0` 放行整线）。断代识别走官方 upgrade-guide 索引法（v0.2.3-alpha.1..4 + v0.3.0-alpha.1 共 78 条全读，双 Explore Agent 报告归档 docs/evidence/2026-12-16-host-upgrade/）。
+
+**新增**
+- R25-1 准入声明：`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`（宿主准入独裁字段，首次显式声明）+ peer `dsh-app-boot` 同值显式区间（**弃 caret——prerelease sentinel 陷阱，E-13**）+ cordis peer/devDep `~4.2.0`；manifest.spec 钉子同步 + engines.dsh 断言（+1 用例）；semver 双值断言亲证（rc.1/rc.3/0.3.x 放行，旧 peer 断代复现，0.2.2-rc.5/0.4.0 stable 拒）
+- R25-3 models-remote 迁移（v0.2.3-alpha.3）：inject 键 `['remote','remote.session']` → `['remote','remote.models']` + `remote.models.catalog()` **双改**（二次审核 F-2：只改调用不改键=惰性失败，沙箱抓不住）；apply.client.spec 假件镜像迁移
+
+**清偿**
+- R25-2 依赖对齐：devDeps 18 项 dsh 家族 → 0.3.0-rc.1；typert 双处 → 0.3.0-rc.1（区间内纯增量，wire 契约 remote-descriptors.spec 回归绿）；react/react-dom → ^19.3.1、@types → ~19.3（react-19-client-runtime 迁移；插件 src 零 React18 残留，@testing-library/react ^16.3.3 已达标）；**typecheck 0 错**=消费面全落官方兼容区（双拼写兼容承诺下 5 处值导入保留 root 拼写——**登记债**：guide 明言 `/client` value exports will be reduced over time，root 值导出面收缩时升级为必修）
+
+**治理**
+- host-upgrade 四步闭环：①官方断代声明索引法（breakage 简表 docs/upgrade/2026-12-16-breakage.md，独立二次审核 PASS-WITH-FINDINGS——F-1 值导入漏记/F-2 inject 键+惰性路径 2 必改当日吸收；S-1/2/3 建议吸收）②手工修仓（R25-1..4）③沙箱验证（DSH_HOME 隔离：准入放行+装入+**接管补丁生效实证**〔`ui-sidebar-browser disabled:true` + `patched by dsh-browser-plus`〕+零警告零跳过+泄漏三查净；smoke profile 的 entry-not-found 为组合树语境产物，web 组合树复证无警告）④生产重装随用户退出应用执行。六门 **395/395**（React19 下）
+- 上界注记：`<0.4.0` 在宿主 includePrerelease 语义下放行 0.4.0-rc.*——0.4 线 rc 出现时须收紧上界（E-13 预防条）
+
+---
 ## 2026-12-16 — Session 07 hotfix R24（beta.18 → beta.19 [管理器面板像素天花板：min(78%,560px)]；用户复验反馈轮；**beta.18 打包未装，R23+R24 合并随 beta.19 一轮装版**）
 
 **新增**

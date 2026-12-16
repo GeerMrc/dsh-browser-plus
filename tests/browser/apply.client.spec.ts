@@ -200,12 +200,15 @@ describe('apply assembly (apply.client face)', () => {
     expect(lab.registerShortcut).toHaveBeenCalled()
   })
 
-  it('injects remote.session for the dsh-llm model catalog (T41)', () => {
+  it('injects remote.models for the dsh-llm model catalog (T41; R25 models-remote migration)', () => {
     const lab = makeCtx()
     apply(lab.ctx as never)
-    const sessionInjection = lab.lazyInjections.find(([names]) => names.includes('remote.session'))
-    expect(sessionInjection).toBeDefined()
-    expect(sessionInjection![0]).toEqual(['remote', 'remote.session'])
+    // 0.2.3-alpha.3 renamed the catalog to remote.models.catalog(); the old
+    // remote.session key no longer carries modelCatalog on the 0.3.0 line.
+    const modelsInjection = lab.lazyInjections.find(([names]) => names.includes('remote.models'))
+    expect(modelsInjection).toBeDefined()
+    expect(modelsInjection![0]).toEqual(['remote', 'remote.models'])
+    expect(lab.lazyInjections.find(([names]) => names.includes('remote.session'))).toBeUndefined()
   })
 
   it('registers body and title seats through slots.inject', () => {
@@ -358,16 +361,16 @@ describe('translate remote mount (T30: lazy remote injection mounts the contribu
 })
 
 describe('model catalog delegation (T41 hotfix: late injection must reach the settings row)', () => {
-  it('the section loadModels delegates to remote.session.modelCatalog even though the injection parks after apply', async () => {
+  it('the section loadModels delegates to remote.models.catalog even though the injection parks after apply', async () => {
     const lab = makeCtx()
     apply(lab.ctx as never)
     lab.effects.forEach(run => run())
     // The catalog namespace parks AFTER apply — this is the production order.
-    const sessionInjection = lab.lazyInjections.find(([names]) => names.includes('remote.session'))
-    expect(sessionInjection).toBeDefined()
-    sessionInjection![1]({
+    const modelsInjection = lab.lazyInjections.find(([names]) => names.includes('remote.models'))
+    expect(modelsInjection).toBeDefined()
+    modelsInjection![1]({
       effect: (fn: () => unknown) => { void fn(); return () => {} },
-      remote: { session: { modelCatalog: async () => ({ ok: true, value: { groups: [
+      remote: { models: { catalog: async () => ({ ok: true, value: { groups: [
         { id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-chat', name: 'deepseek-chat' }] },
       ] } }) } },
     })

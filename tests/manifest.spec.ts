@@ -29,8 +29,18 @@ describe('package identity (four-string discipline, ADR-004)', () => {
   })
 
   it('peers use real semver ranges (install-time compatibility check)', () => {
-    expect(pkg.peerDependencies['@deepseek-ai/dsh-app-boot']).toBe('^0.2.2-rc.5')
-    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.0.4')
+    // Explicit interval, never a caret/tilde upper bound: prerelease sentinels
+    // (^X-rc.N desugars to <(X+1)-0) reject every next-line rc the day it
+    // ships (R25/E-13). The interval admits the whole 0.3.x line.
+    expect(pkg.peerDependencies['@deepseek-ai/dsh-app-boot']).toBe('>=0.3.0-rc.1 <0.4.0')
+    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.2.0')
+  })
+
+  it('engines.dsh declares the admission range and mirrors the app-boot peer (R25)', () => {
+    // engines.dsh is the host admission's decisive field: when present it
+    // arbitrates alone and all peers are ignored. Same value as the app-boot
+    // peer keeps the npm-toolchain face honest too.
+    expect(pkg.engines.dsh).toBe('>=0.3.0-rc.1 <0.4.0')
   })
 
   it('host runtime dependency and settings types are declared (T23)', () => {
@@ -38,23 +48,21 @@ describe('package identity (four-string discipline, ADR-004)', () => {
     // schemastery from the profile's node_modules (dsh-websearch precedent).
     expect(pkg.dependencies['@deepseek-ai/schemastery']).toBe('^3.18.4')
     // ui-settings is build-time only (type imports erase; not in the baseline).
-    expect(pkg.devDependencies['@deepseek-ai/dsh-client-ui-settings']).toBe('0.2.2-rc.5')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-client-ui-settings']).toBe('0.3.0-rc.1')
   })
 
   it('typert-protocol is a pinned runtime dependency of the host half (T30)', () => {
     // Same resolution reasoning as schemastery: the host module imports
     // TypertRemoteService/Remote at runtime and runs from the profile's
     // node_modules; peer-only would rely on transitive hoisting. The pin
-    // tracks the takeover host line 0.2.2-rc.5 (ruling D-4 + R22-1 companion
-    // bump: rc.5's api-gateway ClientRemote resolves the namespace map from
-    // this version, and rc.2→rc.5 protocol growth is additive — wire fields
-    // stay pinned by tests/remote-descriptors.spec.ts).
-    expect(pkg.dependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.2-rc.5')
-    expect(pkg.devDependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.2.2-rc.5')
+    // tracks the takeover host line (rc.2 -> rc.5 -> 0.3.0-rc.1 via R22/R25);
+    // wire fields stay pinned by tests/remote-descriptors.spec.ts.
+    expect(pkg.dependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.3.0-rc.1')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-typert-protocol']).toBe('0.3.0-rc.1')
   })
 
   it('dsh-llm is a type-only devDependency for the dsh-llm provider face (T38)', () => {
-    expect(pkg.devDependencies['@deepseek-ai/dsh-llm']).toBe('0.2.2-rc.5')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-llm']).toBe('0.3.0-rc.1')
     expect(pkg.dependencies['@deepseek-ai/dsh-llm']).toBeUndefined()
   })
 
