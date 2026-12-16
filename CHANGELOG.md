@@ -17,7 +17,7 @@
 - R25-2 依赖对齐：devDeps 18 项 dsh 家族 → 0.3.0-rc.1；typert 双处 → 0.3.0-rc.1（区间内纯增量，wire 契约 remote-descriptors.spec 回归绿）；react/react-dom → ^19.3.1、@types → ~19.3（react-19-client-runtime 迁移；插件 src 零 React18 残留，@testing-library/react ^16.3.3 已达标）；**typecheck 0 错**=消费面全落官方兼容区（双拼写兼容承诺下 5 处值导入保留 root 拼写——**登记债**：guide 明言 `/client` value exports will be reduced over time，root 值导出面收缩时升级为必修）
 
 **治理**
-- host-upgrade 四步闭环：①官方断代声明索引法（breakage 简表 docs/upgrade/2026-12-16-breakage.md，独立二次审核 PASS-WITH-FINDINGS——F-1 值导入漏记/F-2 inject 键+惰性路径 2 必改当日吸收；S-1/2/3 建议吸收）②手工修仓（R25-1..4）③沙箱验证（DSH_HOME 隔离：准入放行+装入+**接管补丁生效实证**〔`ui-sidebar-browser disabled:true` + `patched by dsh-browser-plus`〕+零警告零跳过+泄漏三查净；smoke profile 的 entry-not-found 为组合树语境产物，web 组合树复证无警告）④生产重装随用户退出应用执行。六门 **395/395**（React19 下）
+- host-upgrade 四步闭环：①官方断代声明索引法（breakage 简表 docs/upgrade/2026-12-16-breakage.md，独立二次审核 PASS-WITH-FINDINGS——F-1 值导入漏记/F-2 inject 键+惰性路径 2 必改当日吸收；S-1/2/3 建议吸收）②手工修仓（R25-1..4）③沙箱验证（DSH_HOME 隔离：准入放行+装入+**接管补丁生效实证**〔`ui-sidebar-browser disabled:true` + `patched by dsh-browser-plus`〕+零警告零跳过+泄漏三查净；smoke profile 的 entry-not-found 为组合树语境产物，web 组合树复证无警告）④生产重装完成（用户退出应用〔首次 ⌘Q 未生效，AppleEvent 优雅退出补执行〕→ add beta.20〔beta.17→beta.20，准入放行〕→ **cmp 三态合一**〔源码==tarball==安装副本逐字节〕→ 安装副本亲验〔engines.dsh 区间/models 双改/modelCatalog 零残留〕→ 应用重启存活〔GUI+desktop-host 稳定〕）。六门 **395/395**（React19 下）。冒烟七场景移交用户（session-08）
 - 上界注记：`<0.4.0` 在宿主 includePrerelease 语义下放行 0.4.0-rc.*——0.4 线 rc 出现时须收紧上界（E-13 预防条）
 
 ---
