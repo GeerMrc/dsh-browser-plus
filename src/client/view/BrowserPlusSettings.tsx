@@ -319,7 +319,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         <h3 className={css.settingTitle}>{t('settings.viewport.object')}</h3>
       </div>
       <div className={css.settingControl}>
-              <select className={css.settingSelect} aria-label={t('settings.group.viewport')}
+              <select className={css.settingSelect} aria-label={t('settings.viewport.object')}
         value={sizeObject} disabled={!snapshot.writable}
         onChange={(event) => {
           // Ternary parser widened with the union: a stale binary parser here

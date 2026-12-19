@@ -3,6 +3,10 @@
  * X2-D2 values; T34 feeds the real configForm snapshot through the same seam. */
 import { defaultTargetLanguage } from '../translate.ts'
 import type { BrowserPlusTranslateClientSettings } from '../browser/controller.ts'
+import type { TranslateProviderSetting } from '../../translate/providers.ts'
+
+/** Runtime selector set typed against the single source (compile-time drift check). */
+const PROVIDER_SETTINGS = ['google-free', 'deepl', 'bing-free', 'dsh-llm', 'auto'] as const satisfies readonly TranslateProviderSetting[]
 
 /** Raw config fields as settings surfaces expose them. */
 export interface BrowserPlusTranslateConfigView {
@@ -23,8 +27,8 @@ export interface BrowserPlusTranslateConfigView {
  */
 export function resolveTranslateSettings(activeLocale: string, config: Partial<BrowserPlusTranslateConfigView> | undefined): BrowserPlusTranslateClientSettings {
   const mode = config?.mode === 'bilingual' ? 'bilingual' : 'fulltext'
-  const provider = ['google-free', 'deepl', 'bing-free', 'dsh-llm', 'auto'].includes(config?.provider ?? '')
-    ? (config?.provider as 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto')
+  const provider: TranslateProviderSetting = PROVIDER_SETTINGS.includes((config?.provider ?? '') as TranslateProviderSetting)
+    ? config?.provider as TranslateProviderSetting
     : 'auto'
   const targetLanguage = config?.targetLanguage ?? 'auto'
   const deeplKey = config?.deeplKey ?? ''

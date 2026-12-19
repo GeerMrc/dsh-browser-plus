@@ -34,13 +34,8 @@ export function clampPointIntoRect(point: BrowserPlusHostPoint, rect: HostRect, 
   }
 }
 
-/** Flyout panel geometry: .bp-barDrop renders at an exact 260px (border-box)
- * with 34px rows (barDropItem padding 7×2 + the 13px/20px line) plus 8px of
- * panel padding; the numbers match the laid-out panel so edge clamps and the
- * cascade left-flip land flush without measuring (deterministic in jsdom). */
-/** Clamp with an explicit panel size (the measured-placement path); the
- * estimate constants live with {@link clampFlyoutRect}, this variant implies
- * none. */
+/** Clamp with an explicit panel size (the measured-placement path implies no
+ * estimate constants of its own). */
 export function clampFlyoutRectSized(x: number, y: number, width: number, height: number, viewport: { width: number; height: number }): { left: number; top: number } {
   const margin = 8
   return {
@@ -49,9 +44,15 @@ export function clampFlyoutRectSized(x: number, y: number, width: number, height
   }
 }
 
+/**
+ * Flyout panel estimate geometry: .bp-barDrop renders at an exact 260px
+ * (border-box) with 34px rows (barDropItem padding 7×2 + the 13px/20px line)
+ * plus 8px of panel padding; the numbers match the laid-out panel so edge
+ * clamps and the cascade left-flip land flush without measuring
+ * (deterministic in jsdom). The constants themselves live with the cssText
+ * they must match (R22-4: browserPlusMetrics).
+ */
 export function clampFlyoutRect(x: number, y: number, rowCount: number, viewport: { width: number; height: number }): { left: number; top: number } {
-  // Estimate consumes the shared metrics (R22-4): the width ceiling and the
-  // row-height derivation live with the cssText they must match.
   return clampFlyoutRectSized(x, y, browserPlusMetrics.barDropMaxWidth, rowCount * browserPlusMetrics.barDropRowHeight + browserPlusMetrics.barDropPanelPad, viewport)
 }
 

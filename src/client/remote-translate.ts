@@ -9,6 +9,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { InvocationDescriptor, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { BrowserPlusTranslateRequest, BrowserPlusTranslateResult } from '../translate/service.ts'
+import type { TranslateProviderSetting } from '../translate/providers.ts'
+
+/** Runtime selector set typed against the single source (compile-time drift check). */
+const PROVIDER_SETTINGS = ['google-free', 'deepl', 'bing-free', 'dsh-llm', 'auto'] as const satisfies readonly TranslateProviderSetting[]
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteNamespaceMap {
@@ -47,7 +51,7 @@ function parseRequest(value: unknown): BrowserPlusTranslateRequest {
   }
   if (typeof request.target !== 'string' || request.target === '') throw new Error('translate request target must be a non-empty string')
   if (request.source !== undefined && typeof request.source !== 'string') throw new Error('translate request source must be a string')
-  if (request.provider !== 'google-free' && request.provider !== 'deepl' && request.provider !== 'bing-free' && request.provider !== 'dsh-llm' && request.provider !== 'auto') {
+  if (!PROVIDER_SETTINGS.includes(request.provider as TranslateProviderSetting)) {
     throw new Error('translate request provider must be google-free, bing-free, deepl, dsh-llm, or auto')
   }
   if (request.deeplKey !== undefined && typeof request.deeplKey !== 'string') throw new Error('translate request deeplKey must be a string')
@@ -67,7 +71,7 @@ function parseResult(value: unknown): BrowserPlusTranslateResult {
   if (!Array.isArray(result.translations) || result.translations.some(text => typeof text !== 'string')) {
     throw new Error('translate result translations must be strings')
   }
-  if (result.provider !== 'google-free' && result.provider !== 'deepl' && result.provider !== 'bing-free' && result.provider !== 'dsh-llm' && result.provider !== 'auto') throw new Error('translate result provider is unknown')
+  if (!PROVIDER_SETTINGS.includes(result.provider as TranslateProviderSetting)) throw new Error('translate result provider is unknown')
   return value as BrowserPlusTranslateResult
 }
 

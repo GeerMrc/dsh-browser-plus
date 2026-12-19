@@ -5,6 +5,11 @@ import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 /** Selectable provider ids; google-free needs no key, deepl uses a user key. */
 export type TranslateProviderId = 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm'
 
+/** Config-level provider selector: a concrete provider or 'auto' reachability
+ * routing — the single source every client-side union consumes (type-only
+ * imports keep the client bundle free of this module's runtime imports). */
+export type TranslateProviderSetting = TranslateProviderId | 'auto'
+
 /** One classified translation request for a provider. */
 export interface BrowserPlusTranslateCall {
   readonly segments: readonly string[]
@@ -33,6 +38,8 @@ export const EDGE_TRANSLATE_ENDPOINT = 'https://edge.microsoft.com/translate/tra
 export const EDGE_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0'
 /** Concurrent gtx requests per batch; keeps burst sizes polite. */
 const GOOGLE_CONCURRENCY = 5
+/** Concurrent Edge translate requests per batch (same politeness budget). */
+const EDGE_CONCURRENCY = 5
 
 /**
  * Build an owner-namespaced RemoteError for one classified failure.
@@ -322,7 +329,7 @@ export function createEdgeProvider(fetchImpl: typeof fetch = globalThis.fetch): 
           throw classifyTransport(error)
         }
       }
-      const translated = await mapPool(batches, 5, translateBatch)
+      const translated = await mapPool(batches, EDGE_CONCURRENCY, translateBatch)
       return translated.flat()
     },
   }

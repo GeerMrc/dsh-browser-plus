@@ -59,7 +59,6 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
   /** @param listener - state invalidation. @returns unsubscribe callback. */
   subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
 
-  /** In-page execution against the live guest; rejects while no guest is attached. */
   /** Viewport size-mode control (P4): UA applies immediately; reload only when idle. */
   readonly viewport: BrowserPlusFrame['viewport'] = {
     setMode: (mode, size) => {
@@ -73,6 +72,7 @@ export class ElectronPlusWebViewImpl implements BrowserPlusFrame {
     },
   }
 
+  /** In-page execution against the live guest; rejects while no guest is attached. */
   readonly page: BrowserPlusPageChannel = {
     runInPage: async (code: string): Promise<unknown> => {
       const element = this.element

@@ -3,6 +3,7 @@
  * translate each page through the Remote face, and apply the results back. */
 import type { BrowserPlusPageChannel } from '../browser/frame.ts'
 import type { BrowserPlusTranslateOutcome } from '../remote-translate.ts'
+import type { TranslateProviderSetting } from '../../translate/providers.ts'
 import { BROWSER_PLUS_PAGE_SCRIPT } from './page-script.ts'
 
 /** The engine-facing translate face (the gate serves the full one). */
@@ -15,7 +16,7 @@ export interface BrowserPlusTranslateRequestLike {
   readonly segments: readonly string[]
   readonly target: string
   readonly source?: string
-  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto'
+  readonly provider: TranslateProviderSetting
   readonly deeplKey?: string
   readonly llmModel?: string
 }
@@ -24,7 +25,7 @@ export interface BrowserPlusTranslateRequestLike {
 export interface BrowserPlusTranslateSettings {
   readonly target: string
   readonly source?: string
-  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto'
+  readonly provider: TranslateProviderSetting
   readonly deeplKey?: string
   readonly llmModel?: string
 }

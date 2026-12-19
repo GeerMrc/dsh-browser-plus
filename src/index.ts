@@ -1,11 +1,14 @@
-// Host half entry, loaded from the Loader row's package main (lib/index.js).
-// The Config export is the active settings surface (settings namespace =
-// patch row id 'dsh-browser-plus'); apply registers the translation Remote
-// service (ADR-0006), which consumes the same translate fields per call.
+/** Host half entry, loaded from the Loader row's package main (lib/index.js).
+ * The Config export is the active settings surface (settings namespace =
+ * patch row id 'dsh-browser-plus'); apply registers the translation Remote
+ * service (ADR-0006), which consumes the same translate fields per call. */
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { DshLlmFace } from './translate/providers.ts'
 import { BrowserPlusTranslateService } from './translate/service.ts'
+
+/** Plugin self-identification for the function-form export (contract §1). */
+export const name = 'dsh-browser-plus'
 
 /** User-editable host settings for dsh-browser-plus. */
 export interface BrowserPlusHostConfig {

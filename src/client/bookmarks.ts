@@ -227,7 +227,6 @@ export function flattenFolders(state: BrowserPlusBookmarksState): readonly { id:
   return rows
 }
 
-/** Flatten the tree to path-prefixed leaf rows (the Menu primitive renders one submenu level). */
 /** Folder path from the root (exclusive) to the node's owning folder chain,
  * ' / '-joined; '' for root-level nodes or unknown ids. */
 export function bookmarkPathOf(state: BrowserPlusBookmarksState, id: string): string {
@@ -244,6 +243,7 @@ export function bookmarkPathOf(state: BrowserPlusBookmarksState, id: string): st
   return walk(state.root, []) ?? ''
 }
 
+/** Flatten the tree to path-prefixed leaf rows (the Menu primitive renders one submenu level). */
 export function flattenBookmarks(state: BrowserPlusBookmarksState): readonly { id: string; label: string; url: string }[] {
   const rows: { id: string; label: string; url: string }[] = []
   const walk = (node: BrowserPlusBookmarkNode, path: string): void => {

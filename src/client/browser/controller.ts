@@ -12,13 +12,14 @@ import { clearSiteData } from '../translate/clear-site.ts'
 import type { BrowserPlusStore } from './store.ts'
 import { parseBrowserAddress, type BrowserPlusAddressFailure, type BrowserPlusTarget } from './url.ts'
 import { BrowserPlusTranslateEngine, type BrowserPlusTranslateFaceLike } from '../translate/engine.ts'
+import type { TranslateProviderSetting } from '../../translate/providers.ts'
 
 /** Client-resolved translation settings read live at every invocation (T34 feeds the form). */
 export interface BrowserPlusTranslateClientSettings {
   readonly enabled: boolean
   readonly mode: 'fulltext' | 'bilingual'
   readonly target: string
-  readonly provider: 'google-free' | 'deepl' | 'bing-free' | 'dsh-llm' | 'auto'
+  readonly provider: TranslateProviderSetting
   readonly deeplKey?: string
   readonly llmModel?: string
 }
@@ -257,13 +258,6 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
   }
 
   /**
-   * Revert to the pristine original document and switch the flag off. A
-   * fresh document is the only reliable revert: the injected script's node
-   * cache detaches on SPA rebuilds, so in-page restore misses visible text
-   * (T54) — the user asked for the automatic reload. A navigation already in
-   * flight IS that fresh document; reloading then would hijack the click.
-   */
-  /**
    * Clear the current origin's JS-reachable data and reload (T52): the reload
    * is the visible confirmation; failures (no guest) settle silently — the
    * next successful navigation re-enables the entry.
@@ -281,6 +275,13 @@ export class BrowserPlusController implements HostObservable<BrowserPlusControll
     if (!this.disposed && !this.store.getSnapshot().frame.loading) this.reload()
   }
 
+  /**
+   * Revert to the pristine original document and switch the flag off. A
+   * fresh document is the only reliable revert: the injected script's node
+   * cache detaches on SPA rebuilds, so in-page restore misses visible text
+   * (T54) — the user asked for the automatic reload. A navigation already in
+   * flight IS that fresh document; reloading then would hijack the click.
+   */
   restoreOriginal(): void {
     // Converge BEFORE any frame interaction (T49 discipline): no later edge
     // may resurrect what the user just reverted.
