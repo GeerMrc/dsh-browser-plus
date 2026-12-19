@@ -337,7 +337,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
         current row — its cleanup flushes a pending draft to the right fields
         before the new object's row mounts (a reused row would leak the draft
         across objects). */}
-    {translate !== undefined && sizeObject === 'mobile' ? <StagedSizeRow title={t('settings.viewport.mobile.title')}
+    {sizeObject === 'mobile' ? <StagedSizeRow title={t('settings.viewport.mobile.title')}
       label={t('settings.viewport.mobile.title')}
       hint={<SaveFeedbackHint feedback={feedback} field="viewport-mobile" t={t} />}
       width={viewportNode?.mobileWidth ?? 390} height={viewportNode?.mobileHeight ?? 844}
@@ -348,7 +348,7 @@ export function BrowserPlusSettingsSection({ t, form, loadModels }: BrowserPlusS
           { op: 'set', path: ['viewport', 'mobileHeight'], value: height },
         ])
       }} /> : null}
-    {translate !== undefined && sizeObject === 'pad' ? <StagedSizeRow title={t('settings.viewport.pad.title')}
+    {sizeObject === 'pad' ? <StagedSizeRow title={t('settings.viewport.pad.title')}
       label={t('settings.viewport.pad.title')}
       hint={<SaveFeedbackHint feedback={feedback} field="viewport-pad" t={t} />}
       width={viewportNode?.padWidth ?? 820} height={viewportNode?.padHeight ?? 1180}

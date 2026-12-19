@@ -748,6 +748,20 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(screen.queryByLabelText('settings.viewport.mobile.title w')).toBeNull()
   })
 
+  it('size rows render even when the served form value carries no translate node (takeover 2026-12-20 B1a)', () => {
+    // The size rows used to gate on `translate !== undefined` — a served value
+    // missing the translate section silently hid the mobile/pad editors even
+    // with an object selected. The rows own their fallbacks (viewportNode?.x
+    // ?? default), so the translate node is irrelevant to them.
+    const form = makeForm({ viewport: viewportDefaults })
+    render(<BrowserPlusSettingsSection {...(sectionProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
+    expandBoth()
+    fireEvent.change(screen.getByLabelText('settings.group.viewport') as HTMLSelectElement, { target: { value: 'mobile' } })
+    expect((screen.getByLabelText('settings.viewport.mobile.title w') as HTMLInputElement).value).toBe('390')
+    fireEvent.change(screen.getByLabelText('settings.group.viewport') as HTMLSelectElement, { target: { value: 'pad' } })
+    expect((screen.getByLabelText('settings.viewport.pad.title w') as HTMLInputElement).value).toBe('820')
+  })
+
   it('collapsing back to 默认 unmounts the row and still commits a pending draft', () => {
     const { form } = renderSection({ viewport: viewportDefaults })
     const object = screen.getByLabelText('settings.group.viewport') as HTMLSelectElement
