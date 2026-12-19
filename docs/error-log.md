@@ -100,3 +100,10 @@
 - **根因**：`.bp-managerPanel` 无显式宽度（shrink-to-fit），行内容固有宽参与面板定宽，`max-width:94%` 只是上限不是约束。R12 的 JS `slice(0,10)` 曾把每行标题的最大内容宽隐性钳在 ~140px（最宽行 ≤460 恰不越界）；R26-3 去截断改纯 CSS ellipsis 只考虑了**渲染态**，漏了**固有尺寸链路**——长 URL 标题完整文本参与 max-content 计算，最长一条直顶 94% 上限撑开面板，body 仍 `min(460px,100%)`=460 → 大空白。jsdom 无布局引擎，红绿钉子（cssText 字符串）测不出几何。
 - **修复**：面板显式 `width:min(460px,94%)`（复用 managerBodyWidth 度量，替代裸 max-width:94%），切断「行内容宽→面板宽」依赖；窄窗行为不变（94% 份额语义保留）；styles.spec R26-8 钉子。同批吸收门6 F-2（box-sizing:border-box 补齐，28px 边框精度）/F-3（基础 managerTool hover 入 hover 媒体块）/F-6（Button mock icon 透传+断言）→ beta.22。
 - **预防**：改弹窗/浮层布局几何时必须同步审**固有尺寸链**（shrink-to-fit 容器吃子项 max-content——任何「参与内容宽」的子项变化都可能改容器宽），不只看渲染态；去 JS 截断/去定宽这类「让内容变长」的改动，先查容器有没有显式宽度兜底；比例类回归优先用户实机截图核对（布局引擎行为单测层不可见）。
+
+## E-15 npm 首发手动发布 E404：死令牌静默致 PUT 404 且无通行密钥弹窗（Session 10 C3，2026-12-20）
+
+- **现象**：v0.1.0 首发在用户交互终端执行 `npm publish --registry https://registry.npmjs.org --access public`，直接 `npm error 404 Not Found - PUT https://registry.npmjs.org/@maricgeer%2fdsh-browser-plus`——**通行密钥（WebAuthn）弹窗从未出现**；同机 npm ≥ 11.7、账号 2FA 为通行密钥形态，条件全部满足。
+- **根因**：`~/.npmrc` 残留一枚**死 authToken**（历史会话遗留），npm 静默优先使用它——registry 对「携带无效/无权限令牌的 PUT」以 404 掩盖（权限掩码行为），既不提示令牌失效也不触发浏览器认证流。同型案例 2026-11-06 已归档（dsh-subagent-model-pin 仓 dont-do「npm 认证与删除」节：同样 E404、同样死令牌根因），但本轮 C3 交付给用户的发布命令**未附目标终端预检**（`npm --version` + `npm whoami`），已归档教训没有被流程强制触发——「有档不用」本身是二阶根因。
+- **修复**：同终端先 `npm login`（浏览器弹 npmjs.com 认证页 → 通行密钥确认，maricgeer 身份回报）→ 立即重发 publish 成功：`+ @maricgeer/dsh-browser-plus@0.1.0`，tarball shasum 与本地 npm pack 逐字节一致（6be18cc0…）。
+- **预防**：**手动发布类交接必须附目标终端预检输出**三件——`npm --version`（≥ 11.7，通行密钥协议前提）、`npm whoami`（回报预期账号或显式提示需登录）、`~/.npmrc` 无残留 authToken（`npm config list` 核对）；**新 scoped 包 PUT 404 的第一怀疑 = 死令牌/外来令牌**，不是名字占用（名字占用在 `npm view` 阶段就会显形）；会话级死令牌用完即清，不留 `~/.npmrc` 全局令牌。

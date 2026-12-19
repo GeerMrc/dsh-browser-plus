@@ -13,8 +13,8 @@
 | M-P2 UX 基础 | 地址栏聚焦/右键菜单/快捷键/设置 section/i18n/样式 parity 基线 | ✅ 2026-10-08（用户冒烟 10 项待确认） |
 | M-P3 翻译可用 | 全文+双语翻译三触发路径 + 目标语言随系统 | ✅ 2026-10-09（用户冒烟 C1-C16+翻译链 9 项移交用户侧） |
 | M-P3.5 翻译增强 | google 批量化提速 + Edge/auto 可达性 + DSH 模型 LLM | ✅ 2026-10-09（Session 04.5；用户冒烟移交） |
-| M-P4 尺寸模式 | free/mobile/pad 三模式 + 可配尺寸 + UA 证据 | ⏳ |
-| M-P5 收口 v0.1.0 | 打包分发双向恢复证据链 + 终验交叉验证 + 沉淀产物 | ⏳ |
+| M-P4 尺寸模式 | free/mobile/pad 三模式 + 可配尺寸 + UA 证据 | ✅ 2026-10-10（Session 05；表行 2026-12-20 补刷——收官事实此前仅在位置块） |
+| M-P5 收口 v0.1.0 | 打包分发双向恢复证据链 + 终验交叉验证 + 沉淀产物 | ✅ 2026-12-20（npm `@maricgeer/dsh-browser-plus@0.1.0` 在架 + shasum 三态一致 + TP 配置 + 闭环验收 ALL GREEN；v0.1.1 workflow 激活版同日推进） |
 
 ## Session 台账（一行一棒）
 
@@ -30,6 +30,7 @@
 | 06.2 | 2026-10-11 | hotfix R9+R10 + 计划轮 R16-R19/R21 + R20 hotfix：R9-R15 书签全链精修 + R16 翻译入口门控/网页语言移除 + R17 原生菜单抑制/clamped 浮层 + R18 apply 期播种 + R19 两入口一致化 + R20 漂移修复 + R21 内容自适应宽/变暗定性/备注上限（plan-017..021 独立审核）（含 cookies 根因分析） | ✅ | docs/sessions/2026-10-11-session-06.2.md（24 commits；beta.4→16；复验移交累计） | 无增减 |
 | 06.2 | 2026-10-11 | hotfix R9：星标点击/管理器 in-pane+图标化/书签栏文件夹/菜单避让/保存提示/更名 + cookies 根因分析 | ✅ | docs/sessions/2026-10-11-session-06.2.md（2 commits；beta.4；复验 4 项+决策 1 项移交） | 无增减 |
 | 07-08 | 2026-12-09→16 | S07：接管轮 R22（宿主 0.2.2-rc.5 断代修复/合规补装）+hotfix R23 管理器比例/R24 面板天花板；S08：适配轮 R25（宿主 0.3.0-rc.1：准入 engines.dsh 双声明/React19/models-remote 双改，host-upgrade 四步闭环+二次审核 2 必改吸收） | ✅（**R23/R24/R25 三轮合并 beta.20 已生产装版**：六门 395/395+沙箱准入放行+接管补丁生效实证+cmp 三态+重启存活；冒烟七场景移交用户） | docs/sessions/2026-12-09-session-07.md + 2026-12-16-session-08.md + docs/takeover/2026-12-09/ + docs/upgrade/2026-12-16-breakage.md | 新增债：F-1 root 拼写期、0.4 线上界收紧；旧挂账 D-2/D-3→M-P5 |
+| 10 | 2026-12-20 | 接管收口轮：全链审核（裁定 0–9）→ B0–B10 整改（六门 422/422 + 沙箱 + 生产装版 + 用户七场景冒烟）→ 建仓 GeerMrc/dsh-browser-plus（CI 双矩阵绿）→ 版本门 → **npm 首发成功** → TP 配置 → v0.1.0 闭环验收 ALL GREEN → v0.1.1 激活批（门6 三小票全清 + smoke.mjs 入库，424/424） | ✅（M-P5 收官；E-15 发布教训归档） | docs/sessions/2026-12-20-session-10.md + docs/takeover/2026-12-20/ + docs/evidence/2026-12-20-takeover/write-off-ledger.md | 🟢−2 大额（D-2 发布链核销、门6 三小票清空）；D-3 转 v0.1.1 起 tag 纪律；新增 v0.2.0 评估项（6 语种 locale） |
 | 09 | 2026-12-16 | 精修轮 R26 书签管理器官方对齐（图标单源 trash 危险语汇/列网格定宽/缩进 12+32 层级修复/InlineEditor 处理 28-R8-13/计数胶囊/footer 平衡/死类清理；双路取证+门0 审核 4 必改吸收） | ✅（**beta.21 当日生产装版**：七项红→绿 410/410+六门+冒烟 18/18+沙箱零警告+cmp 三态+重启稳定；冒烟十项移交用户） | docs/sessions/2026-12-16-session-09.md + docs/evidence/2026-12-16-manager-polish/ | 无新增债 |
 | 06.1 | 2026-10-11 | UX 第三轮：T54 图标交替/T55 语言时机+如实边界/T56 书签树 v2/T57 管理器+显示偏好/T58 设置折叠双卡 | ✅ | docs/sessions/2026-10-11-session-06.1.md（8 commits；阶段 4 F1-F6 闭环；beta.3；复验 5 项移交） | 🟢 观察 3 条 |
 | 06-pre | 2026-10-10 | 扩展轮：T49 焦点释放+beta.1 归档锚点+T50 收藏夹+T51 语言/UA 净化+T52 站点清除+T53 隔离 Agent 档+上游需求单 | ✅ | docs/sessions/2026-10-10-session-06pre.md（10 commits；阶段 4 E1-E5 闭环；beta.1→beta.2；复验 5 项移交） | 🟢 观察 4 条+上游依赖 4 项 |
@@ -43,10 +44,10 @@
 
 ## 当前位置块
 
-- **当前 session**: 09（精修轮 R26 + E-14 热修收官：用户反馈「视觉粗糙」→ 双路取证 → 门0 审核 4 必改吸收 → 七项 TDD（图标单源/列网格/层级/行节奏/占位符/胶囊/footer/死类）→ 六门 410/410 → beta.21 装版 → 用户报障「右侧大片空白」→ **E-14 根因**〔面板无显式宽，R26-3 去 JS 截断后长标题固有宽直顶 94% 上限〕→ **R26-8 热修**（面板显式 width:min(460px,94%)）+ 门6 审核 PASS-WITH-FINDINGS（F-2 box-sizing/F-3 hover 媒体块/F-6 mock icon 三项当场吸收；F-1 冒烟脚本入库/F-4 bar 同型截断/F-8 可访问名挂账）→ 六门 **413/413**+沙箱准入零警告 → **beta.22 待生产装版**（用户退出应用闸口）。前棒 S07-08 ✅ beta.20→21）
-- **所处里程碑**: M-P5 收口 v0.1.0（下一棒；M-P4 已于 2026-10-10 收官；R25/R26 为 M-P5 前置的宿主对齐+视觉对齐完成）
+- **当前 session**: 10（接管收口轮收官：M-P5 ✅——v0.1.0 npm 在架 + 闭环验收 ALL GREEN + TP 就绪；v0.1.1 激活批已落码（F-4'/F-8'/F-1' 三小票 + 424/424 + 治理收口），待版本门→用户终审→tag/push→workflow 三验）
+- **所处里程碑**: M-P5 ✅（2026-12-20）；后续为版本迭代维护期（v0.1.1 workflow 激活为当前发布动作）
 - **上一棒**: Session 09（beta.22）— 记录：docs/sessions/2026-12-16-session-09.md；取证：docs/evidence/2026-12-16-manager-polish/（00-05）
-- **下一棒**: Session 10 执行中（2026-12-20 接管审核轮：裁定 0–9 落档 → B0–B7 整改完成 → 剩 B9 终态门/B10 真机验收/C 建仓首发 v0.1.0；正本 docs/takeover/2026-12-20/）
+- **下一棒**: v0.1.1 发布三验（npm view 0.1.1 / shasum / GitHub Release）→ v0.2.0 规划（候选：6 语种 locale 扩展、翻译缓存去重、双语折叠交互 v2）
 - **上游审计结论（2026-12-20 A4）**: 0.3.0-rc.1→rc.4 全消费面（11 宿主包 + Electron 桥 + Menu anchorPoint）**零漂移**（唯一 src diff 为 ui-settings 一处注释）；按「同线审计+按需升级」裁定零命中 → devDeps/dependencies 锚维持 rc.1，engines 区间不动；0.4 线出现时按 E-13 收紧上界。
-- **活跃债务**: 🔴×0 🟡×0 🟢×2+1 条件清偿（L-1/L-7 活跃；L-3 代码清偿、证据随 05 复验采集销账）+ 挂账 7 项（F-1 root 拼写期、0.4 线上界收紧、D-2 发布链〔B7 已补装 workflows/preflight，建仓推送后核销〕、D-3 tag 对齐→M-P5 版本门；门6 小票池 F-1'/F-4'/F-8'）—— 正本：docs/progress/progress-P3.5.md + docs/takeover/2026-12-09/ruling-record.md + docs/takeover/2026-12-20/ruling-record.md
-- **更新时间**: 2026-12-20（接管审核轮 B0–B7：整改提交链 10 笔；六门 422/422；改名 @maricgeer scope；详情页/发布链落位）
+- **活跃债务**: 🔴×0 🟡×0 🟢×2+1 条件清偿（L-1/L-7 活跃；L-3 代码清偿、证据随 05 复验采集销账）+ 挂账 3 项（F-1 root 拼写期、0.4 线上界收紧、D-3→v0.1.1 起 tag 纪律）+ v0.2.0 评估项（6 语种 locale）—— 正本：docs/progress/progress-P3.5.md + docs/takeover/2026-12-09/ruling-record.md + docs/takeover/2026-12-20/ruling-record.md；**D-2 已核销**（CI+release workflow+TP+npm 全通）
+- **更新时间**: 2026-12-20（Session 10 收官：v0.1.0 首发闭环 + v0.1.1 激活批；E-15 归档；M-P4 表行补刷）

@@ -36,8 +36,20 @@
 - 历史	tag v0.1.0-beta.1 保留本地**永不推送**（裁定 6）；仓根 48 个历史 tgz 清理；六门计数口径统一为 vitest 实跑（422）
 
 **诚实标注**
-- B10b desktop 生产装版 + GUI 冒烟为用户闸口项（退出应用），随 v0.1.0 装版执行——本条目落笔时尚未执行，装版后于本条目补记
 - README zh-only（en 面由双语卡承载，有意）；`dsh.client.inject` 含未消费 ui-session（历史有据，挂账问询）；`remote.models` as 转型无编译保护（官方消费先例同型）
+
+**补记（2026-12-20 同日，发布链全闭环）**
+- B10b desktop 生产装版（用户闸口）：用户退出应用 → registry 通道 `plugin add @maricgeer/dsh-browser-plus`（0.1.0）→ **cmp 三态逐字节**（源码 lib == tarball == 安装副本，shasum 6be18cc0cf68459aa4ceda6d5eaf1c839663dd74）→ 插件页详情卡渲染（非 README 回退）→ 用户七场景 GUI 冒烟**全部通过**（含禁用插件→官方 browser tab 恢复的对称验证，ADR-001 裁定 2 补证闭环）
+- C3 手动首发：首试 E404（死 authToken 静默，通行密钥弹窗未出）→ 同终端 `npm login` 后重发成功；教训四要素落 error-log **E-15**（交接必须附目标终端预检三件：npm --version ≥ 11.7 / npm whoami / ~/.npmrc 无残留令牌）
+- C4 Trusted Publisher 配置（用户网页）：七字段核验（Publisher=GitHub Actions / GeerMrc/dsh-browser-plus / release.yml / Environment 空 / ☑ Allow npm publish / ☐ dist-tag）；2 天窗起算
+- v0.1.0 闭环验收 ALL GREEN：`npm view` 元数据（repository/dist/tag latest）/ tarball URL 200 / registry 通道干净沙箱重装 / 远端 CI 双矩阵绿
+- **D-2 核销**（发布链全通：CI + release workflow + TP + npm 0.1.0 在架）；**D-3 转 v0.1.1 起**（tag 纪律自首个 workflow 发布生效，v0.1.0 手动首发无 tag 为设计内）
+
+---
+
+## v0.1.1 — 2026-12-20
+
+收尾打磨版（首个 workflow 自动发布，激活 Trusted Publisher 链）。门6 小票池三票全清：F-4' 书签栏标签去 JS 10 字截断改 CSS 单一截断点（`.bp-bookmarkBar` 补 `overflow-x:auto`，E-14 固有宽教训施于 bar；`bookmarkShortLabel`→`bookmarkBarLabel` 全量返回、两处内联文件夹截断改 `{child.title}`）；F-8' 管理器行级「+」钮可访问名改 `bookmark.newSubfolder`（与 footer 顶层「新建文件夹」语义区分，读屏不再双同名）；F-1' `scripts/smoke.mjs` 入库（B10a 沙箱验收流程化：pack → 隔离 DSH_HOME → 绝对路径 add → dump 组合断言 → remove → 组合/清单/node_modules 三查零残留；`pnpm smoke` 一键，本地专用不进 CI）。测试 422→**424**（过期截断断言改全文本期望 + bar 滚动钉子）。发布面：先推 main 后推 tag v0.1.1 → release.yml（preflight → tarball 白名单 → OIDC publish）→ 发布三验。附：6 语种 locale 扩展评估挂 v0.2.0（当前 zh/en 双语面完整）。
 
 ---
 
