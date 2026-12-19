@@ -2,6 +2,42 @@
 
 > 格式：CalVer 纯日期，反向时间序，最新在上。条目分段：新增 / 清偿 / 治理 / 诚实标注（遗留项）/ 跟踪（观察期）。
 > 诚实标注原则：宁可暴露遗留也不粉饰；🟢 延后项在此显式声明。
+> 发布锚点：自 v0.1.0 起每个发布版附「## vX.Y.Z — 日期」版本式头（四方一致锚点；日常条目保持 CalVer）。
+
+---
+
+## v0.1.0 — 2026-12-20
+
+首个公开发布（npm `@maricgeer/dsh-browser-plus`，手动占位首发通道）。能力面 = 历次 CalVer 条目全量：接管式浏览器（地址消毒/导航/隔离 Agent 档）、网页翻译（全文/双语/LLM/auto 可达性路由 + tuning 调优节）、尺寸模式（free/mobile/pad + 自定义）、书签系统（栏/管理器/右键）、设置节（即写即存）。发布面：双语插件详情卡 + locale、CI/OIDC release 链、engines.dsh `>=0.3.0-rc.1 <0.4.0`。装版：`dsh plugin --profile desktop add @maricgeer/dsh-browser-plus`。插件版本阶梯独立导出，非宿主版本同步。
+
+---
+
+## 2026-12-20 — Session 10 接管审核轮（beta.22 → v0.1.0 [审核+整改+发布链标准化]；独立交叉验证 + 裁定 0–9 + 整改终态门四步全过）
+
+**背景**：用户令接管审核（规范符合性/设置页/代码质量/上游兼容/发布标准化五面）。程序：机械初筛 + 双独立深审（仓盘点 37 取证 / 源码逐文件 119 取证）+ 断代面独立审计 + 差距报告独立交叉验证（小修回填）→ 裁定 0–9 → 整改。档案：docs/takeover/2026-12-20/（project-profile / takeover-report / ruling-record / dev-plan）+ docs/evidence/2026-12-20-takeover/write-off-ledger.md。
+
+**P0 裁定（0 号）**：npm 裸名 `dsh-browser-plus` 已被第三方 particlelight（0.5.x CDP 线，独立撞名）占用 → 发布名迁 **@maricgeer scope**（验空可用）；ADR-004 修订「包名腿分离」：patch insert `name` 与模块工厂注册 id 随包名，行 id/设置 ns/wire 契约零迁移（manifest.spec 钉死）。
+
+**清偿**
+- B1 三缺陷（TDD 红→绿）：设置尺寸行错渲染门（translate 节误门，缺节即静默隐藏）；三处设置订阅泄漏（effect 化 + 卸载断言）；translate 远程挂载竞态 + rejection 吞错（存活守卫 + warn 落面）
+- B2 死代码：死旋钮 autoTranslateOnLoad、沙箱死接缝、isolated 冗余第 8 参（真通道=request 展开）、bp-debug-menu 生产后门、BarDrop 估计几何收敛 browserPlusMetrics；devDeps 14 项「零引用」实为 12 项宿主包未声明导入的供给声明（裁定 5 修正 14→2，仅删 mdast-util-math/micromark-extension-math）——教训：删 devDeps 前必须扫 node_modules/@deepseek-ai/*/lib 转导导入
+- B3 文案对账：locale 六处「后续版本」过期文案（zh3+en3）、README 兼容段（0.2.2-rc.5→engines 区间）/用例数/patch 行为描述、definition.ts priority 误导注释、lint.mjs 注释收窄
+- B4 结构：provider 五元联合单源化（TranslateProviderSetting + satisfies 编译期防漂移，客户端 type-only 导入不破边界）、孤儿 JSDoc×4 归位、EDGE/LLM 并发具名、aria 语义键（死键 settings.group.viewport 删除——i18n 门先红捕获）、entry 补契约 `name` 导出
+
+**新增**
+- B5 可达性 tunables 入 Config（裁定 4-B）：`tuning` 节五键（probeTimeoutMs/probeCacheMs/google/edge/llmConcurrency，volatile + 区间守卫）；DEFAULT_TRANSLATE_TUNING 单源；apply 防御式读取（volatile get-ref 与裸数双形态）；README 配置速览
+- B6 插件详情页四件套：docs/plugin-page.{zh,en}.md（19 行卡结构）+ locale/{zh,en}.json（meta 三键）；files+exports(locale) 联动；manifest.spec 三断言（白名单/exports/解析+无 BOM+指针可达）
+- B7 发布链：repository/bugs/homepage（GeerMrc/dsh-browser-plus）；.github/workflows/ci.yml（node 22/24 矩阵跑本仓六门 + 密钥模式扫描 + 发布预演）与 release.yml（preflight --ci 前置 + tarball 白名单 + OIDC publish，npm@11）；release-preflight/scan-secrets 入仓；ADR-012（设置页两处有意偏离，裁定 7）；.gitignore 补 dist-artifacts/.env
+
+**治理**
+- 上游审计（A4）：0.3.0-rc.1→rc.4 全消费面**零漂移**（11 宿主包 + Electron 桥 + anchorPoint；唯一 src diff 为一处注释）→ 按裁定「命中才升」零命中不升锚，结论落档 STATUS
+- 整改终态门四步：legacy-diagnose **exit 0**（原 P1×2/P2×1 全清，review 项三态核销台账在档）；补装验证全绿（release-preflight --tarball PASS）；typecheck→build→test **422/422**；工作树净 + lockfile 同步
+- B10a 沙箱冒烟（隔离 DSH_HOME）：scoped tarball 绝对路径装版（相对路径=内层 pnpm CWD 假设坑，落档）；bundles 含 @maricgeer/dsh-browser-plus、**零 skippedBundles**（准入过）；dump 三腿可见；`ui-sidebar-browser not found` = headless 树语境产物（官方行在 desktop 树，B10b 定性）；泄漏三查净（家目录 profiles 零差异）
+- 历史	tag v0.1.0-beta.1 保留本地**永不推送**（裁定 6）；仓根 48 个历史 tgz 清理；六门计数口径统一为 vitest 实跑（422）
+
+**诚实标注**
+- B10b desktop 生产装版 + GUI 冒烟为用户闸口项（退出应用），随 v0.1.0 装版执行——本条目落笔时尚未执行，装版后于本条目补记
+- README zh-only（en 面由双语卡承载，有意）；`dsh.client.inject` 含未消费 ui-session（历史有据，挂账问询）；`remote.models` as 转型无编译保护（官方消费先例同型）
 
 ---
 
