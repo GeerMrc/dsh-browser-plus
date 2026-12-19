@@ -8,6 +8,7 @@ import {
   Button,
   IconChevronLeftOutlineRegular,
   IconChevronRightOutlineRegular,
+  IconFolderCloseRegular,
   IconGlobeOutlineRegular,
   IconLinkOutlineRegular,
   IconRefreshOutlineRegular, Menu, Tooltip,
@@ -25,7 +26,7 @@ import type { BrowserPlusKey } from '../locales.ts'
 import { openExternalWindow } from './external.ts'
 import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
-import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled, IconFolder } from './device-icons.tsx'
+import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled } from './device-icons.tsx'
 import { bookmarkPathOf, containsUrl, flattenBookmarks, flattenFolders, type BrowserPlusBookmarkNode } from '../bookmarks.ts'
 import { bookmarkDisplayStore } from '../bookmark-display.ts'
 import { translateEnabledStore } from '../translate-enabled.ts'
@@ -448,7 +449,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
               onClick={(event) => {
                 setBarFolderId(barFolderId === child.id ? undefined : child.id)
                 setBarFolderRect(event.currentTarget.getBoundingClientRect())
-              }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
+              }}><IconFolderCloseRegular size={14} /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
       </div> : null}
       {(barFolderId !== undefined && barFolderRect !== undefined) || bookmarkFlyoutPoint !== undefined ? (() => {
         // plan-020 T64: one row renderer + one clamp serve every flyout
@@ -487,7 +488,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                   onClick={(event) => {
                     setBarFolderId(barFolderId === child.id ? undefined : child.id)
                     setBarFolderRect(event.currentTarget.getBoundingClientRect())
-                  }}><IconFolder /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)
+                  }}><IconFolderCloseRegular size={14} /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)
           return <BarDropPanel spec={{ kind: 'below', x: bookmarkFlyoutPoint.x, y: bookmarkFlyoutPoint.y }} rowCount={Math.max(children.length, 1)}>{rows}</BarDropPanel>
         })()
         // Rendered AFTER the flyout: at the same z-index the cascade stacks above.

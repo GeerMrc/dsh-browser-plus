@@ -8,7 +8,8 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 // The npm ui-primitives build targets bundlers (bare imports + css modules);
 // mock the consumed faces for node-resolved component specs.
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
-  Button: (props: { children?: unknown }) => props.children,
+  Button: (props: { children?: unknown; icon?: unknown; className?: string; onClick?: () => void }) =>
+    <button type="button" className={props.className} onClick={props.onClick}>{props.icon as ReactNode}{props.children as ReactNode}</button>,
   Tooltip: (props: { children?: unknown; label?: unknown; shortcutKeys?: readonly string[]; maxWidth?: number }) => (
     <span data-tooltip-wrapper="" data-tooltip-label={typeof props.label === 'string' ? props.label : undefined} data-tooltip-shortcut={props.shortcutKeys === undefined ? undefined : props.shortcutKeys.join('')} data-tooltip-maxwidth={props.maxWidth === undefined ? undefined : String(props.maxWidth)}>{props.children as ReactNode}</span>
   ),
@@ -26,6 +27,10 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   IconRightUpOutlineRegular: () => null,
   IconGlobeOutlineRegular: () => null,
   IconCompactOutlineRegular: () => null,
+  IconCloseOutlineRegular: () => null,
+  IconFolderCloseRegular: () => null,
+  IconPlusOutlineRegular: () => <i data-plus-icon="" />,
+  IconTrashOutlineRegular: () => null,
   Input: (props: { value?: string; 'aria-label'?: string; placeholder?: string; className?: string; disabled?: boolean; maxLength?: number; onChange?: (event: { currentTarget: { value: string } }) => void; onBlur?: () => void }) =>
     <input aria-label={props['aria-label']} placeholder={props.placeholder} className={props.className} value={props.value ?? ''} disabled={props.disabled} maxLength={props.maxLength}
       onChange={(event) => { props.onChange?.({ currentTarget: { value: event.currentTarget.value } }) }} onBlur={props.onBlur} />,
@@ -674,7 +679,7 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarks' }))
     // root structure: a FOLDER row (bar-parity), not a flattened descendant
     const folder = screen.getByRole('menuitem', { name: 'f-ai' })
-    expect(folder.textContent?.trim()).toBe('AI-HF') // IconFolder leaves a leading space
+    expect(folder.textContent?.trim()).toBe('AI-HF') // the folder glyph leaves a leading space
     expect(folder.getAttribute('aria-haspopup')).toBe('menu')
     expect(screen.queryByRole('menuitem', { name: 'bm_deep' })).toBeNull()
     fireEvent.click(folder)
@@ -904,6 +909,8 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     expect(title?.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['B Site', 'https://b.example/'].join('\n')) // R15 one field per line
     expect(screen.getByLabelText('bookmark.note')).not.toBeNull()
     expect(screen.getByLabelText('bookmark.moveTo')).not.toBeNull()
+    // R26-1: row delete tools render with the official danger treatment
+    expect(document.querySelectorAll('button.bp-managerToolDanger').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'bookmark.manager.done' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     const note = screen.queryByLabelText('bookmark.note') as HTMLInputElement
@@ -1099,8 +1106,88 @@ describe('R11 polish: bar short labels, star-picker scrim, manager input cap', (
   })
 })
 
-describe('R12: manager title cap + no horizontal overflow', () => {
-  it('bookmark titles cap at 10 chars with ellipsis; the hover carries the full URL', () => {
+describe('R26-2: manager column grid + folder hierarchy', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const openWithTree = (children: readonly unknown[]) => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: children as never } }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
+    return made
+  }
+
+  it('folder rows lead with the folder glyph, keep + AFTER the wide name, and end in the same tool cluster as bookmark rows', () => {
+    openWithTree([
+      { id: 'f1', kind: 'folder', title: 'GitHub', children: [{ id: 'b1', kind: 'bookmark', title: 'B Site', url: 'https://b.example/' }] },
+      { id: 'b0', kind: 'bookmark', title: 'Top', url: 'https://t.example/' },
+    ])
+    const folderRow = document.querySelector('.bp-managerFolder') as HTMLElement
+    expect(folderRow.style.paddingLeft).toBe('12px') // base 12: depth-0 rows align with the 12px head/foot padding
+    expect(folderRow.firstElementChild?.className).toContain('bp-managerFolderIcon') // glyph leads, not a tool button
+    const name = folderRow.querySelector('.bp-managerFolderName') as HTMLElement
+    expect(name.className).toContain('bp-managerInput') // compound: keeps the input chrome, adds the wide column
+    // + moved behind the name so the name's leading stays glyph(16)+gap(8)=24px
+    const plus = folderRow.querySelector('button[aria-label="bookmark.newFolder"]') as HTMLElement
+    expect(name.compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    // both row types END with the danger trash tool: the delete column is shared
+    const last = folderRow.lastElementChild as HTMLElement
+    expect(last.getAttribute('aria-label')).toBe('bookmark.delete')
+    expect(last.className).toContain('bp-managerToolDanger')
+    const bookmarkRow = document.querySelector('.bp-managerRow:not(.bp-managerFolder)') as HTMLElement
+    expect((bookmarkRow.lastElementChild as HTMLElement).getAttribute('aria-label')).toBe('bookmark.delete')
+  })
+
+  it('child rows indent strictly past the parent name start (12+32 arithmetic)', () => {
+    openWithTree([
+      { id: 'f1', kind: 'folder', title: 'GitHub', children: [
+        { id: 'b1', kind: 'bookmark', title: 'B Site', url: 'https://b.example/' },
+        { id: 'f2', kind: 'folder', title: 'Nested', children: [{ id: 'b2', kind: 'bookmark', title: 'Deep', url: 'https://d.example/' }] },
+      ] },
+    ])
+    const rows = [...document.querySelectorAll('.bp-managerRow')] as HTMLElement[]
+    const padOf = (row: HTMLElement): number => Number.parseInt(row.style.paddingLeft, 10)
+    // document order f1(12), b1(44), f2(44), b2(76): depth 0 = 12, depth 1 = 44,
+    // depth 2 = 76 — every child +32, strictly past the parent name start
+    expect(rows.map(padOf).join(',')).toBe('12,44,44,76')
+  })
+})
+
+describe('R26-6: manager footer balance', () => {
+  const PAGE = { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }
+  const openIt = () => {
+    const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+    const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [{ id: 'f1', kind: 'folder' as const, title: 'Work', children: [] }] } }
+    ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
+    const listeners: Array<(point: { x: number; y: number }) => void> = []
+    ;(made.props.onContextMenu as ReturnType<typeof vi.fn>).mockImplementation(
+      (_tabId: string, listener: (point: { x: number; y: number }) => void) => { listeners.push(listener); return () => {} })
+    render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+    act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
+    return made
+  }
+
+  it('both footer ends are labeled outline buttons (no bare icon tool); clear wears the danger override', () => {
+    const made = openIt()
+    const foot = document.querySelector('.bp-managerFoot') as HTMLElement
+    expect(foot.querySelector('.bp-managerTool')).toBeNull() // the 24px bare icon is gone
+    const buttons = [...foot.querySelectorAll('button')] as HTMLElement[]
+    expect(buttons[0].textContent).toBe('bookmark.newFolder') // left: labeled create (DirectoryBrowser pattern)
+    expect(buttons[0].querySelector('[data-plus-icon]')).not.toBeNull() // gate6 F-6: the Button icon prop renders
+    expect(buttons[buttons.length - 1].className).toContain('bp-managerDanger') // right: destructive override
+    fireEvent.click(buttons[0])
+    const face = (made.props as unknown as { bookmarks: { createFolder: ReturnType<typeof vi.fn> } }).bookmarks
+    expect(face.createFolder).toHaveBeenCalledWith('root', 'bookmark.newFolder')
+  })
+})
+
+describe('R12/R26-3: manager title truncation + no horizontal overflow', () => {
+  it('bookmark titles keep their full text; CSS ellipsis caps the visual width and hover carries the full URL', () => {
     const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: { kind: 'https' as const, url: 'https://a.example/', title: 'A Example' }, address: 'observed' as const, loading: false } })
     const snapshot = { root: { id: 'root', kind: 'folder' as const, title: '', children: [{ id: 'b1', kind: 'bookmark' as const, title: 'AVeryLongPageTitle', url: 'https://long.example/x' }] } }
     ;(made.props as unknown as { bookmarks: { getSnapshot: () => { root: unknown } } }).bookmarks = { ...makeBookmarksFace([]), getSnapshot: () => snapshot }
@@ -1111,7 +1198,10 @@ describe('R12: manager title cap + no horizontal overflow', () => {
     act(() => { for (const listener of listeners) listener({ x: 5, y: 5 }) })
     fireEvent.click(screen.getByRole('menuitem', { name: 'bookmarkManager' }))
     const title = document.querySelector('.bp-managerTitle') as HTMLElement
-    expect(title.textContent).toBe(`${'AVeryLongPageTitle'.slice(0, 10)}…`) // 10 chars + ellipsis
+    // R26-3: the JS slice(0,10) pre-truncation is gone — mixed-width titles
+    // truncated at different pixel lengths; the flex:1 span's CSS ellipsis is
+    // the single truncation point now.
+    expect(title.textContent).toBe('AVeryLongPageTitle')
     expect(title.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['AVeryLongPageTitle', 'https://long.example/x'].join('\n')) // R15 one field per line
     expect(title.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
     // R13-2: the note input renders BEFORE the title (note leads the row)

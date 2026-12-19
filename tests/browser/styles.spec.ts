@@ -48,6 +48,8 @@ describe('T25 style-parity token whitelist', () => {
     '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2',
     '--dsw-alias-border-l2', '--dsw-alias-border-l3',
     '--dsw-alias-interactive-bg-hover',
+    // manager danger tools (R26-1: official PluginManagerPage deleteButton wash)
+    '--dsw-alias-interactive-bg-hover-danger',
     '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-label-quaternary',
     '--dsw-alias-scrollbar-bg-l2', '--dsw-alias-scrollbar-hover-l2',
     '--dsw-alias-state-business-primary', '--dsw-alias-state-error-primary', '--dsw-alias-state-warn-primary', '--dsw-alias-state-success-primary', '--dsw-alias-border-l4',
@@ -115,10 +117,8 @@ describe('R22-4 metric constants layer (single source for style + placement math
       toolSize: 28,
       managerBodyWidth: 460,
       managerNoteInputWidth: 96,
-      managerLabelWidth: 170,
       managerRowHeight: 34,
       managerToolSize: 24,
-      managerUrlMinWidth: 80,
       managerSelectMaxWidth: 132,
       managerGroupGap: 8,
       managerPanelMaxHeightPct: 78,
@@ -129,8 +129,8 @@ describe('R22-4 metric constants layer (single source for style + placement math
       barDropPanelPad: 8,
       bookmarkBarItemMinWidth: 32,
       bookmarkBarItemMaxWidth: 180,
-      managerIndentBase: 16,
-      managerIndentStep: 20,
+      managerIndentBase: 12,
+      managerIndentStep: 32,
     })
   })
 
@@ -139,7 +139,6 @@ describe('R22-4 metric constants layer (single source for style + placement math
     expect(browserPlusCssText).toContain(`min-width:${browserPlusMetrics.barDropMinWidth}px`)
     expect(browserPlusCssText).toContain(`max-width:${browserPlusMetrics.barDropMaxWidth}px`)
     expect(browserPlusCssText).toContain(`width:${browserPlusMetrics.managerNoteInputWidth}px`)
-    expect(browserPlusCssText).toContain(`width:${browserPlusMetrics.managerLabelWidth}px`)
     expect(browserPlusCssText).toContain(`min-height:${browserPlusMetrics.managerRowHeight}px`)
     expect(browserPlusCssText).toContain(`max-width:${browserPlusMetrics.bookmarkBarItemMaxWidth}px;min-width:${browserPlusMetrics.bookmarkBarItemMinWidth}px`)
   })
@@ -151,7 +150,7 @@ describe('R22-4 metric constants layer (single source for style + placement math
     // settings-page width (240) for its short group names.
     expect(browserPlusCssText).toContain('.bp-managerPanel{display:flex;flex-direction:column;')
     expect(browserPlusCssText).toContain(`.bp-managerRow.bp-managerFolder{margin-top:${browserPlusMetrics.managerGroupGap}px}`)
-    expect(browserPlusCssText).toContain(`.bp-managerRow .bp-settingSelect{max-width:${browserPlusMetrics.managerSelectMaxWidth}px}`)
+    expect(browserPlusCssText).toContain(`.bp-managerRow .bp-settingSelect{width:${browserPlusMetrics.managerSelectMaxWidth}px;flex:none}`)
     expect(browserPlusCssText).not.toContain('.bp-managerRow + .bp-managerRow{border-top')
   })
 
@@ -162,5 +161,116 @@ describe('R22-4 metric constants layer (single source for style + placement math
     // beyond ~12 visible rows the body scrolls.
     expect(browserPlusCssText).toContain(`max-height:min(${browserPlusMetrics.managerPanelMaxHeightPct}%, ${browserPlusMetrics.managerPanelMaxHeightPx}px)`)
     expect(browserPlusMetrics.managerPanelMaxHeightPx).toBe(560)
+  })
+})
+
+describe('R26: manager official-parity polish (icon source + danger tools)', () => {
+  it('R26-1: the head close tool shares the standard hover fill — no special-case disable', () => {
+    // Beta.20 disabled the head x hover background while row tools kept
+    // theirs; the official Modal close (Modal.module.css:102-121) hovers like
+    // every icon button, so the special-case rule is gone.
+    expect(browserPlusCssText).not.toContain('.bp-managerHead .bp-managerTool:hover')
+  })
+
+  it('R26-1: row delete tools carry the official danger treatment (PluginManagerPage deleteButton pattern)', () => {
+    // color: error-primary at rest; hover/:active wash in
+    // interactive-bg-hover-danger with the official non-danger fallback.
+    expect(browserPlusCssText).toContain('.bp-managerTool.bp-managerToolDanger{color:var(--dsw-alias-state-error-primary)}')
+    expect(browserPlusCssText).toContain('.bp-managerTool.bp-managerToolDanger:active{background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-interactive-bg-hover))}')
+    expect(browserPlusCssText).toContain('@media (hover: hover){.bp-managerTool.bp-managerToolDanger:hover{color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-interactive-bg-hover))}}')
+  })
+
+  it('R26-2: the moveTo select is a fixed grid column, not a content-fit floater', () => {
+    // width:auto sized the select per group name (68-132px), so its left edge
+    // and the flex:1 title's right edge wandered row by row. A fixed width
+    // restores one shared column line (R23's cap-only rule superseded).
+    expect(browserPlusCssText).toContain(`.bp-managerRow .bp-settingSelect{width:${browserPlusMetrics.managerSelectMaxWidth}px;flex:none}`)
+  })
+
+  it('R26-2: folder rows get a wide name column and a tertiary folder glyph (FileTree differentiation)', () => {
+    // The folder name rides flex:1 so the trailing tool cluster (+, trash)
+    // right-aligns with bookmark rows' trash; the leading 16px glyph in
+    // label-tertiary is the official folder/file differentiation signal
+    // (FileTree.module.css:72-81 — icon type + color, no weight change).
+    expect(browserPlusCssText).toContain('.bp-managerFolderIcon{flex:none;display:inline-flex;color:var(--dsw-alias-label-tertiary)}')
+    expect(browserPlusCssText).toContain('.bp-managerInput.bp-managerFolderName{flex:1 1 auto;min-width:0;width:auto}')
+  })
+
+  it('R26-2: indent step exceeds the folder leading, so children sit strictly right of the parent name', () => {
+    // Leading = glyph 16 + gap 8 = 24px; step 32 keeps every child's first
+    // element 8px right of the parent's name start (depth 0/1/2 name starts
+    // 36/68/100 vs child starts 44/76/108). Base 12 aligns depth-0 rows with
+    // the head/foot 12px padding; row right padding matches (12px).
+    expect(browserPlusMetrics.managerIndentBase).toBe(12)
+    expect(browserPlusMetrics.managerIndentStep).toBe(32)
+    expect(browserPlusMetrics.managerIndentStep).toBeGreaterThanOrEqual(24 + 8)
+    expect(browserPlusCssText).toContain(`.bp-managerRow{display:flex;align-items:center;gap:8px;min-height:${browserPlusMetrics.managerRowHeight}px;padding:3px 12px}`)
+  })
+
+  it('R26-3: manager inputs ride the official InlineEditor treatment (28px/R8/13px/bg-base)', () => {
+    // The Input primitive has no sm variant; scoped overrides replicate the
+    // official inline-edit primitive (InlineEditor.module.css:1-19 — the
+    // component itself cannot host StagedText: no placeholder/maxLength
+    // passthrough, autoFocus, textarea). Focus ink stays the primitive's
+    // state-business-primary. 34px row = 28px input + 2x3px breathing, the
+    // official menu-row rhythm.
+    expect(browserPlusCssText).toContain('.bp-managerRow .bp-managerInput{box-sizing:border-box;height:28px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base)}')
+    expect(browserPlusCssText).toContain('.bp-managerInput input{font:var(--dsw-font-xs-13)}')
+  })
+
+  it('R26-3: row hover is the interactive wash (not bg-layer-1, which melted into the input chrome)', () => {
+    expect(browserPlusCssText).toContain('@media (hover: hover){.bp-managerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}}')
+    expect(browserPlusCssText).not.toContain('.bp-managerRow:hover{background:var(--dsw-alias-bg-layer-1)}')
+  })
+
+  it('R26-3: the empty state carries the row font (was inheriting the host body default)', () => {
+    expect(browserPlusCssText).toContain('.bp-managerEmpty{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary)}')
+  })
+
+  it('R26-4: placeholder ink is pinned to the official form token in plugin scope', () => {
+    // Same value the Input primitive applies (Input.module.css:36-38); the
+    // plugin-scoped rule keeps manager placeholders on label-tertiary even if
+    // the primitive's own styling drifts.
+    expect(browserPlusCssText).toContain('.bp-managerInput input::placeholder{color:var(--dsw-alias-label-tertiary)}')
+  })
+
+  it('R26-5: the head count is the official session badge (SessionPanel badgeTotal, verbatim)', () => {
+    // Full C4 transcription: 16px pill, tabular 11/500, interactive wash fill,
+    // label-secondary ink — the bare gray "16" fragment becomes a badge.
+    expect(browserPlusCssText).toContain('.bp-managerCount{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:16px;height:16px;padding:0 5px;border-radius:999px;corner-shape:round;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;line-height:16px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);flex:none}')
+  })
+
+  it('R26-6: the clear action wears the official consumer danger override (PluginManagerPage .danger, verbatim)', () => {
+    // No danger Button variant exists; the official pattern rebinds the two
+    // CSS variables — red ink in a 30% red frame, hover flips to an 8% red wash.
+    expect(browserPlusCssText).toContain('.bp-managerDanger{color:var(--dsw-alias-state-error-primary);--dsh-button-outline-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent);--dsw-alias-interactive-bg-hover:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}')
+  })
+
+  it('R26-7: the R13-era dead classes are gone (no tsx consumer since the R13-2 note-first rework)', () => {
+    expect(browserPlusCssText).not.toContain('.bp-managerLabel{')
+    expect(browserPlusCssText).not.toContain('.bp-managerUrl{')
+    expect(browserPlusCssText).not.toContain('.bp-managerFolder{flex:none}')
+  })
+
+  it('R26-8: the panel carries an explicit width, so row max-content can never stretch the dialog (E-14)', () => {
+    // Removing the JS title slice let full titles feed the panel's
+    // shrink-to-fit sizing: one long URL title stretched the dialog to its
+    // 94% cap while the body stayed pinned at 460px — a ~65% blank right
+    // half. An explicit width severs the intrinsic chain; the 94% share
+    // keeps narrow-pane behavior identical to the old max-width.
+    const rule = browserPlusCssText.slice(browserPlusCssText.indexOf('.bp-managerPanel{'))
+    expect(rule.slice(0, rule.indexOf('}') + 1)).toContain(`width:min(${browserPlusMetrics.managerBodyWidth}px,94%)`)
+  })
+
+  it('R26-8 (gate6 F-2): the 28px inline-edit override declares border-box like its official source', () => {
+    // InlineEditor.module.css ships box-sizing:border-box; without it the
+    // 0.5px hairlines render the 28px box as 29px and the 34=28+2x3 row
+    // arithmetic drifts by 1px.
+    expect(browserPlusCssText).toContain('.bp-managerRow .bp-managerInput{box-sizing:border-box;height:28px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base)}')
+  })
+
+  it('R26-8 (gate6 F-3): the base manager tool hover joins the hover-capable media block (web-styling L27)', () => {
+    expect(browserPlusCssText).toContain('@media (hover: hover){.bp-managerTool:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}}')
+    expect(browserPlusCssText).not.toContain('}.bp-managerTool:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}')
   })
 })
