@@ -32,12 +32,14 @@ export type BrowserPlusSettingsInjected = {
  * no shell overlay seat.
  * @param ctx - client context with lazily-injected configForms.
  * @param t - browserPlus translate face.
- * @param onForm - receives the namespace form at apply time (the configForms
- * injection, before any settings page opens) so callers seed live settings
- * immediately; the subscription carries the pending→ready transition.
+ * @param onForm - receives the namespace form and the configForms injection
+ * scope at apply time (the configForms injection, before any settings page
+ * opens) so callers seed live settings immediately; the subscription carries
+ * the pending→ready transition. Subscription lifetimes riding `scope.effect`
+ * are torn down with the scope (takeover B1b — bare subscribes leaked).
  * @param loadModels - catalog loader for the dsh-llm model row.
  */
-export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string, onForm?: (form: ConfigForm<BrowserPlusHostConfig>) => void, loadModels: () => Promise<readonly BrowserPlusModelOption[]> = async () => []): void {
+export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKey) => string, onForm?: (form: ConfigForm<BrowserPlusHostConfig>, scope: Context) => void, loadModels: () => Promise<readonly BrowserPlusModelOption[]> = async () => []): void {
   ctx.inject(['configForms'], (scope) => {
     // plan-019 T63: seed and subscribe at plugin apply time. The section's
     // inject() used to be the only onForm trigger, so every preference riding
@@ -47,7 +49,7 @@ export function registerBrowserPlusSettings(ctx: Context, t: (key: BrowserPlusKe
     // late" for exactly this reason. get() returns the cached controller and
     // kicks an idempotent mirror.ensure(); a pending form publishes its
     // ready transition to the early subscribers.
-    onForm?.(scope.configForms.get<BrowserPlusHostConfig>(SETTINGS_ENTRY_ID))
+    onForm?.(scope.configForms.get<BrowserPlusHostConfig>(SETTINGS_ENTRY_ID), scope)
     scope.effect(() => scope.configForms.whileServed([SETTINGS_ENTRY_ID], () =>
       scope.slots.inject('settings.section', () => scope.slots.register({
         name: 'settings.section', id: SECTION_ID, order: 17, locale: 'browserPlus',

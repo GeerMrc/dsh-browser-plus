@@ -163,9 +163,13 @@ describe('apply assembly (apply.client face)', () => {
     try {
       apply(ctx as never)
       effects.forEach(run => run())
+      const rootEffects = effects.length
       lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
+      // B1b moved the three form subscriptions onto the injection-scope
+      // effect — run exactly the effects registered during the injection
+      // (real cordis runs them immediately; the fake parks them).
+      effects.slice(rootEffects).forEach(run => run())
       expect(subscribeCalls).toBe(3) // syncDisplay + translateEnabled + the viewport watcher — exactly one onForm
-      effects.forEach(run => run())
       whileServed.forEach(register => register())
       slotInjects.forEach(register => register())
       const section = slotRegistrations.find(options => options.id === 'browser-plus')
@@ -176,6 +180,42 @@ describe('apply assembly (apply.client face)', () => {
       bookmarkDisplayStore.set({ display: 'menu' })
       translateEnabledStore.set({ enabled: true })
     }
+  })
+
+  it('disposing the configForms injection scope tears down all three form subscriptions (takeover 2026-12-20 B1b)', () => {
+    // The sync block (bookmark display, translate gate, viewport watcher) used
+    // to subscribe the form bare, dropping every unsubscribe handle — plugin
+    // teardown or a configForms re-injection leaked all three listeners. The
+    // subscriptions must ride an effect on the injection scope so its disposer
+    // removes them.
+    const listeners = new Set<() => void>()
+    let cached = { status: 'ready' as const, value: undefined, base: undefined, user: undefined, revision: 1, writable: true, mode: 'host' as const }
+    const form = {
+      getSnapshot: () => cached,
+      subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+      set: vi.fn(), unset: vi.fn(), mutate: vi.fn(async () => true),
+    }
+    const effects: Array<() => void> = []
+    const lazyInjections: Array<[string[], (scope: unknown) => void]> = []
+    const ctx = {
+      effect: vi.fn((fn: () => void) => { effects.push(fn); return () => {} }),
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { lazyInjections.push([names, fn]) }),
+      locale: { bind: vi.fn(() => (key: string) => key), register: vi.fn() },
+      sidebarRightTabs: { register: vi.fn() },
+      sidebarRight: { openTabs: { getSnapshot: () => [] }, commandTarget: vi.fn(), openTabFromTarget: vi.fn() },
+      slots: { inject: vi.fn(() => () => {}), register: vi.fn() },
+      shortcuts: { register: vi.fn() },
+      configForms: { get: vi.fn(() => form), whileServed: vi.fn(() => () => {}) },
+    }
+    apply(ctx as never)
+    effects.forEach(run => run())
+    const before = effects.length
+    lazyInjections.forEach(([names, fn]) => { if (names.includes('configForms')) fn(ctx) })
+    // Effects registered during the injection carry the teardown handles.
+    const disposers = effects.slice(before).map(run => (run as unknown as () => () => void)())
+    expect(listeners.size).toBe(3)
+    disposers.forEach(dispose => dispose())
+    expect(listeners.size).toBe(0)
   })
 
   it('keepMounted becomes true only with a protocol-1 bridge', () => {
@@ -357,6 +397,55 @@ describe('translate remote mount (T30: lazy remote injection mounts the contribu
     // the namespace face injection happened and registered a face effect
     expect(scope.inject).toHaveBeenCalledWith(['remote.browserPlusTranslate'], expect.any(Function))
     expect(effects.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('a scope torn down during the $mount await disposes immediately and registers nothing further (takeover 2026-12-20 B1c)', async () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    const remoteInjection = lab.lazyInjections.find(([names]) => names.includes('remote'))
+    const mountDisposer = vi.fn(async () => {})
+    const effects: Array<() => () => void> = []
+    let resolveMount: ((disposer: () => Promise<void>) => void) | undefined
+    const scope = {
+      effect: (fn: () => (() => void)) => { effects.push(fn); return () => {} },
+      inject: vi.fn(() => Promise.resolve()),
+      remote: {
+        $mount: vi.fn(() => new Promise<() => Promise<void>>(resolve => { resolveMount = resolve })),
+      },
+    }
+    remoteInjection![1](scope as never)
+    // The scope dies while $mount is still pending: run the registered
+    // effects' disposers (the aliveness guard flips first).
+    const disposers = effects.splice(0).map(run => run())
+    disposers.forEach(dispose => dispose())
+    resolveMount!(mountDisposer)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(mountDisposer).toHaveBeenCalledTimes(1) // mounted resource released, not leaked onto a dead scope
+    expect(scope.inject).not.toHaveBeenCalled() // no post-death namespace wiring
+    expect(effects).toHaveLength(0) // nothing registered after the await
+  })
+
+  it('a namespace-injection rejection warns and disposes the mounted contribution (takeover 2026-12-20 B1c)', async () => {
+    const lab = makeCtx()
+    apply(lab.ctx as never)
+    const remoteInjection = lab.lazyInjections.find(([names]) => names.includes('remote'))
+    const mountDisposer = vi.fn(async () => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const effects: Array<() => void> = []
+      const scope = {
+        effect: (fn: () => unknown) => { effects.push(fn as () => void); return () => {} },
+        inject: vi.fn(() => Promise.reject(new Error('namespace refused'))),
+        remote: { $mount: vi.fn(async () => mountDisposer) },
+      }
+      remoteInjection![1](scope as never)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(warn).toHaveBeenCalledWith('browser-plus: translate namespace unavailable', expect.any(Error))
+      expect(mountDisposer).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 

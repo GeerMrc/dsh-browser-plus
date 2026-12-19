@@ -82,9 +82,8 @@ export function apply(ctx: Context): void {
     const catalog: () => Promise<unknown> = (scope as Context & { remote: { models: { catalog(): Promise<unknown> } } }).remote.models.catalog
     loadModelOptions = async () => flattenModelCatalogOptions(await catalog() as ModelCatalogWire | undefined)
   })
-  let stopViewportWatch: (() => void) | undefined
   let servedViewport: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } } = () => DEFAULT_VIEWPORT_SIZES
-  registerBrowserPlusSettings(ctx, t, form => {
+  registerBrowserPlusSettings(ctx, t, (form, scope) => {
     servedConfig = () => form.getSnapshot().value?.translate
     // T57: the bookmark display preference reaches the body through the
     // apply-scope snapshot store (navShortcut precedent — the body has no
@@ -94,13 +93,11 @@ export function apply(ctx: Context): void {
       bookmarkDisplayStore.set({ display: display === 'bar' ? 'bar' : 'menu' })
     }
     syncDisplay() // ConfigForm.subscribe replays nothing — seed the store now
-    form.subscribe(syncDisplay)
     // T59: same seeding rule — the body's translate affordances read this store.
     const syncTranslateEnabled = (): void => {
       translateEnabledStore.set({ enabled: form.getSnapshot().value?.translate?.enabled ?? true })
     }
     syncTranslateEnabled()
-    form.subscribe(syncTranslateEnabled)
     // T42 instant effect: custom sizes are re-read live at every resolution,
     // and a real change fans out to every constrained tab of every session.
     servedViewport = () => {
@@ -110,10 +107,17 @@ export function apply(ctx: Context): void {
         pad: { width: viewport.padWidth, height: viewport.padHeight },
       }
     }
-    stopViewportWatch?.()
-    stopViewportWatch = createViewportSizesWatcher(form, () => {
-      for (const controllers of navRegistry.values()) controllers.refreshAllViewportSizes()
-    })
+    // Takeover B1b: the three form subscriptions ride the injection scope's
+    // effect so its disposer unsubscribes them (plugin teardown or a
+    // configForms re-injection must not leak live-listeners into a dead form).
+    scope.effect(() => {
+      const stopDisplay = form.subscribe(syncDisplay)
+      const stopTranslateEnabled = form.subscribe(syncTranslateEnabled)
+      const stopWatch = createViewportSizesWatcher(form, () => {
+        for (const controllers of navRegistry.values()) controllers.refreshAllViewportSizes()
+      })
+      return () => { stopDisplay(); stopTranslateEnabled(); stopWatch() }
+    }, 'dsh-browser-plus.settings-sync')
   }, () => loadModelOptions())
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }

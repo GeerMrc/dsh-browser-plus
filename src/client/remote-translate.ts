@@ -149,8 +149,15 @@ export function createTranslateGate(): { readonly gate: BrowserPlusTranslateGate
  */
 export function mountBrowserPlusTranslate(ctx: Context, setFace: (face: BrowserPlusTranslateFace | undefined) => void): void {
   ctx.inject(['remote'], (scope) => {
+    // Takeover B1c: the $mount await can outlive the injection scope. A flag
+    // flipped by the scope's own teardown effect gates the post-await steps —
+    // a dead scope releases the mounted resource immediately instead of
+    // registering disposers onto it.
+    let alive = true
+    scope.effect(() => () => { alive = false }, 'dsh-browser-plus.translate.remote-guard')
     void (async () => {
       const dispose = await scope.remote.$mount(browserPlusTranslateContribution)
+      if (!alive) { void dispose(); return }
       scope.effect(() => dispose, 'dsh-browser-plus.translate.remote')
       const wired = scope.inject(['remote.browserPlusTranslate'], (inner) => {
         inner.effect(() => {
@@ -158,7 +165,12 @@ export function mountBrowserPlusTranslate(ctx: Context, setFace: (face: BrowserP
           return () => { setFace(undefined) }
         }, 'dsh-browser-plus.translate.face')
       })
-      void wired.then(() => {}, () => { void dispose() })
+      void wired.then(() => {}, (error: unknown) => {
+        // Takeover B1c: surface the injection failure — a silent dispose left
+        // the gate permanently empty with no visibility.
+        console.warn('browser-plus: translate namespace unavailable', error)
+        void dispose()
+      })
     })().catch((error: unknown) => {
       console.warn('browser-plus: translate remote unavailable', error)
     })
