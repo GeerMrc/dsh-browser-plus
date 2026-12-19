@@ -40,3 +40,5 @@
 伴生改动预授权（小伴生在白名单内追加一行注记即可）：改名引发的测试断言联动、devDeps 删除引发的 lockfile 连带。
 
 **伴生注记（B0，2026-12-20）**：裁定 1「拆两笔」执行时发现 R26 与 E-14/F-2/F-3/F-6 在 `src/client/view/styles.ts` 的单行 cssText 模板字面量内物理交织（`.bp-managerPanel` 宽度修复与管理器类重构同处一行），hunk 级拆分不可行，构造中间文件态等同伪造历史。调整为：一笔 `fix(r26+e14)` 代码提交（提交信息内分轮记账，沿仓内 folds 惯例）+ 独立 `chore(release)` 记账笔——裁定 1 的回溯性意图由分轮记账信息保障。
+
+**伴生注记（B2，2026-12-20，裁定 5 修正）**：裁定 5「14 项全删」执行时 9 个测试文件收集失败——`@deepseek-ai/dsh-client-store` 的 lib 期静态导入 `zustand`/`immer`，`@deepseek-ai/dsh-client-ui-primitives` 静态导入 `anser`/`clsx`/`diff`/`mdast-util-from-markdown`/`mdast-util-gfm`/`micromark-extension-gfm`/`shiki`/`simple-icons`/`dsh-util-code-language`/`dsh-util-workspace-path`，而这些宿主包**均未在自身 dependencies/peerDependencies 声明它们**（宿主 app 运行时自供）。本仓 devDependencies 对这 12 项的实际角色 = **测试/typecheck 环境的供给声明**，非死依赖；深审与交叉验证的「零引用」判定只扫了本仓代码面，未覆盖宿主包转导导入面。修正：仅删 `mdast-util-math`、`micromark-extension-math` 2 项（全扫描零需要），其余 12 项恢复。教训沉淀：删 devDeps 前必须扫 `node_modules/@deepseek-ai/*/lib` 的转导导入（本仓代码 grep 零引用 ≠ 可删）。takeover-report §四 S2#8 相应修正为「2 项可删」。

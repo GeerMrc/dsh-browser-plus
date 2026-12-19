@@ -45,7 +45,7 @@ interface FormLike {
   mutate: ReturnType<typeof vi.fn>
 }
 
-const defaults = { translate: { enabled: true, autoTranslateOnLoad: false, mode: 'fulltext', targetLanguage: 'auto', provider: 'google-free', deeplKey: '' } }
+const defaults = { translate: { enabled: true, mode: 'fulltext', targetLanguage: 'auto', provider: 'google-free', deeplKey: '' } }
 
 /** ConfigFormSnapshot shape (ui-settings config-form-types): the component reads value/writable.
  * Snapshots must be cached references — useSyncExternalStore loops on fresh objects. */
@@ -129,7 +129,7 @@ describe('settings section component (T23)', () => {
     fireEvent.click(screen.getByText('settings.reset.action'))
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(ops).toEqual([
-      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
       'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
@@ -287,14 +287,14 @@ describe('settings section component (T34 rows)', () => {
 
 
 
-  it('reset clears all twelve fields (7 translate + 4 viewport + web display)', () => {
+  it('reset clears all eleven fields (6 translate + 4 viewport + web display)', () => {
     const form = makeForm()
     render(<BrowserPlusSettingsSection {...(makeProps(form) as unknown as ComponentProps<typeof BrowserPlusSettingsSection>)} />)
     expandBoth()
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([
-      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
       'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
@@ -310,7 +310,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     return child !== undefined && isVolatilePath(child, rest)
   }
   const schema = { dict: { translate: { dict: {
-    enabled: { meta: { volatile: true } }, autoTranslateOnLoad: { meta: { volatile: true } },
+    enabled: { meta: { volatile: true } },
     mode: { meta: { volatile: true } }, targetLanguage: { meta: { volatile: true } },
     provider: { meta: { volatile: true } }, deeplKey: { meta: { volatile: true } },
     llmModel: { meta: { volatile: true } },
@@ -347,7 +347,7 @@ describe('settings write path (hotfix R5/E-9: multi-segment mutate ops)', () => 
     expect(form.mutate).toHaveBeenCalledTimes(1)
     const ops = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(ops).toEqual([
-      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
       'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })
@@ -818,12 +818,12 @@ describe('grouped settings + conditional size editor (plan-012 T45/T46)', () => 
     expect(hint.closest('h3')?.textContent).toContain('settings.viewport.mobile.title')
   })
 
-  it('reset clears all twelve fields (7 translate + 4 viewport + web display)', () => {
+  it('reset clears all eleven fields (6 translate + 4 viewport + web display)', () => {
     const { form } = renderSection({ viewport: viewportDefaults })
     fireEvent.click(screen.getByRole('button', { name: 'settings.reset.action' }))
     const fields = (form.mutate.mock.calls[0]![0] as { op: string; path: string[] }[]).map(op => op.path.join('.')).sort()
     expect(fields).toEqual([
-      'translate.autoTranslateOnLoad', 'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
+      'translate.deeplKey', 'translate.enabled', 'translate.llmModel', 'translate.mode', 'translate.provider', 'translate.targetLanguage',
       'viewport.mobileHeight', 'viewport.mobileWidth', 'viewport.padHeight', 'viewport.padWidth', 'web.bookmarkDisplay',
     ])
   })

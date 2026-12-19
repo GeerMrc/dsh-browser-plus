@@ -11,7 +11,7 @@ import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
 declare const __BROWSER_PLUS_VERSION__: string | undefined
 
 /** Leaf fields under the translate section the reset row clears. */
-const RESET_FIELDS = ['enabled', 'autoTranslateOnLoad', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
+const RESET_FIELDS = ['enabled', 'mode', 'targetLanguage', 'provider', 'deeplKey', 'llmModel'] as const
 
 /** Rows that can carry a save hint (each translate field, the size rows, the reset row itself). */
 type FeedbackField = (typeof RESET_FIELDS)[number] | 'bookmark-display' | 'viewport-mobile' | 'viewport-pad' | 'reset'

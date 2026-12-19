@@ -31,10 +31,9 @@ describe('host entry (apply.host face)', () => {
     expect(typeof provide.mock.calls[0]![1]).toBe('object')
   })
 
-  it('Config declares the seven translate fields with the frozen §1 X2-D2 defaults plus the T34/T38 additions', () => {
-    expect(Object.keys(translateDict).sort()).toEqual(['autoTranslateOnLoad', 'deeplKey', 'enabled', 'llmModel', 'mode', 'provider', 'targetLanguage'])
+  it('Config declares the six translate fields with the frozen §1 X2-D2 defaults plus the T34/T38 additions (autoTranslateOnLoad removed, takeover 2026-12-20 B2)', () => {
+    expect(Object.keys(translateDict).sort()).toEqual(['deeplKey', 'enabled', 'llmModel', 'mode', 'provider', 'targetLanguage'])
     expect(translateDict.enabled.meta.default).toBe(true)
-    expect(translateDict.autoTranslateOnLoad.meta.default).toBe(false)
     expect(translateDict.mode.meta.default).toBe('fulltext')
     expect(translateDict.targetLanguage.meta.default).toBe('auto')
     expect(translateDict.provider.meta.default).toBe('auto')

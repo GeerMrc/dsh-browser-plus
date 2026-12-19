@@ -560,7 +560,7 @@ export interface BrowserPlusInjected {
  * @returns tab callbacks.
  */
 export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusStore>, createPage: BrowserPlusPageFactory,
-  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }, bookmarks?: BrowserPlusBookmarksFace, isolated?: boolean): BrowserPlusInjected {
+  isTabOpen: (tabId: TabId) => boolean, translate?: BrowserPlusTranslateDeps, viewportSizes?: () => { mobile: { width: number; height: number }; pad: { width: number; height: number } }, bookmarks?: BrowserPlusBookmarksFace): BrowserPlusInjected {
   const bookmarksFace: BrowserPlusBookmarksFace = bookmarks ?? {
     getSnapshot: () => ({ root: { id: 'root', kind: 'folder', title: '', children: [] } }),
     subscribe: () => () => {},
@@ -585,7 +585,7 @@ export function createBrowserPlusControllers(actions: BoundActions<BrowserPlusSt
           void held.controller.dispose()
         }
         const created = new BrowserPlusController({ ...request, actions: currentActions, createPage,
-          ...(translate === undefined ? {} : { translate }), ...(viewportSizes === undefined ? {} : { viewportSizes }), ...(isolated === true ? { isolated: true } : {}) })
+          ...(translate === undefined ? {} : { translate }), ...(viewportSizes === undefined ? {} : { viewportSizes }) })
         const forget = (): void => {
           controllers.delete(tabId)
           // Plugin unload also aborts occurrences; only layout removal deletes saved navigation.

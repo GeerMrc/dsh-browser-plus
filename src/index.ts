@@ -11,7 +11,6 @@ import { BrowserPlusTranslateService } from './translate/service.ts'
 export interface BrowserPlusHostConfig {
   translate: {
     enabled: boolean
-    autoTranslateOnLoad: boolean
     /** Translation layout: 'fulltext' (default) or 'bilingual'; the P3 selector constrains values. */
     mode: string
     /** 'auto' follows the DSH locale (zh -> zh-CN, else en); otherwise a BCP 47 target. */
@@ -47,7 +46,6 @@ export interface BrowserPlusHostConfig {
 export const Config = z.object({
   translate: z.object({
     enabled: z.boolean().default(true).volatile(),
-    autoTranslateOnLoad: z.boolean().default(false).volatile(),
     mode: z.string().default('fulltext').volatile(),
     targetLanguage: z.string().default('auto').volatile(),
     provider: z.string().default('auto').volatile(),

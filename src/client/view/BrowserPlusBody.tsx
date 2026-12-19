@@ -24,7 +24,7 @@ import type { BrowserPlusStore } from '../browser/store.ts'
 import { parseBrowserAddress } from '../browser/url.ts'
 import type { BrowserPlusKey } from '../locales.ts'
 import { openExternalWindow } from './external.ts'
-import { browserPlusClasses as css, injectBrowserPlusStyles } from './styles.ts'
+import { browserPlusClasses as css, browserPlusMetrics, injectBrowserPlusStyles } from './styles.ts'
 import { nextViewportMode, type BrowserPlusViewportMode } from '../browser/viewport.ts'
 import { IconMonitor, IconSmartphone, IconTablet, IconStarOutline, IconStarFilled } from './device-icons.tsx'
 import { bookmarkPathOf, containsUrl, flattenBookmarks, flattenFolders, type BrowserPlusBookmarkNode } from '../bookmarks.ts'
@@ -74,6 +74,9 @@ function BarDropPanel({ spec, rowCount, children }: {
 }): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
   const [placed, setPlaced] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined)
+  // Estimate geometry consumes the shared metrics (R22-4): the width ceiling
+  // and the row-height derivation must stay glued to the cssText they match.
+  const estimateHeight = (): number => rowCount * browserPlusMetrics.barDropRowHeight + browserPlusMetrics.barDropPanelPad
   const positionOf = (width: number, height: number): { left: number; top: number } => {
     const viewport = { width: window.innerWidth, height: window.innerHeight }
     if (spec.kind === 'below') {
@@ -84,13 +87,13 @@ function BarDropPanel({ spec, rowCount, children }: {
     const { left, top } = clampFlyoutRectSized(x, spec.rowTop, width, height, viewport)
     return { left, top }
   }
-  const estimate = positionOf(260, rowCount * 34 + 8)
+  const estimate = positionOf(browserPlusMetrics.barDropMaxWidth, estimateHeight())
   useLayoutEffect(() => {
     const el = ref.current
     if (el === null) return
     const apply = (): void => {
-      const width = el.offsetWidth || 260
-      const height = el.offsetHeight || rowCount * 34 + 8
+      const width = el.offsetWidth || browserPlusMetrics.barDropMaxWidth
+      const height = el.offsetHeight || estimateHeight()
       const next = positionOf(width, height)
       // Settle guard: identical placement must not re-set (the ResizeObserver
       // fires once on observe; value-identical updates would loop).
@@ -274,7 +277,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
 
   // T21/F7: re-subscribe after every (re)mount — a new occurrence installs a new controller.
   // The anchor arrives in host client coordinates (E-7 H1) and clamps into the
-  // visible viewport rect as containment; bp-debug-menu=1 logs both for diagnosis.
+  // visible viewport rect as containment.
   useEffect(() => onContextMenu(tab.id, (point) => {
     const container = document.getElementById(viewportId)
     const rect = container?.getBoundingClientRect()
@@ -282,7 +285,6 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
     // Submenus grow rightward; an anchor in the pane's right half would push
     // them past the browser pane edge — open toward the pane center instead.
     setMenuAlign(rect !== undefined && anchored.x > rect.x + rect.width / 2)
-    if (window.localStorage.getItem('bp-debug-menu') === '1') console.warn('browser-plus menu anchor raw/clamped', point, anchored)
     setBookmarkFlyoutPoint(undefined)
     // plan-020 must-fix 2: a fresh right-click retires any open folder
     // dropdown as well — including the flyout-origin cascade reusing the id.

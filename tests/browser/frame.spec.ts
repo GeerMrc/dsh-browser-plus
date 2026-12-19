@@ -6,7 +6,7 @@ describe('emptyBrowserPlusFrame', () => {
   it('is the idle state before any page has been requested', () => {
     expect(emptyBrowserPlusFrame()).toEqual({
       target: undefined, address: 'empty', loading: false,
-      canGoBack: false, canGoForward: false, error: undefined, sandboxEnabled: undefined,
+      canGoBack: false, canGoForward: false, error: undefined,
     })
   })
 

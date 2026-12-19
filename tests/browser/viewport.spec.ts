@@ -265,8 +265,10 @@ describe('isolated agent tab flag (plan-015 T53)', () => {
     }
     const factory: BrowserPlusPageFactory = () => ({ frame, presentation: { mount: () => () => {} } })
     const store = createBrowserPlusStore().create('spec')
-    const injected = createBrowserPlusControllers(store.actions, factory, () => true, undefined, undefined, undefined, true)
-    injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {} })
+    // The mount request is the only isolated channel now (takeover B2 removed
+    // the redundant factory-arg spread); the request spread forwards it.
+    const injected = createBrowserPlusControllers(store.actions, factory, () => true)
+    injected.mount({ tabId: TAB, signal: new AbortController().signal, viewportId: 'v', applicationOrigin: 'https://app.example', initial: undefined, initialUrl: undefined, openTab: () => {}, isolated: true })
     expect(injected.keyedHooks.browserState(TAB)!.getSnapshot().isolated).toBe(true)
     // persistence rides the tab state once a checkpoint exists
     void snapshot

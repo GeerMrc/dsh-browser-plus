@@ -16,8 +16,6 @@ export interface BrowserPlusFrameState {
   readonly canGoBack: boolean
   readonly canGoForward: boolean
   readonly error: BrowserPlusLoadError | undefined
-  /** Undefined when this provider does not expose a sandbox control. */
-  readonly sandboxEnabled: boolean | undefined
 }
 
 /** Viewport size-mode control (P4): constraint + UA, applied by the carrier. */
@@ -32,12 +30,6 @@ export interface BrowserPlusViewportControl {
   setMode(mode: 'free' | 'mobile' | 'pad', size: { width: number; height: number }): void
 }
 
-/** Optional embedding-sandbox control, not an Electron process-sandbox switch. */
-export interface BrowserPlusSandboxControl {
-  /** @param enabled - whether the provider's embedding sandbox is enforced. */
-  setEnabled(enabled: boolean): void
-}
-
 /** In-page execution surface for guest-side features (translation injection). */
 export interface BrowserPlusPageChannel {
   /** @param code - a JavaScript expression/statement evaluated in the guest. */
@@ -48,7 +40,6 @@ export interface BrowserPlusPageChannel {
 
 /** Navigation owns page lifetime; mounting and hiding belong to the presentation. */
 export interface BrowserPlusFrame extends HostObservable<BrowserPlusFrameState> {
-  readonly sandbox?: BrowserPlusSandboxControl
   /** Present when the carrier supports viewport size modes (P4). */
   readonly viewport?: BrowserPlusViewportControl
   /** Present when the carrier can execute in the live guest (Electron webview). */
@@ -71,5 +62,5 @@ export interface BrowserPlusFrame extends HostObservable<BrowserPlusFrameState> 
  */
 export function emptyBrowserPlusFrame(): BrowserPlusFrameState {
   return { target: undefined, address: 'empty', loading: false, canGoBack: false, canGoForward: false,
-    error: undefined, sandboxEnabled: undefined }
+    error: undefined }
 }
