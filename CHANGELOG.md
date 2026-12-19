@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-16→17 — Session 09 精修轮 R26 + E-14 热修（beta.20 → beta.22 [书签管理器官方对齐精修：图标单源/列网格/层级/行节奏/胶囊/footer + 空白占位热修]；双路取证 + 门0 审核 4 必改 + 门6 审核 PASS-WITH-FINDINGS 当日吸收；beta.22 装版）
+
+**背景**：用户复验反馈——管理器滚动 OK 但视觉粗糙（字体协同/边框层级/整体比例），要求全面对齐官方 DSH 规范。规划期双路独立 Explore Agent（官方度量正本 74 次取证 + 插件根因审计 88 次取证，九项截图问题全定位 file:line），报告归档 docs/evidence/2026-12-16-manager-polish/（00-04）。
+
+**新增**
+- R26-1 图标单源化：管理器与书签栏全部换官方 `@deepseek-ai/dsh-client-ui-primitives` 图标（IconPlusOutline/IconCloseOutline/IconFolderClose + **IconTrashOutline**——官方无 minus，删除语汇归位 trash）；删除钮走官方危险处理（error-primary 色 + `interactive-bg-hover-danger` 洗，PluginManagerPage deleteButton 复刻）；头部 × hover 禁用特判删除（与官方 Modal 关闭钮一致）；device-icons 裁剪至设备/星标 5 枚（官方无对应字形，plan-012 用户定向保留）
+- R26-2 列网格+层级：move-to select 定宽 `132px;flex:none`（原 width:auto 随分组名 68-132px 浮动）；文件夹名改 flex:1 宽列（删除钮两类行同列右对齐，原悬行中部相距 274px）；缩进 base 16→12（对齐头/脚 12px）/ step 20→**32**（≥ 前导 24+8，**子行严格右于父名 8px**——原 20 < 前导 32 层级倒挂）；文件夹行加 IconFolder 16px tertiary 前导（官方 FileTree 区分手法，无字重差）；+ 钮移至名后行尾（前导严格=24px，算术成立前提）
+- R26-3 行节奏+字号统一：输入框作用域覆写复刻官方 InlineEditor 处理（28px/R8/**13px**/bg-base——Input 原语无 sm 变体；InlineEditor 组件经审核员亲证不兼容 StagedText：无 placeholder/maxLength 透传、autoFocus、textarea，弃用有据）；行 34px=28+2×3 官方菜单行节奏（原 32px 输入+3px padding 架空至 38-40px）；行 hover → `interactive-bg-hover`（原 bg-layer-1 与输入框背景融边）；标题去 JS slice(0,10) 截断 → 纯 CSS ellipsis（CJK/ASCII 像素宽差异不再参差）；空态补 `xs-13` 字号（原继承宿主默认）
+- R26-4 占位符钉子：`.bp-managerInput input::placeholder{label-tertiary}` 插件作用域显式落档（防原语漂移）
+- R26-5 计数胶囊：头部计数 → 官方 SessionPanel badgeTotal 完整复刻（16px 高 999px+corner-shape:round、11/500 tabular-nums、interactive 洗底+label-secondary；原裸 12px 灰字漂离感）
+- R26-6 footer 平衡：左端裸 24px 图标钮 → 官方 Button outline sm + IconPlusOutline(14) +「新建文件夹」文字（DirectoryBrowser 范式，两端同 28px 同语汇）；「清除全部书签」加 `.bp-managerDanger` 消费者覆写（C3 逐字复刻：error-primary 墨 + 30% 红框 + 8% 红 hover 洗）；sm vs 官方先例 md 为有意偏离（460px 面板比例，留痕）
+
+**清偿**
+- R26-7 死类清理：`.bp-managerLabel`/`.bp-managerUrl`（R13 改版残留）+ `.bp-managerFolder{flex:none}`（无效规则）+ 常量 managerLabelWidth/managerUrlMinWidth（grep 零消费者亲证后删除，类图/钉子同步）
+
+**治理**
+- 角色隔离六门：门0 独立二次审核 **NEEDS REVISION 4 必改**当日吸收（①导入 specifier 主入口——BASELINE external 整串匹配，/client 会内联官方源码破坏 factory 契约 ②InlineEditor 不兼容改判作用域覆写路径 ③placeholder 选择器条件化 ④+ 钮位置与 12/32 算术写入验收）；门1 七项逐项红→绿（+15 新钉子）；门2 六门 **410/410**+tsc 0+lint/build/gate:bundle；门3 打包冒烟 **18/18**（首轮 6 假阴甄别：external 导入名/`${M.*}` 运行时插值/attr 冒号空格——R22-4 已知打包特性，修正断言后全过）+ 沙箱准入放行/接管补丁实证/零警告/泄漏三查净/沙箱已删；门4 生产装版（用户手动退出亲证退净〔遗留 v8web 无头 host 不涉 desktop profile，未动〕→ beta.20→beta.21 add 413ms → **cmp 三态逐字节** → 特征+engines 亲验 → 重启稳定无崩溃循环）。计数语义/面板宽高/数据模型不动（460×min(78%,560) R23/R24 已确认）。冒烟移交用户（session-09）
+
+**热修 R26-8 + 门6 吸收（2026-12-17，beta.21 → beta.22）**
+- **E-14 用户报障**：管理器弹窗右侧大片空白（面板被拉至 94% 上限、内容钉 460 靠左）。根因=R26-3 去 JS 标题截断后，长标题完整文本参与面板 shrink-to-fit 固有宽计算直顶上限（R12 的 slice 曾隐性钳制）。修复：面板显式 `width:min(460px,94%)`（复用 managerBodyWidth），切断固有宽链路；styles.spec 钉子。预防条：改布局几何须同步审固有尺寸链，不只看渲染态。
+- **门6 独立回顾审核 PASS-WITH-FINDINGS**（实质声称全交叉验证通过）：F-2 box-sizing:border-box 补齐（28px 精度）、F-3 基础 managerTool hover 入 `(hover:hover)` 媒体块、F-6 Button mock icon 透传+断言——**三项当场吸收进 beta.22**；F-1 冒烟脚本未入库 / F-4 bar 同型 JS 截断 / F-8 双新建动作同名可访问名——挂账下轮小票。六门 **413/413**+沙箱准入 628ms 零警告。
+
+---
 ## 2026-12-16 — Session 08 适配轮 R25（beta.19 → beta.20 [宿主 0.3.0-rc.1 适配：准入双声明 / React 19 / models remote 迁移]；host-upgrade 四步闭环 + 独立二次审核 PASS-WITH-FINDINGS 2 必改吸收；**beta.18/19 打包未装，R23/R24/R25 三轮合并随 beta.20 一轮装版**）
 
 **背景**：用户升级桌面客户端至 0.3.0-rc.1，插件管理页「未运行」不兼容警告（拒载实证）；npm 线已至 0.3.0-rc.3（本仓源码核验锚 rc.1，engines 上界 `<0.4.0` 放行整线）。断代识别走官方 upgrade-guide 索引法（v0.2.3-alpha.1..4 + v0.3.0-alpha.1 共 78 条全读，双 Explore Agent 报告归档 docs/evidence/2026-12-16-host-upgrade/）。

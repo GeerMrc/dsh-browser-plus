@@ -30,6 +30,7 @@
 | 06.2 | 2026-10-11 | hotfix R9+R10 + 计划轮 R16-R19/R21 + R20 hotfix：R9-R15 书签全链精修 + R16 翻译入口门控/网页语言移除 + R17 原生菜单抑制/clamped 浮层 + R18 apply 期播种 + R19 两入口一致化 + R20 漂移修复 + R21 内容自适应宽/变暗定性/备注上限（plan-017..021 独立审核）（含 cookies 根因分析） | ✅ | docs/sessions/2026-10-11-session-06.2.md（24 commits；beta.4→16；复验移交累计） | 无增减 |
 | 06.2 | 2026-10-11 | hotfix R9：星标点击/管理器 in-pane+图标化/书签栏文件夹/菜单避让/保存提示/更名 + cookies 根因分析 | ✅ | docs/sessions/2026-10-11-session-06.2.md（2 commits；beta.4；复验 4 项+决策 1 项移交） | 无增减 |
 | 07-08 | 2026-12-09→16 | S07：接管轮 R22（宿主 0.2.2-rc.5 断代修复/合规补装）+hotfix R23 管理器比例/R24 面板天花板；S08：适配轮 R25（宿主 0.3.0-rc.1：准入 engines.dsh 双声明/React19/models-remote 双改，host-upgrade 四步闭环+二次审核 2 必改吸收） | ✅（**R23/R24/R25 三轮合并 beta.20 已生产装版**：六门 395/395+沙箱准入放行+接管补丁生效实证+cmp 三态+重启存活；冒烟七场景移交用户） | docs/sessions/2026-12-09-session-07.md + 2026-12-16-session-08.md + docs/takeover/2026-12-09/ + docs/upgrade/2026-12-16-breakage.md | 新增债：F-1 root 拼写期、0.4 线上界收紧；旧挂账 D-2/D-3→M-P5 |
+| 09 | 2026-12-16 | 精修轮 R26 书签管理器官方对齐（图标单源 trash 危险语汇/列网格定宽/缩进 12+32 层级修复/InlineEditor 处理 28-R8-13/计数胶囊/footer 平衡/死类清理；双路取证+门0 审核 4 必改吸收） | ✅（**beta.21 当日生产装版**：七项红→绿 410/410+六门+冒烟 18/18+沙箱零警告+cmp 三态+重启稳定；冒烟十项移交用户） | docs/sessions/2026-12-16-session-09.md + docs/evidence/2026-12-16-manager-polish/ | 无新增债 |
 | 06.1 | 2026-10-11 | UX 第三轮：T54 图标交替/T55 语言时机+如实边界/T56 书签树 v2/T57 管理器+显示偏好/T58 设置折叠双卡 | ✅ | docs/sessions/2026-10-11-session-06.1.md（8 commits；阶段 4 F1-F6 闭环；beta.3；复验 5 项移交） | 🟢 观察 3 条 |
 | 06-pre | 2026-10-10 | 扩展轮：T49 焦点释放+beta.1 归档锚点+T50 收藏夹+T51 语言/UA 净化+T52 站点清除+T53 隔离 Agent 档+上游需求单 | ✅ | docs/sessions/2026-10-10-session-06pre.md（10 commits；阶段 4 E1-E5 闭环；beta.1→beta.2；复验 5 项移交） | 🟢 观察 4 条+上游依赖 4 项 |
 | 05.7 | 2026-10-10 | P4 增量第四轮：T48 尺寸下拉「默认」收起项（翻译服务条件区同构） | ✅ | docs/sessions/2026-10-10-session-05.7.md（3 commits；plan-014 一轮 APPROVED；alpha.26；复验 1 项移交） | 无增减（🟢 观察 1 条） |
@@ -42,9 +43,9 @@
 
 ## 当前位置块
 
-- **当前 session**: 07（接管轮 R22 ✅ 收官：用户三回归报障〔附六截图〕→ dsh-plugin-dev 接管程序阶段 0-7〔宿主事实 0.2.2-rc.5=技能基线上界 → 3 独立探索 + 宿主 tags 取证 → 差距报告 G-01..G-17 → 独立交叉验证 PASS-WITH-FINDINGS 4 必改全吸收 → 用户裁定（计划批准为证 D-1..D-4=A/A/A/A）〕→ R22-1 依赖对齐〔17 项升版至 0.2.2-rc.5（16×0.2.0-rc.2 含 typert 伴生 + code-language）+ app-boot devDep 镜像新增；typecheck 红清单=断代面实证〕→ R22-2 Menu anchorPoint+contextual 迁移〔Bug① 根因=宿主删 getAnchorRect；假件镜像 rc.5 契约〕→ R22-3 悬停 maxWidth=320 统一 → R22-4 browserPlusMetrics 常量层〔cssText 逐字节不变亲证〕→ R22-5 合规补装〔LICENSE/README/治理三异常修正〕→ E-12 沉淀 → 六门 392/392 → 阶段 4 独立回顾审核 NEEDS REVISION 两必改吸收 → **beta.17 装版**〔用户退出应用授权 → bump/build/pack/冒烟 → dsh plugin add → cmp 三态合一 + 特征亲验 + 重启存活〕→ **接管态运行，冒烟三场景移交用户**。前棒 06.2 ✅ beta.16）
-- **所处里程碑**: M-P5 收口 v0.1.0（下一棒；M-P4 已于 2026-10-10 收官；接管轮 R22 为 M-P5 前置的宿主对齐完成）
-- **上一棒**: Session 07（beta.17）— 记录：docs/sessions/2026-12-09-session-07.md；接管产物：docs/takeover/2026-12-09/
-- **下一棒**: roadmap 最后 ⏳ 行 = Session 06（P5 收口 v0.1.0：版本/打包分发双向恢复/兼容升级预案/终验交叉验证/沉淀；含裁定挂账 D-2 远端/CI、D-3 tag 四方一致对齐）
-- **活跃债务**: 🔴×0 🟡×0 🟢×2+1 条件清偿（L-1/L-7 活跃；L-3 代码清偿、证据随 05 复验采集销账）+ 接管轮挂账 2 项（D-2 发布链、D-3 tag 对齐→M-P5 版本门）—— 正本：docs/progress/progress-P3.5.md + docs/takeover/2026-12-09/ruling-record.md
-- **更新时间**: 2026-12-09（Session 07 接管轮 R22 + beta.17 装版收官）
+- **当前 session**: 09（精修轮 R26 + E-14 热修收官：用户反馈「视觉粗糙」→ 双路取证 → 门0 审核 4 必改吸收 → 七项 TDD（图标单源/列网格/层级/行节奏/占位符/胶囊/footer/死类）→ 六门 410/410 → beta.21 装版 → 用户报障「右侧大片空白」→ **E-14 根因**〔面板无显式宽，R26-3 去 JS 截断后长标题固有宽直顶 94% 上限〕→ **R26-8 热修**（面板显式 width:min(460px,94%)）+ 门6 审核 PASS-WITH-FINDINGS（F-2 box-sizing/F-3 hover 媒体块/F-6 mock icon 三项当场吸收；F-1 冒烟脚本入库/F-4 bar 同型截断/F-8 可访问名挂账）→ 六门 **413/413**+沙箱准入零警告 → **beta.22 待生产装版**（用户退出应用闸口）。前棒 S07-08 ✅ beta.20→21）
+- **所处里程碑**: M-P5 收口 v0.1.0（下一棒；M-P4 已于 2026-10-10 收官；R25/R26 为 M-P5 前置的宿主对齐+视觉对齐完成）
+- **上一棒**: Session 09（beta.22）— 记录：docs/sessions/2026-12-16-session-09.md；取证：docs/evidence/2026-12-16-manager-polish/（00-05）
+- **下一棒**: roadmap 最后 ⏳ 行 = Session 06（P5 收口 v0.1.0：版本/打包分发双向恢复/兼容升级预案/终验交叉验证/沉淀；含裁定挂账 D-2 远端/CI、D-3 tag 四方一致对齐；小票池：F-1 冒烟脚本入库/F-4 bar 截断统一/F-8 新建动作可访问名区分）
+- **活跃债务**: 🔴×0 🟡×0 🟢×2+1 条件清偿（L-1/L-7 活跃；L-3 代码清偿、证据随 05 复验采集销账）+ 挂账 7 项（F-1 root 拼写期、0.4 线上界收紧、D-2 发布链、D-3 tag 对齐→M-P5 版本门；门6 小票池 F-1'/F-4'/F-8'）—— 正本：docs/progress/progress-P3.5.md + docs/takeover/2026-12-09/ruling-record.md
+- **更新时间**: 2026-12-17（Session 09 R26+E-14 热修；beta.22 打包就绪待装）

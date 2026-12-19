@@ -93,3 +93,10 @@
 - **根因**：①peer `@deepseek-ai/dsh-app-boot ^0.2.2-rc.5` 为 caret 上 prerelease——去糖上界 `<0.3.0-0` sentinel 排斥 0.3.0 线一切预发布，新线 rc 发布当天即拒（形态 A）；插件未声明 `engines.dsh`（宿主准入独裁字段），落回 peers 全匹配判定。②类型/运行面伴生断代：宿主供 React 19（devDeps 锚 18 则类型面失真）、`remote.session.modelCatalog()` 改名 `remote.models.catalog()`（v0.2.3-alpha.3）、cordis 4.1→4.2。
 - **修复**：R25-1 双声明 `engines.dsh` + peer 同值显式区间 `>=0.3.0-rc.1 <0.4.0`（**禁 caret/tilde 上界**——sentinel 陷阱）+ cordis `~4.2.0`；R25-2 devDeps 18 项 → 0.3.0-rc.1 + react/^19.3.1 + @types ~19.3（typecheck 0 错=消费面落兼容区）；R25-3 models 迁移**双改**（inject 键 `remote.models` + `.models.catalog()`——只改调用不改键是惰性失败，沙箱激活无 warning 抓不住，冒烟点名模型下拉）；六门 395/395；沙箱装入+接管补丁生效+零警告。
 - **预防**：**宿主线升级先跑 upgrade-guide 索引法**（host-upgrade §1 三步：得区间→逐版本读→对仓扫描命中落盘），不凭报错猜；**peer 上界一律显式区间写完整版本号**，prerelease 线上 caret/tilde 即雷（semver sentinel）；engines.dsh 显式声明为准入正道（有则独裁、免 peer 枚举漂移连坐）；上界 `<0.4.0` 在宿主 includePrerelease 语义下会放行 0.4.0-rc.*——**0.4 线 rc 出现时须收紧上界再装**（breakage 简表注记在案）。
+
+## E-14 R26 去除 JS 标题截断后管理器弹窗右侧大片空白（Session 09 热修 R26-8，2026-12-17）
+
+- **现象**：用户报障（截图）：beta.21 管理器弹窗被拉至 ~93% 窗宽，内容列钉死 460px 靠左，头/脚拉伸全宽，中段右侧 ~65% 空白占位，滚动条悬在内容区右缘。
+- **根因**：`.bp-managerPanel` 无显式宽度（shrink-to-fit），行内容固有宽参与面板定宽，`max-width:94%` 只是上限不是约束。R12 的 JS `slice(0,10)` 曾把每行标题的最大内容宽隐性钳在 ~140px（最宽行 ≤460 恰不越界）；R26-3 去截断改纯 CSS ellipsis 只考虑了**渲染态**，漏了**固有尺寸链路**——长 URL 标题完整文本参与 max-content 计算，最长一条直顶 94% 上限撑开面板，body 仍 `min(460px,100%)`=460 → 大空白。jsdom 无布局引擎，红绿钉子（cssText 字符串）测不出几何。
+- **修复**：面板显式 `width:min(460px,94%)`（复用 managerBodyWidth 度量，替代裸 max-width:94%），切断「行内容宽→面板宽」依赖；窄窗行为不变（94% 份额语义保留）；styles.spec R26-8 钉子。同批吸收门6 F-2（box-sizing:border-box 补齐，28px 边框精度）/F-3（基础 managerTool hover 入 hover 媒体块）/F-6（Button mock icon 透传+断言）→ beta.22。
+- **预防**：改弹窗/浮层布局几何时必须同步审**固有尺寸链**（shrink-to-fit 容器吃子项 max-content——任何「参与内容宽」的子项变化都可能改容器宽），不只看渲染态；去 JS 截断/去定宽这类「让内容变长」的改动，先查容器有没有显式宽度兜底；比例类回归优先用户实机截图核对（布局引擎行为单测层不可见）。
