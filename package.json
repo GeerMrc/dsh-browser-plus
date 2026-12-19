@@ -43,7 +43,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "node scripts/lint.mjs",
-    "gate:bundle": "node scripts/gate-bundle.mjs"
+    "gate:bundle": "node scripts/gate-bundle.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0",
