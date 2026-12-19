@@ -60,6 +60,42 @@ describe('host entry (apply.host face)', () => {
     expect(viewportDict.padHeight!.meta.min).toBe(640)
   })
 
+  it('Config declares the reachability tuning node with the shared defaults (takeover 2026-12-20 B5, ruling 4-B)', () => {
+    const tuningDict = (host.Config as unknown as {
+      dict: { tuning: { dict: Record<string, ViewportSchemaField> } }
+    }).dict.tuning.dict
+    expect(Object.keys(tuningDict).sort()).toEqual(['edgeConcurrency', 'googleConcurrency', 'llmConcurrency', 'probeCacheMs', 'probeTimeoutMs'])
+    expect(tuningDict.probeTimeoutMs!.meta.default).toBe(2500)
+    expect(tuningDict.probeCacheMs!.meta.default).toBe(300000)
+    expect(tuningDict.googleConcurrency!.meta.default).toBe(5)
+    expect(tuningDict.edgeConcurrency!.meta.default).toBe(5)
+    expect(tuningDict.llmConcurrency!.meta.default).toBe(2)
+    for (const [name, field] of Object.entries(tuningDict)) {
+      expect(field.meta.volatile, name).toBe(true)
+    }
+  })
+
+  it('apply accepts a config with plain-number tuning without breaking the llm injection (B5 wiring)', () => {
+    const provide = vi.fn()
+    const injections: Array<[string[], (scope: unknown) => void]> = []
+    const ctx = {
+      reflect: { provide },
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { injections.push([names, fn]) }),
+    }
+    host.apply(ctx as never, { tuning: { probeTimeoutMs: 4000, probeCacheMs: 60000, googleConcurrency: 1, edgeConcurrency: 1, llmConcurrency: 1 } } as never)
+    injections[0]![1]({ reflect: { provide }, llm: { stream: undefined } })
+    expect(provide).toHaveBeenCalledTimes(1)
+    // and a get-ref shaped value (the live volatile protocol) reads through too
+    const getRefInjections: Array<[string[], (scope: unknown) => void]> = []
+    const ctx2 = {
+      reflect: { provide },
+      inject: vi.fn((names: string[], fn: (scope: unknown) => void) => { getRefInjections.push([names, fn]) }),
+    }
+    host.apply(ctx2 as never, { tuning: { probeTimeoutMs: { get: () => 4000 } } } as never)
+    getRefInjections[0]![1]({ reflect: { provide }, llm: { stream: undefined } })
+    expect(provide).toHaveBeenCalledTimes(2)
+  })
+
   it('every field is volatile (user-editable live; profile-patch persisted)', () => {
     for (const field of Object.values(translateDict)) {
       expect(field.meta.volatile, Object.keys(translateDict).join(',')).toBe(true)

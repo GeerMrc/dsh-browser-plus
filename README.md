@@ -18,6 +18,21 @@ An enhanced built-in browser for the DeepSeek Harness desktop client — page tr
 - **右键菜单**：页面内右键（自绘 clamped 浮层，抑制 guest 原生菜单）；scrim 双向关闭
 - **设置**：「浏览器增强」section（显示偏好/翻译开关与供应商/尺寸），apply 期播种（无需先访问设置页）
 
+## 配置速览（高级调优）
+
+翻译可达性类调优键（`cordis.patch.yml` 覆写示例；改动后重载插件生效）：
+
+```yaml
+- id: dsh-browser-plus
+  config:
+    tuning:
+      probeTimeoutMs: 2500      # auto 供应商可达性探测超时（毫秒）
+      probeCacheMs: 300000      # 探测结果缓存时长（毫秒）
+      googleConcurrency: 5      # google-free 并发请求数
+      edgeConcurrency: 5        # bing-free（Edge）并发请求数
+      llmConcurrency: 2         # dsh-llm 并发流式调用数
+```
+
 ## 安装
 
 ```sh

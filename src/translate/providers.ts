@@ -40,6 +40,44 @@ export const EDGE_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) 
 const GOOGLE_CONCURRENCY = 5
 /** Concurrent Edge translate requests per batch (same politeness budget). */
 const EDGE_CONCURRENCY = 5
+/** Concurrent LLM stream calls (T47 community-norm politeness). */
+const LLM_CONCURRENCY = 2
+/** Reachability probe timeout per source. */
+const PROBE_TIMEOUT_MS = 2500
+/** How long a probe result stays cached by default. */
+const PROBE_CACHE_MS = 5 * 60_000
+
+/**
+ * Host-read reachability tunables (takeover B5, ruling 4-B): deployment-varying
+ * knobs surfaced as Config fields; providers keep these single-source defaults.
+ */
+export interface BrowserPlusTranslateTuning {
+  /** Abort timeout for one auto-route reachability probe. */
+  readonly probeTimeoutMs: number
+  /** How long an auto-route probe result stays cached. */
+  readonly probeCacheMs: number
+  /** Concurrent requests for the google-free source. */
+  readonly googleConcurrency: number
+  /** Concurrent requests for the bing-free (Edge) source. */
+  readonly edgeConcurrency: number
+  /** Concurrent stream calls for the dsh-llm source. */
+  readonly llmConcurrency: number
+}
+
+/** Defaults for the tuning knobs — the Config schema and the providers read here. */
+export const DEFAULT_TRANSLATE_TUNING: BrowserPlusTranslateTuning = {
+  probeTimeoutMs: PROBE_TIMEOUT_MS,
+  probeCacheMs: PROBE_CACHE_MS,
+  googleConcurrency: GOOGLE_CONCURRENCY,
+  edgeConcurrency: EDGE_CONCURRENCY,
+  llmConcurrency: LLM_CONCURRENCY,
+}
+
+/** Concurrency override accepted by the batch providers. */
+export interface ProviderConcurrencyOptions {
+  /** @returns the concurrent in-flight request budget for this provider. */
+  readonly concurrency?: number
+}
 
 /**
  * Build an owner-namespaced RemoteError for one classified failure.
@@ -174,7 +212,7 @@ async function mapPool<T, R>(items: readonly T[], limit: number, worker: (item: 
  * run five at a time, each with its own retry ladder and timeout.
  * @param fetchImpl - transport, overridable for tests.
  */
-export function createGoogleFreeProvider(fetchImpl: typeof fetch = globalThis.fetch): BrowserPlusTranslateProvider {
+export function createGoogleFreeProvider(fetchImpl: typeof fetch = globalThis.fetch, options: ProviderConcurrencyOptions = {}): BrowserPlusTranslateProvider {
   return {
     id: 'google-free',
     async translate(call, signal) {
@@ -238,7 +276,7 @@ export function createGoogleFreeProvider(fetchImpl: typeof fetch = globalThis.fe
       }
 
       const batches = splitBatches(call.segments)
-      const translated = await mapPool(batches, GOOGLE_CONCURRENCY, translateGroup)
+      const translated = await mapPool(batches, options.concurrency ?? GOOGLE_CONCURRENCY, translateGroup)
       return translated.flat()
     },
   }
@@ -292,7 +330,7 @@ export function createDeeplProvider(key: string, fetchImpl: typeof fetch = globa
  * folding (structured JSON answers do not half-align).
  * @param fetchImpl - transport, overridable for tests.
  */
-export function createEdgeProvider(fetchImpl: typeof fetch = globalThis.fetch): BrowserPlusTranslateProvider {
+export function createEdgeProvider(fetchImpl: typeof fetch = globalThis.fetch, options: ProviderConcurrencyOptions = {}): BrowserPlusTranslateProvider {
   return {
     id: 'bing-free',
     async translate(call, signal) {
@@ -329,7 +367,7 @@ export function createEdgeProvider(fetchImpl: typeof fetch = globalThis.fetch): 
           throw classifyTransport(error)
         }
       }
-      const translated = await mapPool(batches, EDGE_CONCURRENCY, translateBatch)
+      const translated = await mapPool(batches, options.concurrency ?? EDGE_CONCURRENCY, translateBatch)
       return translated.flat()
     },
   }
@@ -344,6 +382,8 @@ export interface AutoRouterOptions {
   readonly providers: readonly BrowserPlusTranslateProvider[]
   /** Target language for the harmless one-segment reachability probe. */
   readonly probeTarget: string
+  /** Abort timeout for one reachability probe (defaults to the tuning knob). */
+  readonly probeTimeoutMs?: number
   /** How long a probe result stays cached. */
   readonly cacheMs: number
 }
@@ -369,7 +409,7 @@ export function createAutoRouter(options: AutoRouterOptions): AutoTranslateRoute
       if (cache === undefined || cache.until < Date.now()) {
         const reachable: BrowserPlusTranslateProvider[] = []
         for (const provider of options.providers) {
-          const probe = AbortSignal.any([signal, AbortSignal.timeout(2500)])
+          const probe = AbortSignal.any([signal, AbortSignal.timeout(options.probeTimeoutMs ?? PROBE_TIMEOUT_MS)])
           try {
             await provider.translate({ segments: ['hi'], target: options.probeTarget }, probe)
             reachable.push(provider)
@@ -477,7 +517,8 @@ function stripMatchedIndex(line: string, expected: number): string {
  * the existing retry ladder, and the single-segment system prompt drops the
  * numbered-line wording.
  */
-export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model: string): BrowserPlusTranslateProvider {
+export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model: string, options: ProviderConcurrencyOptions = {}): BrowserPlusTranslateProvider {
+  const LLM_POOL = options.concurrency ?? LLM_CONCURRENCY
   const NUMBERED_SYSTEM = (target: string): string =>
     `You are a translation engine. Translate every numbered input line into ${target} and output ONLY the translations — one output line per input line, in order, preserving the line count exactly, without numbers, without commentary.`
   const SINGLE_SYSTEM = (target: string): string =>
@@ -537,7 +578,7 @@ export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model:
           const classified = remoteErrorOf(error)
           const perSegment = classified !== undefined && classified.code === 'browserPlusTranslate/provider-failed'
           if (!perSegment) throw classified ?? classifyTransport(error)
-          const singles = await mapPool(half, 2, segment => withBackoff(() => translateGroup([segment]), signal))
+          const singles = await mapPool(half, LLM_POOL, segment => withBackoff(() => translateGroup([segment]), signal))
           return singles.flat()
         }
       }
@@ -556,7 +597,7 @@ export function createDshLlmProvider(llm: DshLlmFace, providerId: string, model:
       }
 
       const batches = splitLlmBatches(call.segments)
-      const translated = await mapPool(batches, 2, batch => translateWithFoldOnce(batch))
+      const translated = await mapPool(batches, LLM_POOL, batch => translateWithFoldOnce(batch))
       return translated.flat()
     },
   }

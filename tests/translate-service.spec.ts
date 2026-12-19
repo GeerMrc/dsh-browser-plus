@@ -107,6 +107,32 @@ describe('google-free provider (mock HTTP, T36 batching)', () => {
     expect(calls.every(call => qCount(String(call.input)) <= 25)).toBe(true)
   })
 
+  it('honors the concurrency option: 1 serializes the batches strictly (takeover 2026-12-20 B5)', async () => {
+    // Track the max in-flight fetch count; a 5ms async gap per call lets the
+    // pool overlap whenever the budget allows, so the two budgets differ.
+    const trackMax = (): { max: () => number } => {
+      let inFlight = 0
+      let max = 0
+      vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+        inFlight += 1
+        max = Math.max(max, inFlight)
+        await new Promise(resolve => setTimeout(resolve, 5))
+        inFlight -= 1
+        const url = String(input)
+        const segments = [...url.matchAll(/[?&]q=([^&]*)/g)].map(match => decodeURIComponent(match[1]!.replace(/\+/g, ' ')))
+        return jsonResponse(200, gtxBody(segments.map(segment => `t-${segment}`)))
+      }))
+      return { max: () => max }
+    }
+    const segments = Array.from({ length: 51 }, (_, index) => `s${String(index)}`) // 3 batches of 25/25/1
+    const serial = trackMax()
+    await createGoogleFreeProvider(globalThis.fetch, { concurrency: 1 }).translate({ segments, target: 'zh-CN' }, new AbortController().signal)
+    expect(serial.max()).toBe(1) // strictly one batch in flight at a time
+    const parallel = trackMax()
+    await createGoogleFreeProvider(globalThis.fetch).translate({ segments, target: 'zh-CN' }, new AbortController().signal)
+    expect(parallel.max()).toBeGreaterThan(1) // the default budget overlaps batches — the knob matters
+  })
+
   it('splits batches by the post-encoding URL budget (CJK expansion)', async () => {
     const calls: FetchCall[] = []
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {

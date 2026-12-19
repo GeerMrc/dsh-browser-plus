@@ -4,7 +4,7 @@
  * descriptors in src/client/remote-translate.ts must stay in lockstep). */
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import { createAutoRouter, createDeeplProvider, createDshLlmProvider, createEdgeProvider, createGoogleFreeProvider, type DshLlmFace, type TranslateProviderId } from './providers.ts'
+import { createAutoRouter, createDeeplProvider, createDshLlmProvider, createEdgeProvider, createGoogleFreeProvider, DEFAULT_TRANSLATE_TUNING, type BrowserPlusTranslateTuning, type DshLlmFace, type TranslateProviderId } from './providers.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
@@ -66,20 +66,26 @@ function validateBatch(request: BrowserPlusTranslateRequest): void {
  * claims `browserPlusTranslate/translate` through the SRC binding.
  */
 export class BrowserPlusTranslateService extends TypertRemoteService {
-  /** Reachability router for provider='auto' (probe cache: 5 minutes, harmless target en). */
-  private readonly auto = createAutoRouter({
-    providers: [createGoogleFreeProvider(), createEdgeProvider()],
-    probeTarget: 'en',
-    cacheMs: 5 * 60_000,
-  })
+  /** Reachability router for provider='auto' (probe cached per the tuning knobs). */
+  private readonly auto: ReturnType<typeof createAutoRouter>
+  private readonly tuning: BrowserPlusTranslateTuning
 
   /**
    * @param ctx - owning host fiber Context (must carry the llm service via
    * ctx.inject(['llm'], ...) in apply — T38 wiring).
    * @param llm - the host ctx.llm face for provider='dsh-llm'.
+   * @param tuning - reachability knobs read from Config at construction
+   * (takeover B5; a plugin reload re-reads them).
    */
-  constructor(ctx: Context, private readonly llm: DshLlmFace | undefined = (ctx as Context & { llm?: DshLlmFace }).llm) {
+  constructor(ctx: Context, private readonly llm: DshLlmFace | undefined = (ctx as Context & { llm?: DshLlmFace }).llm, tuning: BrowserPlusTranslateTuning = DEFAULT_TRANSLATE_TUNING) {
     super(ctx, 'browserPlusTranslate')
+    this.tuning = tuning
+    this.auto = createAutoRouter({
+      providers: [createGoogleFreeProvider(globalThis.fetch, { concurrency: tuning.googleConcurrency }), createEdgeProvider(globalThis.fetch, { concurrency: tuning.edgeConcurrency })],
+      probeTarget: 'en',
+      probeTimeoutMs: tuning.probeTimeoutMs,
+      cacheMs: tuning.probeCacheMs,
+    })
   }
 
   /**
@@ -97,7 +103,7 @@ export class BrowserPlusTranslateService extends TypertRemoteService {
       if (providerId === undefined || model === undefined || providerId === '' || model === '' || this.llm === undefined) {
         throw new RemoteError('browserPlusTranslate/invalid-key', 'dsh-llm requires a selected model', { reason: 'no-model' })
       }
-      const translations = await createDshLlmProvider(this.llm, providerId, model).translate({
+      const translations = await createDshLlmProvider(this.llm, providerId, model, { concurrency: this.tuning.llmConcurrency }).translate({
         segments: request.segments,
         target: request.target,
         ...(request.source === undefined ? {} : { source: request.source }),
@@ -109,8 +115,8 @@ export class BrowserPlusTranslateService extends TypertRemoteService {
       : request.provider === 'auto'
         ? this.auto
         : request.provider === 'bing-free'
-          ? createEdgeProvider()
-          : createGoogleFreeProvider()
+          ? createEdgeProvider(globalThis.fetch, { concurrency: this.tuning.edgeConcurrency })
+          : createGoogleFreeProvider(globalThis.fetch, { concurrency: this.tuning.googleConcurrency })
     const translations = await provider.translate({
       segments: request.segments,
       target: request.target,
