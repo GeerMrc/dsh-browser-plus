@@ -1,0 +1,100 @@
+# CI gate: the local close-out wall (typecheck → build → test → lint →
+# gate:bundle), replicated on GitHub for every pull request and push to main,
+# ending with a release rehearsal (pack + tarball whitelist check) so a
+# packaging defect surfaces before a tag triggers the real pipeline. Nothing
+# here publishes; that is release.yml's job on a vX.Y.Z tag.
+# Node matrix matches engines (^22.19 || >=24); pnpm comes from the
+# packageManager field (11.23.0).
+# Grafted from the dsh-plugin-dev standard tier (takeover 2026-12-20 B7),
+# extended with this repo's own lint and gate:bundle steps.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # the rehearsal step's tag-conditional needs the repo's tags: the
+          # default checkout is a shallow clone where `git tag -l 'v*'` is
+          # always empty and the post-first-release enforcing branch would
+          # never fire
+          fetch-tags: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm run typecheck
+      # build BEFORE tests: gate:bundle reads lib/client.js — on a fresh
+      # checkout the artifact does not exist yet (L08 lesson).
+      - name: Build (host tsc + client esbuild factory)
+        run: pnpm run build
+      - name: Unit tests
+        run: pnpm test
+      - name: Lint + i18n gate
+        run: pnpm run lint
+      - name: Bundle gate (factory contract, purity, pack self-containment)
+        run: pnpm run gate:bundle
+      # Working-tree secret-pattern scan (zero-dependency): a hit is a
+      # candidate, never a verdict — the fix for a real secret is
+      # rotate-and-rewrite, not silent cleanup.
+      - name: Secret-pattern scan (working tree)
+        run: |
+          if [ ! -f scripts/scan-secrets.mjs ]; then echo 'SKIP: secret-pattern scan (scripts/scan-secrets.mjs not copied into this repo)'; exit 0; fi
+          node --input-type=module -e '
+            import { execFileSync } from "node:child_process"
+            import { readFileSync } from "node:fs"
+            import { scanText } from "./scripts/scan-secrets.mjs"
+            const files = execFileSync("git", ["ls-files", "README*", "docs", "locale", "src", ".github"], { encoding: "utf8" }).split("\n").filter(Boolean)
+            const hits = []
+            for (const f of files) for (const h of scanText(readFileSync(f, "utf8"))) hits.push(`${f}: [${h.family}] line ${h.line}: ${h.text}`)
+            if (hits.length > 0) { console.error(hits.join("\n")); console.error(`secret-pattern scan: ${hits.length} candidate hit(s) — LOCATORS, not verdicts; a real secret is rotate-and-rewrite, never silent cleanup`); process.exit(1) }
+            console.log("secret-pattern scan: clean")
+          '
+      - name: Release rehearsal (pack + tarball check)
+        run: |
+          mkdir -p dist-artifacts && npm pack --pack-destination dist-artifacts
+          set -eu
+          LIST=$(tar -tzf dist-artifacts/*.tgz)
+          for f in docs/plugin-page.zh.md docs/plugin-page.en.md; do
+            if [ ! -f "$f" ]; then echo "SKIP: $f not shipped (no plugin-page trio)"; continue; fi
+            echo "$LIST" | grep -qx "package/$f" || { echo "FAIL: $f missing from tarball"; exit 1; }
+          done
+          # Every locale json in the tree MUST ship: the host resolves the
+          # intro card through locale/<lang>.json — a shipped card with an
+          # unshipped locale silently falls back to README.
+          for f in locale/*.json; do
+            if [ ! -f "$f" ]; then echo "SKIP: no locale/*.json shipped"; continue; fi
+            echo "$LIST" | grep -qx "package/$f" || { echo "FAIL: $f missing from tarball (card unreachable)"; exit 1; }
+          done
+          if echo "$LIST" | grep -qE '^package/docs/(decisions/|takeover/|sessions/|plans/|progress/|evidence/|dont-do\.md|error-log\.md|STATUS\.md)'; then
+            echo 'FAIL: internal governance docs leaked into the tarball'; exit 1
+          fi
+          # Content-prose scan of the packed artifact, conditional on the
+          # repo's release state: before the FIRST release there is no v*
+          # tag yet and an unwritten copy would train everyone to ignore a
+          # red CI. Once a v* tag exists, a content placeholder can only be
+          # a regression: enforce.
+          if [ -z "$(git tag -l 'v*')" ]; then
+            echo 'SKIP: content-prose scan until first release'
+          else
+            node scripts/release-preflight.mjs --tarball dist-artifacts/*.tgz
+          fi
+          echo 'OK: rehearsal passed'

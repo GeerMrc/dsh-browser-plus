@@ -1,6 +1,7 @@
-// Client half entry, served at /plugins/dsh-browser-plus/client.js and loaded
+// Client half entry, served at /plugins/<package-name>/client.js and loaded
 // by the DSH browser module loader. The build wraps this module in the
-// window.__ModuleLoader__.load factory contract (ADR-003).
+// window.__ModuleLoader__.load factory contract (ADR-003); the registration
+// id is the package name (@maricgeer scope since takeover B7).
 // T13.5 scope: assemble the carrier stack behind the scaffold body — bridge
 // detection, per-session controllers, store-backed seats, keepMounted.
 import type { Context } from '@deepseek-ai/cordis'

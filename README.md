@@ -2,6 +2,8 @@
 
 DSH（DeepSeek Harness）桌面客户端的增强内置浏览器插件：安装即接管官方浏览器标签页，提供**网页翻译（全文/双语/LLM）**、**显示尺寸模式（free/mobile/pad）**与**书签系统（栏/管理器/右键入口）**。
 
+npm 包名 `@maricgeer/dsh-browser-plus`（裸名 `dsh-browser-plus` 已被生态内无关的第三方实现占用；插件行 id 与设置命名空间保持 `dsh-browser-plus` 不变）。
+
 An enhanced built-in browser for the DeepSeek Harness desktop client — page translation (full/bilingual/LLM), viewport size modes, and a bookmark system, taking over the official browser tab on install.
 
 ## 兼容性
@@ -36,7 +38,7 @@ An enhanced built-in browser for the DeepSeek Harness desktop client — page tr
 ## 安装
 
 ```sh
-dsh plugin --profile desktop add dsh-browser-plus
+dsh plugin --profile desktop add @maricgeer/dsh-browser-plus
 ```
 
 （或经桌面端 Plugin Manager 安装；应用须完全退出后执行 CLI 操作）

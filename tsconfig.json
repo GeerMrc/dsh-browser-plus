@@ -11,7 +11,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "dsh-browser-plus/client": ["./src/client/index.ts"]
+      "@maricgeer/dsh-browser-plus/client": ["./src/client/index.ts"]
     }
   },
   "include": ["src", "tests"]

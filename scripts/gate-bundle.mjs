@@ -50,7 +50,11 @@ assert(await exists('lib/index.d.ts'), 'lib/index.d.ts exists (exports["."].type
 assert(await exists('lib/types/client/index.d.ts'), 'lib/types/client/index.d.ts exists (exports["./client"].types)')
 
 assert(client.startsWith('window.__ModuleLoader__.load({\n'), 'factory opening line')
-assert(client.includes('\tid: "dsh-browser-plus",\n'), 'id line (tab-indented, package name)')
+// The registration id is the package name (third leg, verbatim; scoped since B7).
+{
+  const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+  assert(client.includes(`\tid: "${pkg.name}",\n`), `id line (tab-indented, package name ${pkg.name})`)
+}
 assert(client.includes('factory: (require) => {'), 'factory signature')
 assert(client.includes('Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });'), 'ESM interop marker')
 assert(client.endsWith('\t\treturn module.exports;\n\t}\n});\n\n//# sourceMappingURL=client.js.map'), 'factory closing (dangling map comment, no trailing newline — mirrors ground truth)')

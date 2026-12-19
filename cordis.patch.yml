@@ -3,9 +3,13 @@
 # layer may override rows inserted by earlier layers.
 # T00 scope: insert-only (our own row). T02 appends the ui-sidebar-browser
 # disable override; see docs/decisions/adr-001-takeover-patch.md.
+# Takeover 2026-12-20 B7 (ruling 0): the npm name moved to the
+# @maricgeer scope — the insert `name` leg follows the package name while
+# the cordis row id (and the settings namespace derived from it) stays
+# dsh-browser-plus (ADR-004 package-leg split).
 - insert:
   - id: dsh-browser-plus
-    name: dsh-browser-plus
+    name: "@maricgeer/dsh-browser-plus"
     disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
 # Takeover (T02): disable the official browser row. Later bundle layers may
 # override rows inserted by earlier layers; this override carries no `name` so

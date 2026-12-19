@@ -6,9 +6,14 @@ import { readFileSync } from 'node:fs'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 
-describe('package identity (four-string discipline, ADR-004)', () => {
-  it('npm package name is the loader id and patch row name', () => {
-    expect(pkg.name).toBe('dsh-browser-plus')
+describe('package identity (ADR-004, package-leg split since takeover B7)', () => {
+  it('npm package name is scoped; the loader row keeps the dsh-browser-plus id and follows the package name', () => {
+    // Ruling 0: the bare name is taken by an unrelated third-party 0.5.x
+    // line; publishing moved to the @maricgeer scope. The cordis row id
+    // (and the settings namespace derived from it) stays dsh-browser-plus;
+    // the patch insert `name` leg and the module-loader registration id
+    // follow the package name verbatim.
+    expect(pkg.name).toBe('@maricgeer/dsh-browser-plus')
     expect(pkg.exports['./client'].default).toBe('./lib/client.js')
   })
 
@@ -104,7 +109,7 @@ describe('cordis.patch.yml (T00 insert-only scope, ADR-001)', () => {
 
   it('inserts our row with the desktop-only disabled expression', () => {
     expect(patch).toContain('id: dsh-browser-plus')
-    expect(patch).toContain('name: dsh-browser-plus')
+    expect(patch).toContain("name: \"@maricgeer/dsh-browser-plus\"")
     expect(patch).toContain('ctx.get(\'profileContext\')?.name !== \'desktop\'')
   })
 

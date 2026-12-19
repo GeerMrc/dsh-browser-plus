@@ -1,0 +1,89 @@
+# Release chain (standard tier): a pushed v* tag runs the same gates as a
+# local release, creates the GitHub Release with the tarball attached, then
+# publishes to npm via trusted publishing (OIDC) — no stored npm token.
+# Requirements (docs.npmjs.com/trusted-publishers): id-token: write, npm CLI
+# >= 11.5.1 on Node >= 22.14 (the runner's bundled npm is too old — upgraded
+# below), and a trusted-publisher binding on npmjs.com: package Settings →
+# Trusted Publisher → GitHub Actions (owner GeerMrc, repo dsh-browser-plus,
+# workflow release.yml, "Allow npm publish" CHECKED). The binding expires
+# unless the first successful publish happens within 2 days — create it on
+# release day. If the OIDC publish fails, publish manually from a USER
+# terminal (npm >= 11.7 + passkey); the GitHub Release is already created.
+# Lesson: release create falls back to upload, so a re-run after a
+# half-created release still works.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  id-token: write # required for npm trusted publishing (OIDC)
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # Pre-flight BEFORE any side effect: the tag must name the version in
+      # this tree, the tree must not be private, and that version must not
+      # already be on npm (the remote-tag check is skipped in CI: this run
+      # was started by the tag's push).
+      - run: node scripts/release-preflight.mjs --ci "$GITHUB_REF_NAME"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run build
+      # build BEFORE test: gate:bundle reads lib/client.js — on a fresh
+      # checkout the artifact does not exist yet.
+      - run: pnpm test
+      - run: pnpm run lint
+      - run: pnpm run gate:bundle
+      # dist-artifacts/ is gitignored; npm pack requires the destination to
+      # exist (ENOENT on fresh checkout).
+      - run: mkdir -p dist-artifacts && npm pack --pack-destination dist-artifacts
+      # Tarball whitelist verification — assert the TARBALL (not the repo)
+      # carries every meta.detail target and no internal governance doc
+      # leaked through the files whitelist. Scoped package names pack
+      # WITHOUT the leading @ (e.g. @maricgeer/dsh-browser-plus →
+      # maricgeer-dsh-browser-plus-*.tgz).
+      - name: verify tarball contents (whitelist)
+        run: |
+          set -eu
+          TARBALL=dist-artifacts/*.tgz
+          LIST=$(tar -tzf $TARBALL)
+          for f in docs/plugin-page.zh.md docs/plugin-page.en.md; do
+            if [ ! -f "$f" ]; then echo "SKIP: $f not shipped (no plugin-page trio)"; continue; fi
+            echo "$LIST" | grep -qx "package/$f" || { echo "FAIL: $f missing from tarball"; exit 1; }
+          done
+          for f in locale/*.json; do
+            if [ ! -f "$f" ]; then echo "SKIP: no locale/*.json shipped"; continue; fi
+            echo "$LIST" | grep -qx "package/$f" || { echo "FAIL: $f missing from tarball (card unreachable)"; exit 1; }
+          done
+          # Shape-conditional client assertion: a package exporting ./client
+          # MUST ship lib/client.js.
+          if node -e "process.exit(require('./package.json').exports?.['./client'] ? 0 : 1)"; then
+            echo "$LIST" | grep -qx "package/lib/client.js" || { echo "FAIL: lib/client.js missing (./client export present)"; exit 1; }
+            echo "OK: client entry present"
+          else
+            echo "SKIP: no ./client export (pure Host)"
+          fi
+          if echo "$LIST" | grep -qE '^package/docs/(decisions/|takeover/|sessions/|plans/|progress/|evidence/|dont-do\.md|error-log\.md|STATUS\.md)'; then
+            echo 'FAIL: internal governance docs leaked into the tarball'; exit 1
+          fi
+          echo 'OK: locale entries and detail targets present, no governance leak'
+      # Placeholder/locale scan of the PACKED artifact, BEFORE the GitHub
+      # Release is created: every `<...>` left in the packed prose ships
+      # verbatim to users.
+      - run: node scripts/release-preflight.mjs --tarball dist-artifacts/*.tgz
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes dist-artifacts/*.tgz || gh release upload "$GITHUB_REF_NAME" dist-artifacts/*.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Trusted publishing needs npm >= 11.5.1; the Node 22 image bundles
+      # 10.x. npm@11 is pinned by major: npm 12 may raise the Node floor and
+      # break release day (pair badly with the 2-day binding window).
+      - run: npm install -g npm@11
+      - run: npm publish ./dist-artifacts/*.tgz --registry https://registry.npmjs.org --access public

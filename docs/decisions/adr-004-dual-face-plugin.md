@@ -24,3 +24,10 @@ accepted（2026-10-08）
 
 ## Consequences
 - 四串纪律（包名/行 id/section id/locale namespace）为 code review 检查项。
+
+## Revision（2026-12-20，接管轮 B7 / 裁定 0：包名腿分离）
+npm 裸名 `dsh-browser-plus` 已被生态内无关的第三方实现（particlelight 0.5.x 线）占用，发布名迁至 **`@maricgeer/dsh-browser-plus`**。四串纪律修订为：
+- **行 id / section id（settings ns，宿主语义 ns=entry id）/ locale namespace / wire contribution package**：保持 `dsh-browser-plus` / `browserPlus` 不变——settings 表单命名空间、快捷键命令 id、Remote wire 契约（descriptor id 与 codec typeSymbol）零迁移。
+- **包名腿（两处随包名逐字）**：`cordis.patch.yml` insert 行的 `name:` 与 client 模块工厂注册 id（`scripts/build.mjs` 的 `PKG_ID`，现读 package.json name）。安装清单 `dsh.profile.bundles` 与模块资源路径 `/plugins/<包名>/client.js` 随之使用 scoped 名。
+- 检查项更新：三串相等（id/section id 相关）+ 包名腿两处逐字 == package.json name。
+

@@ -1,10 +1,18 @@
 {
-  "name": "dsh-browser-plus",
+  "name": "@maricgeer/dsh-browser-plus",
   "version": "0.1.0-beta.22",
   "description": "Enhanced built-in browser for DeepSeek Harness desktop: page translation (full/bilingual) and viewport size modes. Takes over the ui-sidebar-browser tab on install.",
   "type": "module",
   "private": false,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GeerMrc/dsh-browser-plus.git"
+  },
+  "bugs": {
+    "url": "https://github.com/GeerMrc/dsh-browser-plus/issues"
+  },
+  "homepage": "https://github.com/GeerMrc/dsh-browser-plus#readme",
   "main": "lib/index.js",
   "exports": {
     ".": {

@@ -6,8 +6,10 @@ import { build } from 'esbuild'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 
-const PKG_ID = 'dsh-browser-plus'
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+// The module-loader registration id is the npm package name (third leg,
+// verbatim — ADR-004 package-leg split, takeover 2026-12-20 B7).
+const PKG_ID = pkg.name
 
 // Baseline specifiers the browser module table serves; everything else must be
 // bundled inline (exact whole-string matches, packages/client/web/src/platform.ts:8-14).
