@@ -6,8 +6,8 @@ An enhanced built-in browser for the DeepSeek Harness desktop client — page tr
 
 ## 兼容性
 
-- 宿主：DSH desktop **≥ 0.2.2-rc.5**（Electron 44；对齐接管轮 R22-1 的依赖线）
-- 平台：desktop profile（`disabled: ctx.get('profileContext')?.name !== 'desktop'`——非 desktop profile 自动禁用）
+- 宿主：DSH desktop **>= 0.3.0-rc.1 < 0.4.0**（`engines.dsh` 准入区间，放行整条 0.3 线；Electron 44 桌面线）
+- 平台：desktop profile（`cordis.patch.yml` 内 `!!js` disabled 表达式——非 desktop profile 自动禁用）
 
 ## 功能
 
@@ -30,7 +30,7 @@ dsh plugin --profile desktop add dsh-browser-plus
 
 ```sh
 pnpm install        # Node ^22.19 || >=24；pnpm 11（packageManager 钉版）
-pnpm test           # vitest（392 用例）
+pnpm test           # vitest（417 用例）
 pnpm typecheck && pnpm build && pnpm lint && pnpm run gate:bundle
 ```
 

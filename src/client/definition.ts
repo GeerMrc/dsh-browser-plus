@@ -1,6 +1,7 @@
-// Static tab type declaration: same kind as the official browser ('browser'),
-// default priority band (extension) so we take force over the official builtin
-// registration (ADR-005). Identity id doubles as the keyed-seat dispatch key.
+// Static tab type declaration: same kind as the official browser ('browser');
+// the takeover force comes from the bundle patch disabling the official row
+// (ADR-001), not from a priority band — no priority is set here. Identity id
+// doubles as the keyed-seat dispatch key (ADR-005).
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
 import { GuideArtworkBrowser } from '@deepseek-ai/dsh-client-ui-primitives'

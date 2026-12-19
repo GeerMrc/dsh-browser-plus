@@ -1,6 +1,7 @@
 // Lightweight lint: file hygiene rules for this repo (trailing newline, no CRLF,
-// no stray console.* outside scripts/ and tests/). Heavy static analysis is
-// typecheck; keeping lint cheap keeps the four-command loop fast.
+// no console.log/info/debug in src/ — warn/error stay legal runtime visibility).
+// Heavy static analysis is typecheck; keeping lint cheap keeps the four-command
+// loop fast.
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runI18nGate } from './gate-i18n.mjs'
