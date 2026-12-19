@@ -76,6 +76,27 @@ describe('package identity (four-string discipline, ADR-004)', () => {
     expect(pkg.files).toContain('lib/translate/*.js')
     expect(pkg.files).toContain('lib/translate/*.d.ts')
   })
+
+  it('plugin detail page ships: bilingual cards and locale dir in files, exports expose locale (takeover 2026-12-20 B6)', () => {
+    // The host resolves the detail card through locale/<lang>.json and reads
+    // locale files through the exports map — either leg missing silently
+    // falls the page back to the README.
+    expect(pkg.files).toContain('docs/plugin-page.zh.md')
+    expect(pkg.files).toContain('docs/plugin-page.en.md')
+    expect(pkg.files).toContain('locale')
+    expect(pkg.exports['./locale/*.json']).toBe('./locale/*.json')
+  })
+
+  it('locale files parse, carry the meta trio, and point at real cards (B6)', () => {
+    for (const lang of ['zh', 'en']) {
+      const raw = readFileSync(`locale/${lang}.json`, 'utf8')
+      expect(raw.charCodeAt(0), `${lang}: no UTF-8 BOM`).not.toBe(0xfeff)
+      const parsed = JSON.parse(raw) as { meta: { title: string; description: string; detail: string } }
+      expect(parsed.meta.title).toBe('dsh-browser-plus')
+      expect(parsed.meta.description.length).toBeGreaterThan(10)
+      expect(() => readFileSync(parsed.meta.detail, 'utf8')).not.toThrow()
+    }
+  })
 })
 
 describe('cordis.patch.yml (T00 insert-only scope, ADR-001)', () => {

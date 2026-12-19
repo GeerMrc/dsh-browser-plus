@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "dsh-browser-plus",
+    "description": "接管 DSH 桌面端官方浏览器标签页的增强插件：网页翻译（全文/双语/LLM）、移动/平板尺寸模式与书签系统；禁用即恢复官方浏览器。",
+    "detail": "docs/plugin-page.zh.md"
+  }
+}

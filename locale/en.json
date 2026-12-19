@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "dsh-browser-plus",
+    "description": "Enhanced browser plugin taking over the official DSH desktop browser tab: page translation (full/bilingual/LLM), mobile/pad size modes, and a bookmark system; disabling restores the official browser.",
+    "detail": "docs/plugin-page.en.md"
+  }
+}
