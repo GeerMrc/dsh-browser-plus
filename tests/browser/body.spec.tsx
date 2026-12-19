@@ -652,7 +652,9 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['B Site', 'https://b.example/'].join('\n')) // multi-line hover
     expect(item.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
     const long = screen.getByRole('menuitem', { name: 'bm_https://long.example/x' })
-    expect(long.textContent).toBe('AVeryLongP…') // 10-char cap + ellipsis
+    // F-4': the JS 10-char cap is gone — full text here, CSS ellipsis clips
+    // in real layout (mixed-width scripts truncate at consistent pixels).
+    expect(long.textContent).toBe('AVeryLongPageTitleBeyondTen')
     fireEvent.click(item)
     expect(made.injected.loadUrl).toHaveBeenCalledWith('tab-1', 'https://b.example/')
     expect(screen.queryByRole('menu')).toBeNull() // picking closes the flyout
@@ -685,7 +687,8 @@ describe('bookmarks: star + submenu (plan-015 T50)', () => {
     fireEvent.click(folder)
     expect(screen.getAllByRole('menu')).toHaveLength(2) // flyout + cascading folder dropdown
     const deep = screen.getByRole('menuitem', { name: 'bm_deep' })
-    expect(deep.textContent).toBe('Deep Resea…')
+    // F-4': full text — the folder pill clips via CSS like its siblings
+    expect(deep.textContent).toBe('Deep Research Notes')
     // the hover's FIRST line is the directory path — the moved bookmark's home
     expect(deep.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-label')).toBe(['AI-HF', 'Deep Research Notes', 'https://deep.example/'].join('\n'))
     expect(deep.closest('[data-tooltip-wrapper]')?.getAttribute('data-tooltip-maxwidth')).toBe('320') // R22-3 uniform bubble cap
@@ -931,6 +934,23 @@ describe('bookmark manager + display preference (plan-016 T57)', () => {
     renderIt()
     expect(screen.queryByRole('toolbar', { name: 'bookmarks' })).toBeNull()
   })
+
+  it('bar items render full titles — the CSS ellipsis is the single truncation point (F-4\')', () => {
+    bookmarkDisplayStore.set({ display: 'bar' })
+    try {
+      const made = makeProps({ frame: { ...emptyBrowserPlusFrame(), target: PAGE, address: 'observed' as const, loading: false } })
+      ;(made.props as unknown as { bookmarks: BookmarksFaceLike }).bookmarks = makeBookmarksFace([{ url: 'https://long.example/x', title: 'AVeryLongBookmarkTitle' }])
+      render(<BrowserPlusBody {...(made.props as unknown as ComponentProps<typeof BrowserPlusBody>)} />)
+      // No JS '…': the R26-3 lesson applied to the bar — a slice truncates
+      // mixed-width scripts at different pixel lengths; the item's CSS
+      // ellipsis (max 180px) clips in real layout, happy-dom sees full text.
+      const item = screen.getByRole('button', { name: 'AVeryLongBookmarkTitle' })
+      expect(item.textContent).toBe('AVeryLongBookmarkTitle')
+      expect(item.textContent).not.toContain('…')
+    } finally {
+      bookmarkDisplayStore.set({ display: 'menu' })
+    }
+  })
 })
 
 describe('R9 fixes: star click, bar folders, pane-centered manager', () => {
@@ -1131,8 +1151,9 @@ describe('R26-2: manager column grid + folder hierarchy', () => {
     expect(folderRow.firstElementChild?.className).toContain('bp-managerFolderIcon') // glyph leads, not a tool button
     const name = folderRow.querySelector('.bp-managerFolderName') as HTMLElement
     expect(name.className).toContain('bp-managerInput') // compound: keeps the input chrome, adds the wide column
-    // + moved behind the name so the name's leading stays glyph(16)+gap(8)=24px
-    const plus = folderRow.querySelector('button[aria-label="bookmark.newFolder"]') as HTMLElement
+    // + moved behind the name so the name's leading stays glyph(16)+gap(8)=24px;
+    // F-8': the row-level create announces the subfolder action distinctly.
+    const plus = folderRow.querySelector('button[aria-label="bookmark.newSubfolder"]') as HTMLElement
     expect(name.compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
     // both row types END with the danger trash tool: the delete column is shared
     const last = folderRow.lastElementChild as HTMLElement

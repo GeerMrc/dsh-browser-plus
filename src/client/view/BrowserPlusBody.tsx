@@ -49,14 +49,15 @@ export type BrowserPlusBodyProps = PropsRuntime<'sidebar.right.pane.tab'>
   & InjectFace<BrowserPlusInjected>
 
 /** Chrome-bar rhythm (R12/R15): a bookmark shows its NOTE when present
- * (the user's own words beat a page title), else the title — at most 10
- * characters with an ellipsis. The hover label puts note/title/URL each on
- * its own line: the official Tooltip bubble styles white-space pre-line, so
- * newline separators render as line breaks and overflow-wrap folds a URL
- * that still exceeds the bubble's half-viewport cap. */
-function bookmarkShortLabel(node: { title: string; url?: string; note?: string }): string {
-  const base = node.note !== undefined && node.note !== '' ? node.note : node.title
-  return base.length > 10 ? `${base.slice(0, 10)}…` : base
+ * (the user's own words beat a page title), else the title — full length:
+ * the bar item's CSS ellipsis is the single truncation point (F-4', the
+ * R26-3 lesson applied to the bar — a JS slice truncates mixed-width
+ * scripts at different pixel lengths). The hover label puts note/title/URL
+ * each on its own line: the official Tooltip bubble styles white-space
+ * pre-line, so newline separators render as line breaks and overflow-wrap
+ * folds a URL that still exceeds the bubble's half-viewport cap. */
+function bookmarkBarLabel(node: { title: string; url?: string; note?: string }): string {
+  return node.note !== undefined && node.note !== '' ? node.note : node.title
 }
 function bookmarkHoverLabel(node: { title: string; url?: string; note?: string }, path = ''): string {
   const parts = [path, node.note ?? '', node.title, node.url ?? '']
@@ -115,13 +116,13 @@ function barFolderItems(folder: { children?: readonly BrowserPlusBookmarkNode[] 
   const items: { id: string; label: string; shortLabel?: string; disabled?: boolean }[] = []
   for (const child of folder?.children ?? []) {
     if (child.kind === 'bookmark' && child.url !== undefined) {
-      items.push({ id: child.id, label: `${child.title} — ${child.url}`, shortLabel: bookmarkShortLabel(child) })
+      items.push({ id: child.id, label: `${child.title} — ${child.url}`, shortLabel: bookmarkBarLabel(child) })
     } else if (child.kind === 'folder') {
       const rows = flattenBookmarks({ root: { ...child, children: child.children ?? [] } })
       if (rows.length === 0) items.push({ id: `__empty:${child.id}`, label: child.title, disabled: true })
       else for (const row of rows) {
         const node = findNodeById({ root: child }, row.id)
-        items.push({ id: row.id, label: `${child.title} / ${row.label}`, ...(node === undefined ? {} : { shortLabel: bookmarkShortLabel(node) }) })
+        items.push({ id: row.id, label: `${child.title} / ${row.label}`, ...(node === undefined ? {} : { shortLabel: bookmarkBarLabel(node) }) })
       }
     }
   }
@@ -444,14 +445,14 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
         {(bookmarkTree.root.children ?? []).map(child => child.kind === 'bookmark' && child.url !== undefined
           ? <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="bottom" delayMs={150} maxWidth={320}>
               <button type="button" className={css.bookmarkBarItem}
-                onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{bookmarkShortLabel(child)}</button>
+                onClick={() => { loadUrl(tab.id, child.url ?? '') }}>{bookmarkBarLabel(child)}</button>
             </Tooltip>
           : <button key={child.id} type="button" className={css.bookmarkBarItem}
               aria-expanded={barFolderId === child.id}
               onClick={(event) => {
                 setBarFolderId(barFolderId === child.id ? undefined : child.id)
                 setBarFolderRect(event.currentTarget.getBoundingClientRect())
-              }}><IconFolderCloseRegular size={14} /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)}
+              }}><IconFolderCloseRegular size={14} /> {child.title}</button>)}
       </div> : null}
       {(barFolderId !== undefined && barFolderRect !== undefined) || bookmarkFlyoutPoint !== undefined ? (() => {
         // plan-020 T64: one row renderer + one clamp serve every flyout
@@ -482,7 +483,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
               ? (() => {
                 const url = child.url
                 const button = <button key={child.id} type="button" role="menuitem" aria-label={child.id} className={css.barDropItem}
-                  onClick={() => { setBookmarkFlyoutPoint(undefined); if (url !== undefined) loadUrl(tab.id, url) }}>{bookmarkShortLabel(child)}</button>
+                  onClick={() => { setBookmarkFlyoutPoint(undefined); if (url !== undefined) loadUrl(tab.id, url) }}>{bookmarkBarLabel(child)}</button>
                 return <Tooltip key={child.id} label={bookmarkHoverLabel(child)} side="right" delayMs={150} maxWidth={320}>{button}</Tooltip>
               })()
               : <button key={child.id} type="button" role="menuitem" aria-label={child.id} className={css.barDropItem}
@@ -490,7 +491,7 @@ function ChromeFace({ mount, loadUrl, restore, goBack, goForward, reload, toggle
                   onClick={(event) => {
                     setBarFolderId(barFolderId === child.id ? undefined : child.id)
                     setBarFolderRect(event.currentTarget.getBoundingClientRect())
-                  }}><IconFolderCloseRegular size={14} /> {child.title.length > 10 ? `${child.title.slice(0, 10)}…` : child.title}</button>)
+                  }}><IconFolderCloseRegular size={14} /> {child.title}</button>)
           return <BarDropPanel spec={{ kind: 'below', x: bookmarkFlyoutPoint.x, y: bookmarkFlyoutPoint.y }} rowCount={Math.max(children.length, 1)}>{rows}</BarDropPanel>
         })()
         // Rendered AFTER the flyout: at the same z-index the cascade stacks above.

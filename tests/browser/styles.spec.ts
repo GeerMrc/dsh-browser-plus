@@ -143,6 +143,13 @@ describe('R22-4 metric constants layer (single source for style + placement math
     expect(browserPlusCssText).toContain(`max-width:${browserPlusMetrics.bookmarkBarItemMaxWidth}px;min-width:${browserPlusMetrics.bookmarkBarItemMinWidth}px`)
   })
 
+  it('F-4\': the bar scrolls horizontally — full-length titles never overflow the pane (E-14 guard)', () => {
+    // Dropping the JS slice lets items run to their 180px CSS clamp; the bar
+    // container needs an explicit horizontal scroll as the width fallback
+    // (same intrinsic-sizing lesson as the manager panel's E-14).
+    expect(browserPlusCssText).toContain('.bp-bookmarkBar{flex:none;display:flex;align-items:center;gap:2px;overflow-x:auto;')
+  })
+
   it('R23: manager proportion polish — wider body, group blocks, no per-row rule lines (structure unchanged)', () => {
     // The panel reads elongated at 400px with 16 rows; 460 + 78% cap shortens
     // the aspect, folder rows become visual blocks via an 8px gap instead of

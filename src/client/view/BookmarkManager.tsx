@@ -83,7 +83,11 @@ export function BookmarkManager({ open, onClose, bookmarks, t }: ManagerProps): 
              * the name 32px right and invert the hierarchy arithmetic. */}
             <span className={css.managerFolderIcon} aria-hidden="true"><IconFolderCloseRegular /></span>
             <StagedText className={[css.managerInput, css.managerFolderName].join(' ')} value={child.title} placeholder={t('bookmark.rename')} maxLength={10} onCommit={next => { bookmarks.renameNode(child.id, next) }} />
-            <IconTool label={t('bookmark.newFolder')} onClick={() => { bookmarks.createFolder(child.id, t('bookmark.newFolder')) }}><IconPlusOutlineRegular /></IconTool>
+            {/* F-8' (session-08 ticket): the row-level create names the actual
+                action — a subfolder under THIS folder — so screen readers never
+                announce two identical "new folder" controls with different
+                semantics; the created folder keeps the uniform editable default. */}
+            <IconTool label={t('bookmark.newSubfolder')} onClick={() => { bookmarks.createFolder(child.id, t('bookmark.newFolder')) }}><IconPlusOutlineRegular /></IconTool>
             <IconTool label={t('bookmark.delete')} danger onClick={() => { bookmarks.removeNode(child.id) }}><IconTrashOutlineRegular /></IconTool>
           </div>
         : <div key={child.id} className={css.managerRow} style={pad}>
