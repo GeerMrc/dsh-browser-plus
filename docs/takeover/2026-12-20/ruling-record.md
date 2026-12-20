@@ -50,3 +50,24 @@
 本 ruling-record 所辖接管流程**完结**：裁定 0–9 全部执行完毕并核销（核销台账 docs/evidence/2026-12-20-takeover/write-off-ledger.md）；B0–B10 整改 + C1–C4 发布链 + v0.1.0 闭环验收 ALL GREEN；挂账处置：D-2 核销、D-3 转 v0.1.1 起 tag 纪律、门6 三小票 F-1'/F-4'/F-8' 于 v0.1.1 批全清。后续发布纪律以 CHANGELOG 发布锚点与 release-preflight 门为准，不再回本记录补裁定；新的用户裁定自新记录起。
 
 - 伴生注记（v0.1.1 批，2026-12-20）：6 语种 locale 扩展（ja/ko/fr/de/es/ru/pt/it 语言名键已有，正文文案仅 zh/en）经评估**不纳入 v0.1.1**（收尾打磨定位，双语面完整非缺陷）→ 登记为 v0.2.0 评估项（STATUS 当前位置块在案）。
+
+---
+
+## 附：fleet-2026-12-20 审计处置记录（2026-12-21，B1+B2 只读核验轮 @ a875499）
+
+> 外部 fleet 审计（dsh-plugin-standards S14 套件 want-list）的逐行处置落档；非新用户裁定，不重开上文完结标记所辖流程。核验全程只读 + 本记录一笔写入；`pnpm test` 25 文件 424/424 绿、真退出码 0（证据 fleet-2026-12-20-exec/browser-plus/01-pnpm-test.out）。**总结论：全部有意，NO-RELEASE（不升 0.1.2）。**
+
+| 套件行 | 处置 | 证据 |
+| --- | --- | --- |
+| P0×2（0.2.2-rc.5 装不上） | 有意——套件钉旧宿主口径的产物 | `engines.dsh >=0.3.0-rc.1 <0.4.0`（package.json:97）+ dsh-app-boot peer 同区间（:51）；takeover-report §五 A4「准入不动」；write-off-ledger 订正段「P0×2 仅在套件钉旧宿主 0.2.2-rc.5 口径下出现…设计内」 |
+| P3 空 catch 9 处 | 有意——计数=3 编译期注释体 + 6 个 CLEAR_SITE_DATA_SCRIPT 模板串内文本 | 9↔11 漂移=机械扫描 vs 人工清点口径差（takeover §八「P3-1 计数 9→11」在档）：机械 9 = url.ts:38、providers.ts:152/416（均注释命名理由）+ clear-site.ts:12,13,17,21,25,34（串内）；人工 11 另含 url.ts:32、controller.ts:271 两个控制流体 catch。无「无注释真空 catch」；P3-1 已核实记录维持（证据 02-empty-catch-census.txt） |
+| review typert-protocol 运行时依赖 ×1 | 有意（ADR 在档，**含 placement**） | ADR-006（host 半 extends TypertRemoteService）+ tests/manifest.spec.ts:59-67 显式断言 `pkg.dependencies['@deepseek-ai/dsh-typert-protocol']`（placement+钉版双断言，注释载明「peer-only would rely on transitive hoisting」）+ takeover-report §二行 1；运行时导入 src/translate/service.ts:6、providers.ts:3 今日复核在场 |
+| review README 语言集不对称（zh vs locale zh+en） | 有意——**在档裁定已找到** | docs/evidence/2026-12-20-takeover/write-off-ledger.md:25「有意：README zh-only，en 面由 plugin-page 双语卡承载（B6）」；fleet 审计「无裁定」结论系未搜 evidence/ 目录，撤回 gap 候选 |
+| review locale 文案对账（人工确认） | 常设行——治理归属在档 | write-off-ledger.md:26（B3 六处修正 + B6 双语卡）+ gate-i18n.mjs 结构门（键齐/无死键/无散落 CJK）；准确性维度归人工常设 |
+| review client 半区构建覆盖 | 已核实（维持） | scripts/build.mjs:71 写 lib/client.js（esbuild，entry src/client/index.ts:38，:72-75 头契约自检）+ gate-bundle.mjs 产物断言；takeover §二行 2 |
+| review entry 无 inject 列表 | 有意——**在档裁定已找到** | write-off-ledger.md:24「apply 全程 ctx.inject 惰性…Cordis 合法形态；不补显式 []」+ src/index.ts:90-97 代码注释（:94「static inject only resolves for loader-mounted plugins」）；撤回 X1 无裁定候选 |
+| review ui-sidebar-browser 禁用 | 有意（ADR-001） | adr-001-takeover-patch.md（T02 override 行）+ ruling-record 裁定 2「维持 + B10 补对称验证」 |
+| review dsh.bundle.patch 非字符串 | 有意（合法） | 宿主 packages/boot/app-boot/src/profile.ts bundlePatchFiles 接受 `string \| string[]`（55-61 区段今日复核）；takeover §二行 7 |
+| review client bundle id 为求值非字面 | **有意（本记录=fleet 要求的显式裁定）**：id 取自 manifest 包名（build.mjs:12 `PKG_ID = pkg.name` → :60 `id:` 头）=宿主共享 preset 对齐形态（fleet 同批 websearch 同型）；护栏=scripts/gate-bundle.mjs:53-57 动态断言（读 package.json 比对已构建 lib/client.js 的 `id:` 行逐字一致）+ manifest.spec.ts 三腿断言；与 write-off-ledger.md:27 既有「已核实」记录一致，扫描行维持 review 级常设 | 本行左列 |
+
+诊断发射不变性：本轮零代码改动，legacy-diagnose 对本仓输出（含 P3 行 9 处与 P0×2）确定性地逐字节不变。
