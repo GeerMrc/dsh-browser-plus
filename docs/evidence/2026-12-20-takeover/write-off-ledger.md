@@ -1,6 +1,6 @@
 # 整改终态门 · 第①步核销台账（2026-12-20）
 
-初筛复跑：`legacy-diagnose.mjs --root .` **exit 0**（零 P0/P1/P2；余 review 项逐条处置如下）。
+初筛复跑：`legacy-diagnose.mjs --root .` **exit 0**（零 P0/P1/P2；余 review 项逐条处置如下）。**订正（2026-12-20 晚，发布链复盘轮）**：该 exit 0 系管道吃码假绿——`node … | tail` 形态下 `$?` 取的是 tail 的退出码；真实复跑 **exit 1**：P1 = B7 引入的 `src/client/index.ts` 头注含包名 token 字面量（文句型用法，出货产物 lib/client.js 零命中——纯树面），已当场修复（措辞改写，不再含 token 字面量）；P2 = devDeps 锚 rc.1 低于宿主探测值（裁定「同线零命中不升」设计内，与 subagent/mm 仓基线同型）；P0×2 仅在套件钉旧宿主 0.2.2-rc.5 口径下出现（本仓 engines 面向 0.3.x 线，设计内）。教训：**终态门退出码必须脱离管道单独取**（`node … > out.txt; echo $?`），四要素归 error-log E-15 同批复盘。
 
 ## 初筛原 findings 三态核销
 
